@@ -82,6 +82,61 @@ internal class RunnerStopsTest : RunnerFixture() {
     }
 
     @Test
+    fun `a jobless run that is replaced puts its download back and keeps the new schedule`() =
+        runTest {
+            waiting(FIRST)
+            val writing = CompletableDeferred<Unit>()
+            val release = CountDownLatch(1)
+            routed =
+                media(
+                    1,
+                    video =
+                        FakeMedia(video) { n, _ ->
+                            if (n == 1) {
+                                writing.complete(Unit)
+                                // Bounded, so a request that is never cancelled can't block.
+                                if (
+                                    !release.await(LOCK_TEST_LIMIT.inWholeSeconds, TimeUnit.SECONDS)
+                                ) {
+                                    throw IOException("Never released")
+                                }
+                            }
+                            null
+                        },
+                )
+            val launcher = CountingLauncher()
+
+            try {
+                withContext(Dispatchers.Default) {
+                    withTimeout(LOCK_TEST_LIMIT) {
+                        val run = launch { runner().run {} }
+                        writing.await()
+                        val scheduler =
+                            QueueScheduler(
+                                queue,
+                                runState,
+                                launcher,
+                                FakeBackups(),
+                                StopCheck {},
+                                this,
+                                Logger.Silent,
+                            )
+                        assertEquals(Relaunch.REPLACED, scheduler.replaceJoblessRun())
+                        // As WorkManager's REPLACE cancels the jobless work.
+                        run.cancel()
+                        run.join()
+                    }
+                }
+            } finally {
+                release.countDown()
+            }
+
+            assertEquals(1, launcher.launches)
+            assertEquals(QueueState.WAITING, queue.row(FIRST).state)
+            assertEquals(RunPhase.SCHEDULED, runState.phase)
+        }
+
+    @Test
     fun `a run cancelled while the lock is held still ends IDLE`() = runTest {
         waiting(FIRST)
         val writing = CompletableDeferred<Unit>()

@@ -31,7 +31,8 @@ import kotlinx.coroutines.withContext
 internal fun isStopByUser(stopReason: Int): Boolean = stopReason == JobParameters.STOP_REASON_USER
 
 // WorkManager's lint check asks an app with a JobService of its own to give WorkManager a range of
-// job IDs. DewfallApplication's configuration does, in :app, which this module's lint can't see.
+// job IDs. DewfallApplication's configuration does, in :app, which this module's lint can't see,
+// with FIRST_WORK_JOB_ID to LAST_WORK_JOB_ID from QueueScheduler.kt.
 /**
  * The queue's jobs on Android 14 and later: the user-initiated data transfer job, and the backup
  * jobs that go on with a download when Android doesn't start that job again after its process
