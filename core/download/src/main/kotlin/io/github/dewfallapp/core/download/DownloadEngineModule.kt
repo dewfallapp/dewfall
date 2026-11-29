@@ -31,6 +31,8 @@ internal interface DownloadEngineModule {
 
     @Binds fun bindRunRecord(record: FileRunRecord): RunRecord
 
+    @Binds fun bindWorkJobs(jobs: JobSchedulerWorkJobs): WorkJobs
+
     companion object {
         @Provides
         fun provideLauncher(

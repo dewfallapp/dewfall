@@ -13,19 +13,23 @@ import io.github.dewfallapp.core.logging.Logger
 import io.github.dewfallapp.core.model.DownloadProgress
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 
 /**
  * The queue's WorkManager worker, on Android 10 to 13. It runs as a foreground service of the
  * dataSync type when the app is in the foreground, as after a tap, or on Android 10 and 11, which
  * allow it at any time. On Android 12 and 13 a run that starts while the app isn't in the
  * foreground, such as after a reboot, runs as a plain job, which Android stops after about 10
- * minutes and runs again. Nothing escapes it but CancellationException. See ADR 0010.
+ * minutes and runs again. [jobCheck] watches the start of each run for a JobScheduler job behind
+ * it. Nothing escapes it but CancellationException. See ADR 0010.
  */
 internal class DownloadWorker(
     context: Context,
     params: WorkerParameters,
     private val runner: DownloadRunner,
     private val notifications: DownloadNotifications,
+    private val jobCheck: JoblessWorkCheck,
     logger: Logger,
     private val inForeground: () -> Boolean = ::processInForeground,
 ) : CoroutineWorker(context, params) {
@@ -44,16 +48,24 @@ internal class DownloadWorker(
                 Result.retry()
             } else {
                 var shown: Int? = -1
-                val outcome =
-                    runner.run(
-                        report = { progress ->
-                            if (foreground && progress.percent != shown) {
-                                shown = progress.percent
-                                showForeground(progress)
-                            }
-                        },
-                        stoppedByUser = ::isStoppedByUser,
-                    )
+                val outcome = coroutineScope {
+                    // The watch lives only as long as the run: JoblessWorkCheckTest covers what
+                    // it does, and that its cancel ends its checks.
+                    val watch = launch { jobCheck.watch(id) }
+                    try {
+                        runner.run(
+                            report = { progress ->
+                                if (foreground && progress.percent != shown) {
+                                    shown = progress.percent
+                                    showForeground(progress)
+                                }
+                            },
+                            stoppedByUser = ::isStoppedByUser,
+                        )
+                    } finally {
+                        watch.cancel()
+                    }
+                }
                 if (outcome == RunOutcome.RETRY) Result.retry() else Result.success()
             }
         } catch (e: CancellationException) {
@@ -118,6 +130,7 @@ class DownloadWorkerFactory
 internal constructor(
     private val runner: DownloadRunner,
     private val notifications: DownloadNotifications,
+    private val jobCheck: JoblessWorkCheck,
     private val logger: Logger,
 ) : WorkerFactory() {
     override fun createWorker(
@@ -126,7 +139,7 @@ internal constructor(
         workerParameters: WorkerParameters,
     ): ListenableWorker? =
         if (workerClassName == DownloadWorker::class.java.name) {
-            DownloadWorker(appContext, workerParameters, runner, notifications, logger)
+            DownloadWorker(appContext, workerParameters, runner, notifications, jobCheck, logger)
         } else {
             null
         }

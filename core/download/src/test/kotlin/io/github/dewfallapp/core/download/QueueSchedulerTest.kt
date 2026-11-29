@@ -114,6 +114,40 @@ class QueueSchedulerTest {
         assertEquals(2, launcher.launches)
         assertEquals(RunPhase.SCHEDULED, runState.phase)
     }
+
+    @Test
+    fun `a jobless run is replaced only while it runs`() = runTest {
+        runState.phase = RunPhase.RUNNING
+
+        assertEquals(Relaunch.REPLACED, scheduler(backgroundScope).replaceJoblessRun())
+
+        assertEquals(1, launcher.launches)
+        // So the replaced run's end leaves the phase to the new work.
+        assertEquals(RunPhase.SCHEDULED, runState.phase)
+    }
+
+    @Test
+    fun `a refused replace leaves the run running`() = runTest {
+        runState.phase = RunPhase.RUNNING
+        launcher.accepts = false
+
+        assertEquals(Relaunch.REFUSED, scheduler(backgroundScope).replaceJoblessRun())
+
+        assertEquals(1, launcher.launches)
+        assertEquals(RunPhase.RUNNING, runState.phase)
+    }
+
+    @Test
+    fun `no replace while no run is running`() = runTest {
+        for (phase in listOf(RunPhase.IDLE, RunPhase.SCHEDULED)) {
+            runState.phase = phase
+
+            assertEquals(Relaunch.NOT_RUNNING, scheduler(backgroundScope).replaceJoblessRun())
+
+            assertEquals(phase, runState.phase)
+        }
+        assertEquals(0, launcher.launches)
+    }
 }
 
 class PausesAfterExitTest {

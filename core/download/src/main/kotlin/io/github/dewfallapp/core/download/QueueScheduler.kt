@@ -27,11 +27,23 @@ import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 /** The ID of the queue's user-initiated job, in the app's default JobScheduler namespace. */
 internal const val QUEUE_JOB_ID = 54
+
+/**
+ * The first JobScheduler job ID that WorkManager may use, above the download job's 54 and its
+ * backups' 55 and 56. DewfallApplication gives WorkManager this range, and JoblessWorkCheck reads
+ * it.
+ */
+const val FIRST_WORK_JOB_ID = 1_000
+
+/** The last JobScheduler job ID that WorkManager may use. */
+const val LAST_WORK_JOB_ID = 100_000
 
 /** The unique name of the queue's WorkManager work. It names nothing about a video. */
 internal const val QUEUE_WORK_NAME = "downloads"
@@ -75,7 +87,9 @@ constructor(@ApplicationContext private val context: Context) : RunLauncher {
 /**
  * Expedited WorkManager work on a connected network, replacing any that waits: start() enqueues
  * only while no run is active in the process, so it never replaces a run that still downloads. KEEP
- * would drop a tap that comes while a finished run is returning. See ADR 0010.
+ * would drop a tap that comes while a finished run is returning. The one exception is
+ * [QueueScheduler.replaceJoblessRun], which replaces a running run on purpose, because it has no
+ * JobScheduler job behind it. See ADR 0010 and its note for #283.
  */
 internal class WorkRunLauncher
 @Inject
@@ -117,7 +131,8 @@ internal suspend fun Operation.enqueued(): Boolean =
  * calls it, and so does MainActivity's `onStart`, which starts again a queue that Android refused
  * to schedule while the app was hidden. A start while a run is running marks the ask, so that run
  * claims again before it ends instead of leaving the download to the job's backoff. BootReceiver
- * calls [resumeAfterBoot].
+ * calls [resumeAfterBoot], and JoblessWorkCheck calls [replaceJoblessRun], the one path that
+ * replaces a running run.
  */
 @Singleton
 internal class QueueScheduler
@@ -189,6 +204,38 @@ constructor(
     }
 
     /**
+     * Schedules the tapped download's work again while a worker runs it with no JobScheduler job
+     * behind it, on Android 10 to 13, as JoblessWorkCheck finds after WorkManager's race at a new
+     * process's start. Only while the phase is RUNNING: WorkRunLauncher's REPLACE then cancels the
+     * running work, whose run puts its download back to waiting, and the new work, with the same
+     * constraints as a tap's, gets a job of its own. SCHEDULED keeps the cancelled run's end from
+     * setting IDLE, so a tap meanwhile doesn't replace the new work. It runs NonCancellable,
+     * because the enqueue cancels the worker that calls it. See ADR 0010's note for #283.
+     */
+    @Suppress("TooGenericExceptionCaught")
+    internal suspend fun replaceJoblessRun(): Relaunch =
+        withContext(NonCancellable) {
+            runState.mutex.withLock {
+                if (runState.phase != RunPhase.RUNNING) return@withLock Relaunch.NOT_RUNNING
+                val launched =
+                    try {
+                        launcher.launch()
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        log.warn("Download run not scheduled again", error = e)
+                        false
+                    }
+                if (launched) {
+                    runState.phase = RunPhase.SCHEDULED
+                    Relaunch.REPLACED
+                } else {
+                    Relaunch.REFUSED
+                }
+            }
+        }
+
+    /**
      * Asks for the run after a boot, and says false when Android refuses or the launch throws, such
      * as when the user denied RUN_USER_INITIATED_JOBS, so a backup still goes on with the download.
      */
@@ -216,4 +263,16 @@ constructor(
         if (!queue.hasQueued()) return
         if (launch()) runState.phase = RunPhase.SCHEDULED else refused()
     }
+}
+
+/** What [QueueScheduler.replaceJoblessRun] did. */
+internal enum class Relaunch {
+    /** It scheduled the work again, which replaces the jobless run. */
+    REPLACED,
+
+    /** The launch failed, so the run goes on without a job. */
+    REFUSED,
+
+    /** No run was RUNNING, so it did nothing. */
+    NOT_RUNNING,
 }
