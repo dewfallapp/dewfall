@@ -39,11 +39,24 @@ internal val BACKUP_DELAY: Duration = BACKOFF_SECONDS.seconds
 /** How often a run arms its backup again, so that while it lives the backup never starts. */
 internal val BACKUP_REARM: Duration = 10.seconds
 
+/**
+ * The check job, which a run that asks to run again schedules so that JobScheduler sets the delay
+ * alarm it skips for the rescheduled job, on Android 14 and later. It does nothing when it starts.
+ * It sits below WorkManager's range of job IDs too. See ADR 0010's note on #284.
+ */
+internal const val CHECK_JOB_ID = 57
+
+/**
+ * How long after its arm the check job may start: long enough that JobScheduler has rescheduled the
+ * job that asked to run again by the time its alarm goes off, and shorter than the first backoff.
+ */
+internal val CHECK_DELAY: Duration = 5.seconds
+
 /** The backup that a run of the job with [jobId] keeps armed. */
 internal fun backupFor(jobId: Int): Int =
     if (jobId == FIRST_BACKUP_JOB_ID) SECOND_BACKUP_JOB_ID else FIRST_BACKUP_JOB_ID
 
-/** The backup jobs, and the queue's own job when a backup run finished its work. */
+/** The backup jobs, the check job, and the queue's own job when a backup run finished its work. */
 internal interface BackupJobs {
     /** Whether backup jobs exist here, on Android 14 and later. */
     val available: Boolean
@@ -53,6 +66,12 @@ internal interface BackupJobs {
      * whether JobScheduler accepted it.
      */
     fun arm(id: Int): Boolean
+
+    /**
+     * Schedules the check job to start [CHECK_DELAY] from now, replacing one that waits, and says
+     * whether JobScheduler accepted it. It never throws.
+     */
+    fun armCheck(): Boolean
 
     /** Cancels backup [id], and stops it if it runs. */
     fun disarm(id: Int)
@@ -98,6 +117,27 @@ constructor(@ApplicationContext private val context: Context) : BackupJobs {
         return scheduler.schedule(job) == JobScheduler.RESULT_SUCCESS
     }
 
+    /**
+     * A plain job with only its delay, so that it is ready but for its delay even while the phone
+     * is offline, and JobScheduler sets an alarm for it. PRIORITY_HIGH, as the backups have.
+     */
+    @Suppress("TooGenericExceptionCaught")
+    override fun armCheck(): Boolean {
+        val job =
+            JobInfo.Builder(CHECK_JOB_ID, ComponentName(context, DownloadJobService::class.java))
+                .setMinimumLatency(CHECK_DELAY.inWholeMilliseconds)
+                .setPriority(JobInfo.PRIORITY_HIGH)
+                .build()
+        return try {
+            scheduler.schedule(job) == JobScheduler.RESULT_SUCCESS
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // Such as IllegalStateException at the app's limit of scheduled jobs.
+            false
+        }
+    }
+
     override fun disarm(id: Int) {
         scheduler.cancel(id)
     }
@@ -118,6 +158,8 @@ internal object NoBackups : BackupJobs {
     override val available = false
 
     override fun arm(id: Int) = false
+
+    override fun armCheck() = false
 
     override fun disarm(id: Int) = Unit
 
@@ -263,6 +305,31 @@ internal class JobRuns(
      */
     fun backupBegins() {
         if (QUEUE_JOB_ID !in registered) marker.write()
+    }
+
+    /**
+     * Finishes a run with [finish], which calls jobFinished, asking to run again after [outcome]
+     * RETRY. Before that, after RETRY, it arms the check job on [dispatcher], so a stop of the
+     * service that jobFinished may bring can't cancel the arm. The arm isn't cancellable, so a stop
+     * that cancels the run between its end and the arm, after which JobScheduler reschedules the
+     * job too, still arms it, and then ends without calling [finish], because onStopJob has already
+     * answered for the job. It says false only when JobScheduler refused the check job or its
+     * schedule failed. JobScheduler reschedules a job that asks to run again without setting an
+     * alarm for its backoff's delay, and a fresh schedule with a delay gets one, whose going off
+     * makes JobScheduler look at every delayed job again, the rescheduled one included. The check
+     * job reaches JobScheduler before the reschedule, which jobFinished only posts: its delay,
+     * [CHECK_DELAY], is what makes the reschedule exist by the time its alarm goes off. See ADR
+     * 0010's note on #284.
+     */
+    suspend fun finished(
+        outcome: RunOutcome,
+        dispatcher: CoroutineDispatcher,
+        finish: (retry: Boolean) -> Unit,
+    ): Boolean {
+        val retry = outcome == RunOutcome.RETRY
+        val armed = !retry || withContext(dispatcher + NonCancellable) { backups.armCheck() }
+        finish(retry)
+        return armed
     }
 
     /** Ends the run of [jobId]. */

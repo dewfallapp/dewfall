@@ -42,10 +42,13 @@ internal fun isStopByUser(stopReason: Int): Boolean = stopReason == JobParameter
  * 10 seconds, runs the queue, and asks to run again when the runner says so. While it runs it keeps
  * the first backup armed 30 seconds ahead, and cancels the second. A backup job runs the queue as a
  * plain job, with the same notification once it claims a download, and keeps the other backup
- * armed; it does nothing while another run is registered. A stop, such as a lost network, cancels
- * the run and asks to run again, and leaves the backup armed. A stop by the user pauses the queue,
- * whether Android tells the job, which passes it to the runner, or ends the process, and the next
- * start finds the stop in the app's exit record. Nothing escapes it but CancellationException.
+ * armed; it does nothing while another run is registered. A run that asks to run again arms the
+ * check job, which does nothing when it starts, so JobScheduler sets the alarm for the backoff's
+ * delay that it skips for the rescheduled job, as ADR 0010's note on #284 explains. A stop, such as
+ * a lost network, cancels the run and asks to run again, and leaves the backup armed. A stop by the
+ * user pauses the queue, whether Android tells the job, which passes it to the runner, or ends the
+ * process, and the next start finds the stop in the app's exit record. Nothing escapes it but
+ * CancellationException.
  */
 @SuppressLint("SpecifyJobSchedulerIdRange")
 @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
@@ -85,11 +88,17 @@ class DownloadJobService : JobService() {
     }
 
     override fun onStartJob(params: JobParameters): Boolean =
-        if (params.jobId == QUEUE_JOB_ID) {
-            startQueueJob(params)
-            true
-        } else {
-            startBackup(params)
+        when (params.jobId) {
+            QUEUE_JOB_ID -> {
+                startQueueJob(params)
+                true
+            }
+            CHECK_JOB_ID -> {
+                // Its alarm has done its work, so it ends at once.
+                logger.withTag("Downloads").info("Download check job started")
+                false
+            }
+            else -> startBackup(params)
         }
 
     private fun startQueueJob(params: JobParameters) {
@@ -120,7 +129,9 @@ class DownloadJobService : JobService() {
                                 }
                             }
                         }
-                    jobFinished(params, outcome == RunOutcome.RETRY)
+                    if (!runs.finished(outcome, io) { jobFinished(params, it) }) {
+                        logger.withTag("Downloads").warn("Download check not armed")
+                    }
                 } finally {
                     end(run)
                 }
@@ -151,7 +162,9 @@ class DownloadJobService : JobService() {
                             runQueue(run, begin) { notice.report(it) }
                         }
                     if (outcome == RunOutcome.DONE) runs.afterBackupDone()
-                    jobFinished(params, outcome == RunOutcome.RETRY)
+                    if (!runs.finished(outcome, io) { jobFinished(params, it) }) {
+                        logger.withTag("Downloads").warn("Download check not armed")
+                    }
                 } finally {
                     end(run)
                 }
