@@ -10,7 +10,7 @@ Closes #
 
 ## The maintainer's answers
 
-<!-- For work done in Claude Code, the maintainer answers the work's questions only in Claude Code chat, in a session's question dialog or in the coordinating session, never on GitHub. The coordinating session is the Claude Code session that runs the work and talks to the maintainer. Quote each such answer word for word, with the question, its date and where it was given. This section is then the record, and the maintainer doesn't also answer on GitHub. Write "None" if no answer was needed. -->
+<!-- For work done in Claude Code, the maintainer answers the work's questions only in Claude Code chat, in a session's question dialog or in the coordinating session, never on GitHub. The coordinating session is the Claude Code session that runs the work and talks to the maintainer. Quote each such answer word for word, with the question, its date and where it was given. This section is then the record, and the maintainer doesn't also answer on GitHub. While AGENTS.md's delegation note holds, quote an answer the coordinating session gave for the maintainer the same way, marked "Answered by the coordinating session under the maintainer's delegation of December 1, 2026". Write "None" if no answer was needed. -->
 
 ## New dependencies
 
