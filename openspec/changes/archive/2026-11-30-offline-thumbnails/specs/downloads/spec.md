@@ -6,11 +6,11 @@
 Once a download's files are complete, and before it counts as finished, the app SHALL save one size of the video's thumbnail with the download, from the thumbnail links saved with it: the smallest size at least as wide as a video row's thumbnail box at twice the default font size on this phone, or the widest when none is. A thumbnail that can't be saved SHALL NOT stop the download from finishing. The thumbnail SHALL be kept and deleted with the download's files.
 
 #### Scenario: A download finishes
-- **WHEN** a video's download finishes while the phone has a connection
+- **WHEN** a video with a thumbnail link on i.ytimg.com finishes downloading while the phone has a connection, and the request for its thumbnail answers with a 200 image of at most 1 MiB
 - **THEN** its thumbnail is on the phone, in the same private place as its files
 
 #### Scenario: The thumbnail can't be saved
-- **WHEN** a download's files are complete, and the thumbnail's request fails or its answer isn't an image
+- **WHEN** a download's files are complete, and the thumbnail's request fails or its answer isn't a 200 image of at most 1 MiB
 - **THEN** the download finishes anyway, and its rows load the thumbnail from its links, as before
 
 #### Scenario: A video with no thumbnail
