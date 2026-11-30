@@ -25,7 +25,9 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
@@ -33,8 +35,10 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 
 private val SUBSCRIBED_AT = Instant.parse("2026-11-01T12:00:00Z")
 
@@ -86,17 +90,56 @@ private class CheckedStoredVideos(
     override fun inboxVideos(): Flow<List<VideoSummary>> = emptyFlow()
 }
 
-/** Answers each channel ID from [answers], records the IDs asked for, and can hold every call. */
+/**
+ * Answers each channel ID from [answers], records the IDs asked for, and can hold every call, or
+ * the calls for the channels in [gates].
+ */
 private class CheckedUploads(
     private val answers: Map<ChannelId, YouTubeResult<ChannelUploads>>,
     private val gate: CompletableDeferred<Unit>? = null,
+    private val gates: Map<ChannelId, CompletableDeferred<Unit>> = emptyMap(),
+    private val inFlight: CompletableDeferred<Unit>? = null,
 ) : ChannelUploadsRepository {
     val asked = mutableListOf<ChannelId>()
 
     override suspend fun latestUploads(channelId: ChannelId): YouTubeResult<ChannelUploads> {
         asked += channelId
         gate?.await()
+        gates[channelId]?.await()
+        // A request already on the network finishes even when its check is cancelled.
+        inFlight?.let { withContext(NonCancellable) { it.await() } }
         return answers.getValue(channelId)
+    }
+}
+
+/**
+ * Keeps the check's progress in memory and records its writes. It can hold [clear] until
+ * [clearGate] completes, and throw IOException on every call.
+ */
+private class FakeProgress(
+    var last: CheckPlace? = null,
+    private val fails: Boolean = false,
+    private val clearGate: CompletableDeferred<Unit>? = null,
+) : CheckProgress {
+    val saves = mutableListOf<ChannelId>()
+    var clears = 0
+
+    override suspend fun lastAnswered(): CheckPlace? {
+        if (fails) throw IOException("unreadable")
+        return last
+    }
+
+    override suspend fun save(place: CheckPlace) {
+        if (fails) throw IOException("read-only")
+        saves += place.id
+        last = place
+    }
+
+    override suspend fun clear() {
+        if (fails) throw IOException("read-only")
+        clearGate?.await()
+        clears++
+        last = null
     }
 }
 
@@ -112,15 +155,19 @@ private class Setup(
     gate: CompletableDeferred<Unit>? = null,
     moveFails: Boolean = false,
     saveFails: Boolean = false,
+    val progress: FakeProgress = FakeProgress(),
+    gates: Map<ChannelId, CompletableDeferred<Unit>> = emptyMap(),
+    inFlight: CompletableDeferred<Unit>? = null,
 ) {
     val writes = mutableListOf<String>()
     val lines = mutableListOf<String>()
-    val uploads = CheckedUploads(answers, gate)
+    val uploads = CheckedUploads(answers, gate, gates, inFlight)
     val checker =
         RepositoriesUploadsChecker(
             subscriptions = CheckedSubscriptions(channels, writes, moveFails),
             uploads = uploads,
             storedVideos = CheckedStoredVideos(writes, saveFails),
+            progress = progress,
             externalScope =
                 CoroutineScope(
                     testScope.coroutineContext + SupervisorJob(testScope.coroutineContext[Job]),
@@ -135,7 +182,30 @@ private fun TestScope.setup(
     gate: CompletableDeferred<Unit>? = null,
     moveFails: Boolean = false,
     saveFails: Boolean = false,
-) = Setup(backgroundScope, flowOf(channels), answers, gate, moveFails, saveFails)
+    progress: FakeProgress = FakeProgress(),
+    gates: Map<ChannelId, CompletableDeferred<Unit>> = emptyMap(),
+    inFlight: CompletableDeferred<Unit>? = null,
+) =
+    Setup(
+        backgroundScope,
+        flowOf(channels),
+        answers,
+        gate,
+        moveFails,
+        saveFails,
+        progress,
+        gates,
+        inFlight,
+    )
+
+/** Every channel from 1 to [last] answers with its uploads. */
+private fun allOk(last: Int): Map<ChannelId, YouTubeResult<ChannelUploads>> =
+    (1..last).associate { id(it) to ok(it) }
+
+private fun ids(vararg n: Int) = n.map(::id)
+
+/** The place of channel [n], as a check that kept its answer saves it. */
+private fun place(n: Int) = CheckPlace(id(n), "Channel $n")
 
 private fun ok(n: Int) = YouTubeResult.Success(uploads(n))
 
@@ -427,5 +497,378 @@ class UploadsCheckerTest {
         runCurrent()
 
         assertEquals("Uploads check ended saved=1 moved=0 skipped=0", s.lines.last())
+    }
+}
+
+/** The check as the overnight work runs it, alone and with the user's taps. */
+@OptIn(ExperimentalCoroutinesApi::class)
+class BackgroundCheckTest {
+    @Test
+    fun `a background run with no check running checks every channel`() = runTest {
+        val s = setup(subscribed(1, 2, 3), allOk(3))
+
+        val outcome = async { s.checker.runInBackground() }
+        runCurrent()
+
+        assertEquals(CheckOutcome.FINISHED, outcome.await())
+        assertEquals(ids(1, 2, 3), s.uploads.asked)
+        assertEquals(UploadsCheck(), s.checker.state.value)
+    }
+
+    @Test
+    fun `a background run waits for a tapped check and starts none`() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        val s =
+            setup(
+                subscribed(1, 2),
+                mapOf(id(1) to ok(1), id(2) to failed(YouTubeError.NETWORK)),
+                gate,
+            )
+
+        s.checker.start()
+        runCurrent()
+        val outcome = async { s.checker.runInBackground() }
+        runCurrent()
+        gate.complete(Unit)
+        runCurrent()
+
+        assertEquals(CheckOutcome.CANT_REACH_YOUTUBE, outcome.await())
+        assertEquals(ids(1, 2), s.uploads.asked)
+        assertEquals(UploadsCheckFailure.CANT_REACH_YOUTUBE, s.checker.state.value.failure)
+    }
+
+    @Test
+    fun `each way a check ends gives its outcome`() = runTest {
+        val cases =
+            listOf(
+                setup(subscribed(1), mapOf(id(1) to failed(YouTubeError.NETWORK))) to
+                    CheckOutcome.CANT_REACH_YOUTUBE,
+                setup(subscribed(1), mapOf(id(1) to failed(YouTubeError.BLOCKED))) to
+                    CheckOutcome.YOUTUBE_NOT_LOADING,
+                setup(subscribed(1), allOk(1), saveFails = true) to CheckOutcome.PHONE_FAILED,
+            )
+        for ((s, expected) in cases) {
+            val outcome = async { s.checker.runInBackground() }
+            runCurrent()
+
+            assertEquals(expected, outcome.await())
+            assertEquals(UploadsCheck(), s.checker.state.value, expected.name)
+        }
+    }
+
+    @Test
+    fun `a check that only the background asked for shows no failure`() = runTest {
+        val s = setup(subscribed(1), mapOf(id(1) to failed(YouTubeError.NETWORK)))
+
+        launch { s.checker.runInBackground() }
+        runCurrent()
+
+        assertEquals(UploadsCheck(), s.checker.state.value)
+    }
+
+    @Test
+    fun `a tap during a background check shows its failure`() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        val s = setup(subscribed(1), mapOf(id(1) to failed(YouTubeError.NETWORK)), gate)
+
+        launch { s.checker.runInBackground() }
+        runCurrent()
+        s.checker.start()
+        gate.complete(Unit)
+        runCurrent()
+
+        assertEquals(1, s.uploads.asked.size)
+        assertEquals(
+            UploadsCheck(failure = UploadsCheckFailure.CANT_REACH_YOUTUBE),
+            s.checker.state.value,
+        )
+    }
+
+    @Test
+    fun `cancelling the background run stops its check`() = runTest {
+        val hold = CompletableDeferred<Unit>()
+        val s = setup(subscribed(1, 2, 3), allOk(3), gates = mapOf(id(2) to hold))
+
+        val caller = launch { s.checker.runInBackground() }
+        runCurrent()
+        caller.cancel()
+        runCurrent()
+        hold.complete(Unit)
+        runCurrent()
+
+        assertEquals(ids(1, 2), s.uploads.asked)
+        assertEquals(listOf("save ${id(1).value}"), s.writes)
+        assertEquals(UploadsCheck(), s.checker.state.value)
+        assertEquals("Uploads check cancelled saved=1 moved=0 skipped=0", s.lines.last())
+    }
+
+    @Test
+    fun `a tap during a background check keeps it going after a cancel`() = runTest {
+        val hold = CompletableDeferred<Unit>()
+        val s = setup(subscribed(1, 2, 3), allOk(3), gates = mapOf(id(2) to hold))
+
+        val caller = launch { s.checker.runInBackground() }
+        runCurrent()
+        s.checker.start()
+        caller.cancel()
+        runCurrent()
+        hold.complete(Unit)
+        runCurrent()
+
+        assertEquals(ids(1, 2, 3), s.uploads.asked)
+        assertEquals(3, s.writes.size)
+        assertEquals(UploadsCheck(), s.checker.state.value)
+    }
+
+    @Test
+    fun `cancelling a background run that joined a tapped check doesn't stop it`() = runTest {
+        val hold = CompletableDeferred<Unit>()
+        val s = setup(subscribed(1, 2), allOk(2), gates = mapOf(id(1) to hold))
+
+        s.checker.start()
+        runCurrent()
+        val caller = launch { s.checker.runInBackground() }
+        runCurrent()
+        caller.cancel()
+        runCurrent()
+        hold.complete(Unit)
+        runCurrent()
+
+        assertEquals(ids(1, 2), s.uploads.asked)
+        assertEquals(2, s.writes.size)
+    }
+
+    @Test
+    fun `a tap after a cancel starts a check of its own`() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        val s = setup(subscribed(1, 2), allOk(2), gate)
+        // Unconfined, so the cancel reaches the check before the cancelled check ends.
+        val caller = launch(UnconfinedTestDispatcher(testScheduler)) { s.checker.runInBackground() }
+        runCurrent()
+
+        caller.cancel()
+        s.checker.start()
+        runCurrent()
+        assertEquals(UploadsCheck(running = true), s.checker.state.value)
+        gate.complete(Unit)
+        runCurrent()
+
+        assertEquals(ids(1, 1, 2), s.uploads.asked)
+        assertEquals(UploadsCheck(), s.checker.state.value)
+    }
+
+    @Test
+    fun `a background run after a cancel waits for the cancelled check to end`() = runTest {
+        val inFlight = CompletableDeferred<Unit>()
+        val s = setup(subscribed(1), allOk(1), inFlight = inFlight)
+        val unconfined = UnconfinedTestDispatcher(testScheduler)
+        val first = launch(unconfined) { s.checker.runInBackground() }
+        runCurrent()
+
+        first.cancel()
+        val second = async(unconfined) { s.checker.runInBackground() }
+        runCurrent()
+        assertEquals(ids(1), s.uploads.asked)
+
+        inFlight.complete(Unit)
+        runCurrent()
+
+        assertEquals(CheckOutcome.FINISHED, second.await())
+        assertEquals(ids(1, 1), s.uploads.asked)
+        assertEquals(UploadsCheck(), s.checker.state.value)
+    }
+
+    @Test
+    fun `a tap while a background check runs starts no second check`() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        val s = setup(subscribed(1, 2), allOk(2), gate)
+
+        launch { s.checker.runInBackground() }
+        runCurrent()
+        s.checker.start()
+        s.checker.start()
+        gate.complete(Unit)
+        runCurrent()
+
+        assertEquals(ids(1, 2), s.uploads.asked)
+    }
+
+    @Test
+    fun `a stopped background check goes on where it stopped, then starts again`() = runTest {
+        val hold = CompletableDeferred<Unit>()
+        val s = setup(subscribed(1, 2, 3, 4, 5), allOk(5), gates = mapOf(id(3) to hold))
+
+        val first = launch { s.checker.runInBackground() }
+        runCurrent()
+        first.cancel()
+        runCurrent()
+        assertEquals(place(2), s.progress.last)
+        hold.complete(Unit)
+
+        s.uploads.asked.clear()
+        val second = async { s.checker.runInBackground() }
+        runCurrent()
+        assertEquals(CheckOutcome.FINISHED, second.await())
+        assertEquals(ids(3, 4, 5), s.uploads.asked)
+        assertEquals(null, s.progress.last)
+        assertEquals("Uploads check goes on from=2", s.lines.first { "goes on" in it })
+
+        s.uploads.asked.clear()
+        launch { s.checker.runInBackground() }
+        runCurrent()
+        assertEquals(ids(1, 2, 3, 4, 5), s.uploads.asked)
+    }
+
+    @Test
+    fun `a background check that fails goes on next time at the failed channel`() = runTest {
+        val answers = allOk(5).toMutableMap()
+        answers[id(4)] = failed(YouTubeError.NETWORK)
+        val s = Setup(backgroundScope, flowOf(subscribed(1, 2, 3, 4, 5)), answers)
+
+        launch { s.checker.runInBackground() }
+        runCurrent()
+        assertEquals(place(3), s.progress.last)
+
+        answers[id(4)] = ok(4)
+        s.uploads.asked.clear()
+        launch { s.checker.runInBackground() }
+        runCurrent()
+        assertEquals(ids(4, 5), s.uploads.asked)
+    }
+
+    @Test
+    fun `a check starts after the saved channel, or with the first`() {
+        val channels = subscribed(1, 2, 3)
+
+        assertEquals(0, startAfter(null, channels))
+        assertEquals(0, startAfter(place(3), channels))
+        assertEquals(2, startAfter(place(2), channels))
+        // Not subscribed any more: its place in the name order counts.
+        assertEquals(2, startAfter(CheckPlace(id(9), "Channel 2b"), channels))
+        assertEquals(0, startAfter(CheckPlace(id(9), "Channel 4"), channels))
+        assertEquals(0, startAfter(CheckPlace(id(9), "Channel 0"), channels))
+    }
+
+    @Test
+    fun `the name order folds only ASCII case, then compares bytes, as SQLite's NOCASE`() {
+        // SQLite's order: "apple", "Banana", "zebra", "\u00C9lan", whose first UTF-8 byte, 0xC3,
+        // comes after every ASCII byte.
+        val channels =
+            listOf("apple", "Banana", "zebra", "\u00C9lan").mapIndexed { i, name ->
+                SubscribedChannel(Channel(id(i + 1), name, emptyList(), ""), SUBSCRIBED_AT)
+            }
+
+        assertEquals(1, startAfter(CheckPlace(id(9), "APPLE pie"), channels))
+        assertEquals(3, startAfter(CheckPlace(id(9), "zz"), channels))
+        assertEquals(3, startAfter(CheckPlace(id(9), "\u00C9cu"), channels))
+    }
+
+    @Test
+    fun `a background check after an unsubscribe goes on from its place`() = runTest {
+        val gone = CheckPlace(id(9), "Channel 2b")
+        val s = setup(subscribed(1, 2, 3, 4), allOk(4), progress = FakeProgress(last = gone))
+
+        launch { s.checker.runInBackground() }
+        runCurrent()
+
+        assertEquals(ids(3, 4), s.uploads.asked)
+    }
+
+    @Test
+    fun `a tap during a check that went on also asks for the channels before it`() = runTest {
+        val hold = CompletableDeferred<Unit>()
+        val s =
+            setup(
+                subscribed(1, 2, 3, 4, 5),
+                allOk(5),
+                progress = FakeProgress(last = place(2)),
+                gates = mapOf(id(4) to hold),
+            )
+
+        launch { s.checker.runInBackground() }
+        runCurrent()
+        s.checker.start()
+        hold.complete(Unit)
+        runCurrent()
+
+        assertEquals(ids(3, 4, 5, 1, 2), s.uploads.asked)
+        assertEquals(ids(3, 4, 5), s.progress.saves)
+        assertEquals(1, s.progress.clears)
+        assertEquals(UploadsCheck(), s.checker.state.value)
+    }
+
+    @Test
+    fun `a tap after a check that went on chose its end starts a check of its own`() = runTest {
+        val clearGate = CompletableDeferred<Unit>()
+        val s =
+            setup(
+                subscribed(1, 2, 3),
+                allOk(3),
+                progress = FakeProgress(last = place(1), clearGate = clearGate),
+            )
+
+        val background = async { s.checker.runInBackground() }
+        runCurrent()
+        assertEquals(ids(2, 3), s.uploads.asked)
+        s.checker.start()
+        runCurrent()
+        clearGate.complete(Unit)
+        runCurrent()
+
+        assertEquals(CheckOutcome.FINISHED, background.await())
+        assertEquals(ids(2, 3, 1, 2, 3), s.uploads.asked)
+        assertEquals(UploadsCheck(), s.checker.state.value)
+    }
+
+    @Test
+    fun `a tapped check asks for every channel and saves no progress`() = runTest {
+        val s = setup(subscribed(1, 2, 3), allOk(3), progress = FakeProgress(last = place(1)))
+
+        s.checker.start()
+        runCurrent()
+
+        assertEquals(ids(1, 2, 3), s.uploads.asked)
+        assertEquals(emptyList(), s.progress.saves)
+        assertEquals(1, s.progress.clears)
+    }
+
+    @Test
+    fun `a tapped check that stops early leaves the progress`() = runTest {
+        val s =
+            setup(
+                subscribed(1, 2, 3),
+                mapOf(id(1) to ok(1), id(2) to failed(YouTubeError.NETWORK)),
+                progress = FakeProgress(last = place(1)),
+            )
+
+        s.checker.start()
+        runCurrent()
+
+        assertEquals(place(1), s.progress.last)
+        assertEquals(0, s.progress.clears)
+    }
+
+    @Test
+    fun `a moved channel's progress is its new ID`() = runTest {
+        val s =
+            setup(subscribed(1, 2), mapOf(id(1) to ok(9), id(2) to failed(YouTubeError.NETWORK)))
+
+        launch { s.checker.runInBackground() }
+        runCurrent()
+
+        assertEquals(ids(9), s.progress.saves)
+        assertEquals(place(9), s.progress.last)
+    }
+
+    @Test
+    fun `a progress file that fails counts as none and logs once`() = runTest {
+        val s = setup(subscribed(1, 2, 3), allOk(3), progress = FakeProgress(fails = true))
+
+        val outcome = async { s.checker.runInBackground() }
+        runCurrent()
+
+        assertEquals(CheckOutcome.FINISHED, outcome.await())
+        assertEquals(ids(1, 2, 3), s.uploads.asked)
+        assertEquals(1, s.lines.count { it.startsWith("Check progress not kept") })
     }
 }

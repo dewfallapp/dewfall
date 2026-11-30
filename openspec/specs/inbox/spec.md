@@ -10,7 +10,7 @@ The app SHALL open on the inbox. Its top bar SHALL show "Dewfall", "Inbox" under
 
 #### Scenario: Opening the app
 - **WHEN** the user opens the app
-- **THEN** the inbox shows "Dewfall", "Inbox" and the search button
+- **THEN** the inbox shows "Dewfall", "Inbox", or "Checking for new videos" while the app's own check runs, and the search button
 
 #### Scenario: Opening Search YouTube
 - **WHEN** the user taps the search button
@@ -184,7 +184,7 @@ A configuration change, such as a theme change, a fold or a resized window, SHAL
 - **THEN** the state Android saved holds that page's own video or channel ID, as the player spec and the subscriptions spec allow, nothing from the inbox, and from the Channels and Downloads destinations only the IDs of their open channel pages and the text of their open Search YouTube screens. Those destinations hold no video screen then, because the navigation bar hides on the video screen, so a video screen is only ever the last screen of the destination that shows
 
 ### Requirement: The inbox keeps videos private
-The inbox SHALL never log a video's ID or title, or a channel's ID or name, and SHALL send nothing to any server, apart from the requests of a check for new videos that the user started, and of a download that the user started, which go only to YouTube, through the YouTube layer. Showing the inbox SHALL send no request to YouTube, apart from going on with a download the user started that Android couldn't schedule while the app didn't show, as the downloads spec says.
+The inbox SHALL never log a video's ID or title, or a channel's ID or name, and SHALL send nothing to any server, apart from the requests of a check for new videos that the user started or that the app runs by itself, as the background-sync spec says, and of a download that the user started, which go only to YouTube, through the YouTube layer. Showing the inbox SHALL send no request to YouTube, apart from going on with a download the user started that Android couldn't schedule while the app didn't show, as the downloads spec says, and from the app's own check when it is due.
 
 #### Scenario: Opening the inbox offline
 - **WHEN** the phone has no connection and the user opens the app
@@ -299,7 +299,7 @@ The Takeout import screen SHALL have a back button that returns to where it open
 - **THEN** the inbox shows again, and says "You're all caught up" and "Nothing new from your 12 channels."
 
 ### Requirement: The inbox has a button that checks for new videos
-While the user subscribes to at least one channel and the inbox could be read, its top bar SHALL show a button after the search button, which a screen reader SHALL hear as "Check for new videos". A tap SHALL start a check for new videos, as the subscriptions spec's "A check for new videos saves every subscribed channel's uploads" says. Nothing else SHALL start one: not opening the app, and not pulling the list.
+While the user subscribes to at least one channel and the inbox could be read, its top bar SHALL show a button after the search button, which a screen reader SHALL hear as "Check for new videos". A tap SHALL start a check for new videos, as the subscriptions spec's "A check for new videos saves every subscribed channel's uploads" says. Besides the check that the app runs by itself, as the background-sync spec says, nothing else SHALL start one: not opening the app, and not pulling the list.
 
 #### Scenario: Checking from the inbox
 - **WHEN** the user subscribes to a channel whose uploads were never saved, and taps "Check for new videos"
@@ -315,10 +315,10 @@ While the user subscribes to at least one channel and the inbox could be read, i
 
 #### Scenario: Opening the app sends nothing
 - **WHEN** the user opens the app and doesn't tap "Check for new videos"
-- **THEN** no request leaves the phone
+- **THEN** no request leaves the phone because of the opening, apart from the app's own check when it is already due, as the background-sync spec's "Opening the app doesn't start the app's own check" says
 
 ### Requirement: The inbox shows a running check
-While a check runs, the line under "Dewfall" SHALL read "Checking for new videos", the button's glyph SHALL turn slowly, and the button SHALL NOT start another check. When the phone's animations are off, the glyph SHALL stay still and the words SHALL still change. The inbox SHALL show a check that is still running whenever it shows again, such as after the user opened a video.
+While a check runs, whether the user or the app started it, the line under "Dewfall" SHALL read "Checking for new videos", the button's glyph SHALL turn slowly, and the button SHALL NOT start another check. When the phone's animations are off, the glyph SHALL stay still and the words SHALL still change. The inbox SHALL show a check that is still running whenever it shows again, such as after the user opened a video.
 
 #### Scenario: A tap while checking
 - **WHEN** a check runs and the user taps the button again
@@ -332,8 +332,12 @@ While a check runs, the line under "Dewfall" SHALL read "Checking for new videos
 - **WHEN** the phone's animations are off and a check runs
 - **THEN** the glyph doesn't turn, and the line reads "Checking for new videos"
 
+#### Scenario: The app's own check
+- **WHEN** the inbox shows while the phone charges on Wi-Fi, and the app starts its own check
+- **THEN** the line reads "Checking for new videos" until the check ends, then "Inbox"
+
 ### Requirement: The inbox says when a check can't reach YouTube
-When the last check stopped because YouTube couldn't be reached, the inbox SHALL show a banner above its cards with the wifi_off glyph and "Couldn't check for new videos. YouTube can't be reached. Check your connection." When it stopped because YouTube isn't loading, the banner SHALL show the error glyph and "Couldn't check for new videos because YouTube isn't loading." Both SHALL offer "Try again", which starts a check. The banner SHALL go when the next check starts.
+When the last check stopped because YouTube couldn't be reached, and the user asked for that check, the inbox SHALL show a banner above its cards with the wifi_off glyph and "Couldn't check for new videos. YouTube can't be reached. Check your connection." When it stopped because YouTube isn't loading, and the user asked for it, the banner SHALL show the error glyph and "Couldn't check for new videos because YouTube isn't loading." Both SHALL offer "Try again", which starts a check. The banner SHALL go when the next check starts. A check that only the app asked for SHALL show no banner.
 
 #### Scenario: No connection
 - **WHEN** the phone has no connection and the user taps "Check for new videos"
@@ -351,6 +355,10 @@ When the last check stopped because YouTube couldn't be reached, the inbox SHALL
 - **WHEN** the inbox says "You're all caught up" and a check can't reach YouTube
 - **THEN** the banner shows above "You're all caught up"
 
+#### Scenario: The app's own check fails
+- **WHEN** the app's own check stops because the Wi-Fi's internet is down
+- **THEN** the line reads "Inbox" again, with no banner, and the inbox shows what it showed before
+
 ### Requirement: The inbox says nothing about a channel that fails on its own
 When a check skips a channel that YouTube closed or can't show, as the subscriptions spec says, and the check goes on, the inbox SHALL show no banner or message about it. When a check ends with no new video, the inbox SHALL say nothing more than it did before the check.
 
@@ -363,11 +371,15 @@ When a check skips a channel that YouTube closed or can't show, as the subscript
 - **THEN** the line reads "Inbox" again and the inbox shows what it showed before
 
 ### Requirement: A check leaves no trace after the app's process ends
-A check SHALL keep its state only while the app's process lives. After the system ends the process, the inbox SHALL show no running check and no banner, and SHALL keep no copy of the check's state in what Android saves for the screen.
+A check SHALL keep its state only while the app's process lives, apart from where the app's own check stopped, which the background-sync spec keeps on the phone. After the system ends the process, the inbox SHALL show no banner, and no running check unless the app's own check runs again, as the background-sync spec says, and SHALL keep no copy of the check's state in what Android saves for the screen.
 
 #### Scenario: Process death during a check
-- **WHEN** a check runs, and the system ends the app's process in the background
+- **WHEN** a check that the user started runs, and the system ends the app's process in the background
 - **THEN** the user comes back to an inbox that reads "Inbox", with no banner, and the videos the check saved before the process ended
+
+#### Scenario: Process death during the app's own check
+- **WHEN** the app's own check runs, and the system ends the app's process
+- **THEN** the inbox shows no banner, and reads "Checking for new videos" only while the app's own check goes on where it stopped
 
 ### Requirement: Each inbox video shows its download
 Each video row in the inbox SHALL end its meta line with the design system's download status, which follows the video's download as the downloads spec describes:

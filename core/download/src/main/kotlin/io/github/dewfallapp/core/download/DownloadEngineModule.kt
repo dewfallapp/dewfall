@@ -14,7 +14,8 @@ import kotlinx.coroutines.Dispatchers
 /**
  * Binds the download engine's parts, which the scheduler that DownloadSchedulerModule binds uses.
  * The run launcher is the user-initiated data transfer job on Android 14 and later, and the
- * WorkManager worker below, with the backup jobs beside the user-initiated job. See ADR 0010.
+ * WorkManager worker below, with the backup jobs beside the user-initiated job. See ADR 0010. It
+ * also binds how the overnight work is enqueued, which ADR 0012 describes.
  */
 @Module
 @InstallIn(SingletonComponent::class)
@@ -32,6 +33,8 @@ internal interface DownloadEngineModule {
     @Binds fun bindRunRecord(record: FileRunRecord): RunRecord
 
     @Binds fun bindWorkJobs(jobs: JobSchedulerWorkJobs): WorkJobs
+
+    @Binds fun bindPeriodicEnqueue(enqueue: WorkManagerPeriodicEnqueue): PeriodicEnqueue
 
     companion object {
         @Provides

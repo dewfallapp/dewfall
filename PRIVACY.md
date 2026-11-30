@@ -20,7 +20,7 @@ While a video downloads, Android shows a notification that says "Downloading a v
 
 ## Network connections
 
-Dewfall connects directly to YouTube to search, fetch channel and video details, download videos, stream them, and fetch subtitles. These requests go from your phone to YouTube with no Dewfall server in between. YouTube can see them, as it can for any app or browser that loads YouTube videos.
+Dewfall connects directly to YouTube to search, fetch channel and video details, download videos, stream them, and fetch subtitles. While your phone charges on an unmetered network, such as home Wi-Fi or a mobile plan that your carrier marks unmetered, Dewfall also checks your channels for new videos by itself, at most once every 12 hours, even when the app isn't open. These requests go from your phone to YouTube with no Dewfall server in between. YouTube can see them, as it can for any app or browser that loads YouTube videos.
 
 To show video thumbnails and channel pictures, Dewfall also loads images straight from YouTube's image servers, i.ytimg.com, yt3.ggpht.com and yt3.googleusercontent.com, and from no other server. It loads only the image links that YouTube's answers gave. These requests carry no cookies and no account. Like any request, they show YouTube your IP address and which images you load, so YouTube can see which videos and channels appear in your lists. Dewfall loads images on any connection, mobile data included.
 

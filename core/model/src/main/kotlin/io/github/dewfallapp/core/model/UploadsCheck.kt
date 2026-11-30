@@ -10,7 +10,8 @@ data class UploadsCheck(
     val running: Boolean = false,
     /**
      * Why the last check stopped before it reached every channel, or null when it didn't stop that
-     * way or no check has run since the app started. A new check clears it.
+     * way, no check has run since the app started, or the user didn't ask for it, as for a check
+     * that only the overnight work started. A new check clears it.
      */
     val failure: UploadsCheckFailure? = null,
 )
