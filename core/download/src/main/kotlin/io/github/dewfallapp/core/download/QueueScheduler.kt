@@ -37,7 +37,7 @@ internal const val QUEUE_JOB_ID = 54
 
 /**
  * The first JobScheduler job ID that WorkManager may use, above the download job's 54, its backups'
- * 55 and 56, and the check job's 57. DewfallApplication gives WorkManager this range, and
+ * 55 and 56, and the nudge job's 57. DewfallApplication gives WorkManager this range, and
  * JoblessWorkCheck reads it.
  */
 const val FIRST_WORK_JOB_ID = 1_000

@@ -28,7 +28,8 @@
             Only JobScheduler may bind to it. Only Android 14 and later schedule it, because
             user-initiated data transfer jobs came with Android 14, so it targets API 34. It runs
             the user-initiated job, 54, and the backup jobs, 55 and 56, that go on with a download
-            when its process ends. See ADR 0010's note of November 28, 2026.
+            when its process ends, and gets the nudge job, 57, only when a cancel of it failed. See
+            ADR 0010's notes of November 28, 2026 and on #299.
         -->
         <service
             android:name=".DownloadJobService"
@@ -49,6 +50,16 @@
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
             </intent-filter>
         </receiver>
+
+        <!--
+            Gets the check alarm that a run of the download jobs sets on Android 14 and later when
+            it asks to run again, and makes JobScheduler start a job whose backoff has passed. An
+            inexact alarm needs no permission. Only the app's own PendingIntent reaches it, because
+            it isn't exported. See DownloadCheckReceiver and ADR 0010's note on #299.
+        -->
+        <receiver
+            android:name=".DownloadCheckReceiver"
+            android:exported="false" />
 
         <!--
             WorkManager's own foreground service, which runs the worker on Android 10 to 13, with

@@ -1,6 +1,9 @@
 package io.github.dewfallapp
 
+import android.app.AlarmManager
+import android.app.PendingIntent
 import android.app.job.JobScheduler
+import android.content.Intent
 import android.os.Build
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -10,6 +13,7 @@ import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
 import io.github.dewfallapp.core.data.download.DownloadFiles
 import io.github.dewfallapp.core.data.download.DownloadsRepository
+import io.github.dewfallapp.core.download.DownloadCheckReceiver
 import io.github.dewfallapp.core.model.DownloadStatus
 import io.github.dewfallapp.fake.FakeNetwork
 import io.github.dewfallapp.fake.TestVideo
@@ -37,10 +41,10 @@ import org.junit.runner.RunWith
 private val BACKUP_JOB_IDS = listOf(55, 56)
 
 /**
- * The check job that a run which asks to run again schedules on Android 14 and later:
- * `:core:download`'s CHECK_JOB_ID, which is internal there.
+ * The request code of the check alarm that a run which asks to run again sets on Android 14 and
+ * later: `:core:download`'s CHECK_REQUEST_CODE, which is internal there.
  */
-private const val CHECK_JOB_ID = 57
+private const val CHECK_REQUEST_CODE = 57
 
 /** How often a wait for JobScheduler's state looks again. */
 private const val POLL_MS = 200L
@@ -51,8 +55,9 @@ private const val DOWNLOAD_TIMEOUT_MS = 60_000L
 /**
  * How long a paused download may take to finish after the second ask, which schedules a run at
  * once, replacing any pending backoff, or makes the run that is still running claim again, and how
- * long a download that waited may take to go on at the job's first backoff, 30 seconds and the
- * slack of JobScheduler's delay alarms, with room for a slow emulator.
+ * long a download that waited may take to go on after the job's first backoff of 30 seconds: the
+ * check alarm comes 35 seconds after the run's end, and AlarmManager may deliver it up to 26
+ * seconds late, with room for a slow emulator.
  */
 private const val RETRY_TIMEOUT_MS = 180_000L
 
@@ -86,17 +91,44 @@ class DownloadTest {
         files.root.deleteRecursively()
     }
 
-    /** So the next test starts with no job and no files. */
+    /** So the next test starts with no job, no check alarm and no files. */
     @AfterTest
     fun cleanUp() {
         context.getSystemService(JobScheduler::class.java).cancelAll()
         WorkManager.getInstance(context).cancelAllWork().result.get()
+        cancelCheck()
         files.root.deleteRecursively()
     }
 
     private val jobs = context.getSystemService(JobScheduler::class.java)
 
-    /** Waits until [done] says true of JobScheduler's state, polling, for a download's time. */
+    /**
+     * The check alarm's PendingIntent, or null when none exists. The tests run in the app's
+     * process, so it is the app's own.
+     */
+    private fun checkIntent(): PendingIntent? =
+        PendingIntent.getBroadcast(
+            context,
+            CHECK_REQUEST_CODE,
+            Intent(context, DownloadCheckReceiver::class.java),
+            PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE,
+        )
+
+    /**
+     * Cancels the check alarm and its PendingIntent, which neither AlarmManager's cancel nor a
+     * delivered alarm ends, so a later check finds only its own.
+     */
+    private fun cancelCheck() {
+        checkIntent()?.let {
+            context.getSystemService(AlarmManager::class.java).cancel(it)
+            it.cancel()
+        }
+    }
+
+    /**
+     * Waits until [done] says true of JobScheduler's state or of the check alarm, polling, for a
+     * download's time.
+     */
     private suspend fun awaitJobs(done: () -> Boolean) =
         withTimeout(DOWNLOAD_TIMEOUT_MS) {
             while (!done()) {
@@ -160,12 +192,14 @@ class DownloadTest {
     fun aDownloadThatWaitedGoesOnByItself() = runBlocking {
         // The requests fail while Android still says the phone is connected, as when YouTube
         // blocks a download, so the run asks to run again and no change of network starts the
-        // next one: only the job's backoff does, which the check job makes JobScheduler keep.
+        // next one: only the job's backoff does, which the check alarm makes JobScheduler keep.
+        // Another test class may have left a check alarm, so what the wait finds is this run's.
+        cancelCheck()
         network.setReachable(false)
         downloads.download(TestVideo.summary)
         awaitStatus(DOWNLOAD_TIMEOUT_MS) { it is DownloadStatus.Waiting }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            awaitJobs { jobs.getPendingJob(CHECK_JOB_ID) != null }
+            awaitJobs { checkIntent() != null }
         }
 
         network.setReachable(true)

@@ -43,12 +43,12 @@ internal fun isStopByUser(stopReason: Int): Boolean = stopReason == JobParameter
  * the first backup armed 30 seconds ahead, and cancels the second. A backup job runs the queue as a
  * plain job, with the same notification once it claims a download, and keeps the other backup
  * armed; it does nothing while another run is registered. A run that asks to run again arms the
- * check job, which does nothing when it starts, so JobScheduler sets the alarm for the backoff's
- * delay that it skips for the rescheduled job, as ADR 0010's note on #284 explains. A stop, such as
- * a lost network, cancels the run and asks to run again, and leaves the backup armed. A stop by the
- * user pauses the queue, whether Android tells the job, which passes it to the runner, or ends the
- * process, and the next start finds the stop in the app's exit record. Nothing escapes it but
- * CancellationException.
+ * check alarm, whose receiver makes JobScheduler start the rescheduled job once its backoff has
+ * passed, and a run that finishes the queue cancels it, as ADR 0010's notes on #284 and #299
+ * explain. A stop, such as a lost network, cancels the run and asks to run again, and leaves the
+ * backup armed. A stop by the user pauses the queue, whether Android tells the job, which passes it
+ * to the runner, or ends the process, and the next start finds the stop in the app's exit record.
+ * Nothing escapes it but CancellationException.
  */
 @SuppressLint("SpecifyJobSchedulerIdRange")
 @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
@@ -93,9 +93,9 @@ class DownloadJobService : JobService() {
                 startQueueJob(params)
                 true
             }
-            CHECK_JOB_ID -> {
-                // Its alarm has done its work, so it ends at once.
-                logger.withTag("Downloads").info("Download check job started")
+            NUDGE_JOB_ID -> {
+                // A nudge job whose cancel failed: its alarm has done the nudge's work.
+                logger.withTag("Downloads").info("Download nudge job started")
                 false
             }
             else -> startBackup(params)
@@ -107,6 +107,8 @@ class DownloadJobService : JobService() {
         // scope's Main.immediate dispatcher starts it at once, within onStartJob.
         notify(params, notifications.running(null))
         val run = Running(params)
+        // The check alarm's generation as the run starts, which its finish compares.
+        val seen = runState.checkGenerationNow()
         running[QUEUE_JOB_ID] = run
         run.job =
             checkNotNull(scope).launch {
@@ -129,7 +131,7 @@ class DownloadJobService : JobService() {
                                 }
                             }
                         }
-                    if (!runs.finished(outcome, io) { jobFinished(params, it) }) {
+                    if (!runs.finished(outcome, io, seen) { jobFinished(params, it) }) {
                         logger.withTag("Downloads").warn("Download check not armed")
                     }
                 } finally {
@@ -144,6 +146,7 @@ class DownloadJobService : JobService() {
         if (!runs.startBackup(id)) return false
         logger.withTag("Downloads").info("Download backup run started")
         val run = Running(params)
+        val seen = runState.checkGenerationNow()
         running[id] = run
         val notice = BackupNotice(shade(params))
         // On the main thread, where runs register, as JobRuns.backupBegins asks.
@@ -162,7 +165,7 @@ class DownloadJobService : JobService() {
                             runQueue(run, begin) { notice.report(it) }
                         }
                     if (outcome == RunOutcome.DONE) runs.afterBackupDone()
-                    if (!runs.finished(outcome, io) { jobFinished(params, it) }) {
+                    if (!runs.finished(outcome, io, seen) { jobFinished(params, it) }) {
                         logger.withTag("Downloads").warn("Download check not armed")
                     }
                 } finally {
