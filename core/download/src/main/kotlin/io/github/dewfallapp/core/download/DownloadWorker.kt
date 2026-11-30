@@ -9,6 +9,7 @@ import androidx.work.ForegroundInfo
 import androidx.work.ListenableWorker
 import androidx.work.WorkerFactory
 import androidx.work.WorkerParameters
+import io.github.dewfallapp.core.data.subscriptions.UploadsChecker
 import io.github.dewfallapp.core.logging.Logger
 import io.github.dewfallapp.core.model.DownloadProgress
 import javax.inject.Inject
@@ -121,9 +122,9 @@ private fun processInForeground(): Boolean {
 }
 
 /**
- * Makes DownloadWorker with what it needs from Hilt. It is written by hand, so the app needs no
- * androidx.hilt library. DewfallApplication gives it to WorkManager's configuration. It makes no
- * other worker, and WorkManager then falls back to its default factory.
+ * Makes DownloadWorker and OvernightWorker with what they need from Hilt. It is written by hand, so
+ * the app needs no androidx.hilt library. DewfallApplication gives it to WorkManager's
+ * configuration. It makes no other worker, and WorkManager then falls back to its default factory.
  */
 class DownloadWorkerFactory
 @Inject
@@ -131,6 +132,7 @@ internal constructor(
     private val runner: DownloadRunner,
     private val notifications: DownloadNotifications,
     private val jobCheck: JoblessWorkCheck,
+    private val checker: UploadsChecker,
     private val logger: Logger,
 ) : WorkerFactory() {
     override fun createWorker(
@@ -138,9 +140,18 @@ internal constructor(
         workerClassName: String,
         workerParameters: WorkerParameters,
     ): ListenableWorker? =
-        if (workerClassName == DownloadWorker::class.java.name) {
-            DownloadWorker(appContext, workerParameters, runner, notifications, jobCheck, logger)
-        } else {
-            null
+        when (workerClassName) {
+            DownloadWorker::class.java.name ->
+                DownloadWorker(
+                    appContext,
+                    workerParameters,
+                    runner,
+                    notifications,
+                    jobCheck,
+                    logger,
+                )
+            OvernightWorker::class.java.name ->
+                OvernightWorker(appContext, workerParameters, checker, logger)
+            else -> null
         }
 }

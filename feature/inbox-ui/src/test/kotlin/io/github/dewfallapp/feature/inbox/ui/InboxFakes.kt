@@ -1,6 +1,7 @@
 package io.github.dewfallapp.feature.inbox.ui
 
 import io.github.dewfallapp.core.data.download.DownloadsRepository
+import io.github.dewfallapp.core.data.subscriptions.CheckOutcome
 import io.github.dewfallapp.core.data.subscriptions.SubscriptionsRepository
 import io.github.dewfallapp.core.data.subscriptions.UploadsChecker
 import io.github.dewfallapp.core.data.video.StoredVideosRepository
@@ -84,6 +85,8 @@ internal class FakeChecker : UploadsChecker {
     override fun start() {
         starts++
     }
+
+    override suspend fun runInBackground(): CheckOutcome = error("Not used by the inbox")
 }
 
 /**

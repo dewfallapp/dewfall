@@ -8,18 +8,21 @@ import io.github.dewfallapp.core.download.DownloadWorkerFactory
 import io.github.dewfallapp.core.download.DownloadsAfterStop
 import io.github.dewfallapp.core.download.FIRST_WORK_JOB_ID
 import io.github.dewfallapp.core.download.LAST_WORK_JOB_ID
+import io.github.dewfallapp.core.download.OvernightSchedule
 import javax.inject.Inject
 
 /**
  * The app's Application class. Hilt builds the app-wide dependency container from it. It gives
  * WorkManager its configuration, so WorkManager starts on demand with the download worker's
  * factory, and at the process's start it checks whether the user stopped the app while a download
- * ran, so the downloads pause. See ADR 0010.
+ * ran, so the downloads pause, and schedules the overnight work, keeping a schedule that exists.
+ * See ADR 0010 and ADR 0012.
  */
 @HiltAndroidApp
 class DewfallApplication : Application(), Configuration.Provider {
     @Inject internal lateinit var workerFactory: DownloadWorkerFactory
     @Inject internal lateinit var downloadsAfterStop: DownloadsAfterStop
+    @Inject internal lateinit var overnightSchedule: OvernightSchedule
 
     override val workManagerConfiguration: Configuration
         get() = downloadWorkConfiguration(workerFactory)
@@ -27,6 +30,7 @@ class DewfallApplication : Application(), Configuration.Provider {
     override fun onCreate() {
         super.onCreate()
         downloadsAfterStop.check()
+        overnightSchedule.schedule()
     }
 }
 
