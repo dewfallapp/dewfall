@@ -7,7 +7,7 @@ The app opens straight on the inbox today: MainActivity sets `DewfallApp`, which
 The design's onboarding is four steps, and #83 builds the other three in Phase 9. This change builds the step 4 frames only: "Onboarding 4, battery setup", "Flow 1: battery setting done" and their skip-path copies, which look the same. The frames name every color, type and shape role:
 
 - The heading in `display-medium` (45/52), the text in `body-large` on `on-surface-variant`, 24dp side padding and 24dp between blocks.
-- The card of steps on `surface-container-low` with 16dp corners (`shape-large`) and 16dp padding: "On the next screen" in `title-small`, each step's number in a 24dp circle of `surface-container-highest` in `label-medium`, the step in `body-medium`, and the note in `body-small` on `on-surface-variant`.
+- The card of steps on `surface-container-low` with 16dp corners (`shape-large`) and 16dp padding: "On the next screen" in `title-small`, each step's number in a 24dp circle of `surface-container-high` in `label-medium`, the step in `body-medium`, and the note in `body-small` on `on-surface-variant`.
 - The done card in the same container, with the `check` glyph in `on-surface-variant`, "Dewfall can run overnight" in `title-small` and its line in `body-medium` on `on-surface-variant`.
 - At the bottom, a full-width filled button with the `battery_charging_full` glyph, "Open battery setting", and a text button, "Skip for now". In the done state, one full-width filled button, "Finish".
 
@@ -15,7 +15,7 @@ The step's own header, with its back arrow, progress bars and "Step 4 of 4", is 
 
 What Android offers, read on November 30, 2026 (the proposal names the pages for the standby limits):
 
-- **No public intent opens the per-app battery page.** `android.provider.Settings` has `ACTION_APPLICATION_DETAILS_SETTINGS` (API 9, App info, `package:` data, no permission), `ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS` (API 23, the list of battery optimization, no input, no permission) and `ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` (API 23, a dialog that needs the REQUEST_IGNORE_BATTERY_OPTIMIZATIONS permission). Both pages "may not exist", so starting them can throw ActivityNotFoundException ([Settings](https://developer.android.com/reference/android/provider/Settings)).
+- **No public intent opens the per-app battery page.** `android.provider.Settings` has `ACTION_APPLICATION_DETAILS_SETTINGS` (API 9, App info, `package:` data, no permission), `ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS` (API 23, the list of battery optimization, no input, no permission) and `ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` (API 23, a dialog that needs the REQUEST_IGNORE_BATTERY_OPTIMIZATIONS permission). The reference says App info's page "may not exist", and the route catches ActivityNotFoundException for both pages ([Settings](https://developer.android.com/reference/android/provider/Settings)).
 - **Play's policy** allows the permission only when Doze or App Standby breaks an app's core function, such as chat apps that can't use Firebase Cloud Messaging, safety apps, task automation and device companion apps ([Doze and App Standby](https://developer.android.com/training/monitoring-device-state/doze-standby#exemption-cases)). Overnight downloads run while charging, which lifts Doze and the standby buckets' limits apart from the Restricted bucket's ([App Standby Buckets](https://developer.android.com/topic/performance/appstandby)), so Dewfall doesn't qualify.
 - **Reading the setting.** `PowerManager.isIgnoringBatteryOptimizations(packageName)` (API 23) says whether the app is on the power allowlist, where "the system will not apply most power saving features" ([PowerManager](https://developer.android.com/reference/android/os/PowerManager)). `ActivityManager.isBackgroundRestricted()` (API 28) says whether the user restricted the app, whose jobs and alarms then don't run, "even when the device is charging" ([ActivityManager](https://developer.android.com/reference/android/app/ActivityManager)). Both are on every Android version Dewfall supports, from minSdk 29.
 - **The labels by version.** Pixel's help names "App battery usage" and "Allow background usage" ([Pixel help](https://support.google.com/pixelphone/answer/7015477)), and the platform's docs name Unrestricted, Optimized and Restricted on the battery usage page ([Background optimization](https://developer.android.com/topic/performance/background-optimization)). No official page gives each version's path, so it was read on November 30, 2026, on this project's emulators (Google APIs images) and in AOSP's Settings strings:
@@ -54,6 +54,8 @@ Android 11 (API 30) has no emulator here; its Settings app shares Android 10's b
 
 Onboarding isn't a screen on the back stack: it stands in front of the whole navigation, navigation bar and mini player included. So `:feature:onboarding-ui` exposes one public composable, `Onboarding(app: @Composable () -> Unit)`, and `DewfallApp` becomes `DewfallTheme { Onboarding { DewfallNavigation() } }`. While onboarding hasn't ended, it draws the battery step; once it has, it draws `app`. Before the first read of the flag it draws only the theme's surface, the launch window's own color ([app-launch spec](../../specs/app-launch/spec.md)), for the few milliseconds the read takes. Its ViewModel lives in the activity's ViewModelStore, through Hilt's default factory, so it survives rotation.
 
+When Android ends the process in the background and the user comes back, the activity restores the back stacks and every `rememberSaveable` under `DewfallNavigation`, but the gate's ViewModel is new. If it started in Reading, the navigation would compose a frame later, after the read. So the ViewModel keeps a boolean, "ended", in its SavedStateHandle once the state reaches Ended, and starts in Ended when the handle has it. The restored process then composes `DewfallNavigation` in its first frame, in the same place in the composition as before, so its saved state comes back as it does today. The stored flag still counts: a later EndedRead changes nothing in Ended. The hand check in tasks.md ends the process with onboarding ended and checks the restore paths that docs/testing.md already lists.
+
 The feature still sees no other feature and no navigation library: `app` is a plain composable slot. This is a new kind of feature entry point, so AGENTS.md's Modules bullet and docs/architecture.md's navigation section get a sentence for it, and ADR 0002 a dated note, as it has for the mini player: onboarding exposes one public composable that wraps `:app`'s whole navigation, navigation bar and mini player included, through a slot, and draws them only once onboarding has ended. Alternatives:
 
 - A NavKey for onboarding on the inbox's back stack. Rejected: the inbox, the navigation bar and the mini player would build under it, and back would show the inbox, which counts as ending onboarding without Finish or Skip.
@@ -64,19 +66,19 @@ The feature still sees no other feature and no navigation library: `app` is a pl
 
 ```
 OnboardingState: Reading | BatteryStep(canRunOvernight: Boolean?) | Ended
-OnboardingIntent: EndedRead(ended) | StepShown | BatteryRead(canRunOvernight) | End
+OnboardingIntent: EndedRead(ended) | StepShown | BatteryRead(use) | End
 ```
 
 - `EndedRead(ended)`, from the stored flag: in Reading, true gives Ended and false gives `BatteryStep(null)`. In any other state it changes nothing, so the flag's later updates, such as the write that End makes, never bring the step back.
 - `StepShown`, each time the step's lifecycle reaches RESUMED: no state change; the ViewModel reads the battery setting and dispatches `BatteryRead`. Coming back from Android's Settings app resumes the activity, so it reads again.
-- `BatteryRead(canRunOvernight)`: in BatteryStep, stores it; elsewhere, changes nothing.
+- `BatteryRead(use)`, with the BatteryUse read: in BatteryStep, stores whether it is UNRESTRICTED as `canRunOvernight`; elsewhere, changes nothing.
 - `End`, for Finish and "Skip for now", which do the same: in BatteryStep, gives Ended; the ViewModel writes the flag. In Reading or Ended, changes nothing.
 
 While `canRunOvernight` is null, before the first read, the step shows its heading and text without a card or buttons, so a phone that is already set right never flashes the card of steps. The read is a quick call into the system, so this lasts one frame. "Open battery setting" changes no state, so it has no intent, like the Takeout import's file picker. The screen has no effects, so its effect type is Nothing.
 
 ### Which steps and which page, by Android version
 
-A pure function in `-logic`, `batterySetupFor(sdkInt)`, returns the steps to list and the pages to try, in order:
+A pure function in `-logic`, `batterySetupFor(sdkInt)`, returns which steps to list, as enum values that `-ui` maps to string resources, and the pages to try, in order:
 
 | Android | Steps | Pages, in order |
 |---|---|---|
@@ -105,7 +107,7 @@ The step can run overnight when it reads UNRESTRICTED.
 
 ### Remembering that onboarding ended: DataStore Preferences
 
-`:core:data` gets `OnboardingRepository` with `ended: Flow<Boolean>` and `suspend fun end()`, implemented with a Preferences DataStore in a file named `settings`, which a Hilt module provides as a singleton, so #63 and #64 add their keys to the same file. The key is `onboarding_ended`. `end()` writes in the `@ApplicationScope` scope, as the Room repositories' writes do, so a write finishes after its caller is cancelled. The file lives in the app's files folder, which the backup rules already exclude ([architecture.md](../../../docs/architecture.md)).
+`:core:data` gets `OnboardingRepository` with `ended: Flow<Boolean>` and `suspend fun end()`, implemented with a Preferences DataStore in a file named `settings`, which a Hilt module provides as a singleton, so #63 and #64 add their keys to the same file. The key is `onboarding_ended`. `end()` writes in the `@ApplicationScope` scope, as the Room repositories' writes do, so a write finishes after its caller is cancelled. The DataStore's own scope is a SupervisorJob with a `@SettingsDispatcher` dispatcher, Dispatchers.IO, which the Hilt module provides and tests replace, as AGENTS.md asks of dispatchers. The file lives in the app's files folder, which the backup rules already exclude ([architecture.md](../../../docs/architecture.md)).
 
 - A read that fails with an IOException counts as "not ended", and a corrupt file is replaced with empty preferences (ReplaceFileCorruptionHandler), so the worst case is onboarding once more.
 - A write that fails is logged as a constant line and leaves the state Ended for this launch, so the inbox still shows; onboarding shows again at the next launch.
@@ -119,7 +121,7 @@ AndroidX DataStore Preferences 1.3.0 ships, is Apache 2.0, and sends nothing any
 
 ### The screen
 
-`OnboardingScreen(state, steps, onOpenBatterySetting, onEnd)` draws a Column with `safeDrawing` padding, so no text or button sits under the system bars or a cutout, centered and limited to the readable width on large screens. The heading, text and card scroll in their own Column with `weight(1f)`, and the buttons stay at the bottom, so at the largest font the user scrolls the text and the buttons stay in reach. The step rows merge their semantics, so a screen reader reads "1, Tap App battery usage." as one item. The `battery_charging_full` glyph is a vector drawable copied from Material Symbols Rounded into `:core:designsystem`, as the other glyphs are, and sits next to its button's word, so it has no content description of its own. The `check` glyph in the done card sits next to "Dewfall can run overnight" the same way.
+`BatteryStepScreen(canRunOvernight, setup, onOpenSetting, onEnd)` draws a Column with `safeDrawing` padding, so no text or button sits under the system bars or a cutout, centered and limited to the readable width on large screens. The heading, text and card scroll in their own Column with `weight(1f)`, and the buttons stay at the bottom, so at the largest font the user scrolls the text and the buttons stay in reach. The step rows merge their semantics, so a screen reader reads "1, Tap App battery usage." as one item. The `battery_charging_full` glyph is a vector drawable copied from Material Symbols Rounded into `:core:designsystem`, as the other glyphs are, and sits next to its button's word, so it has no content description of its own. The `check` glyph in the done card sits next to "Dewfall can run overnight" the same way.
 
 ### Emulator tests
 
@@ -132,4 +134,6 @@ AndroidX DataStore Preferences 1.3.0 ships, is Apache 2.0, and sends nothing any
 - [A user who skips never sees the step again until Settings exists] → Answer 2 accepts it; the follow-up issue adds the Settings row.
 - [isIgnoringBatteryOptimizations doesn't match Unrestricted on some phone] → The done card then never shows on that phone, and the user taps "Skip for now", which ends onboarding the same way. The emulator checks confirmed the mapping on Android 10, 12L, 13, 14 and 17.
 - [Android 11 and 15 weren't run on an emulator] → Android 11's list is the same Settings screen as 10's, and Android 15's labels come from AOSP's strings at its first release tag. The hand check names both as unchecked on a device.
+- [A cold start waits for the flag] → With onboarding ended, each cold start draws the surface for the few milliseconds of DataStore's first read before the inbox. The hand check watches for a visible flash; Phase 9's startup benchmark measures it.
+- [Restored state after the process ends] → The gate starts in Ended from its SavedStateHandle, so the navigation composes in the first frame, and the hand check ends the process on a channel page and a scrolled inbox.
 - [A new shipped dependency] → DataStore is an AndroidX library from Google, Apache 2.0, already the recommended store; the ADR names it.

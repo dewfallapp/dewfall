@@ -2,7 +2,7 @@
 
 ## Why
 
-Phase 7 brings overnight downloads, which run as background jobs while the phone charges on Wi-Fi. Android stops some of that work to save battery: an app whose battery use is set to Restricted, or that Android put in its Restricted standby bucket after days without use, gets its jobs run once a day at most, even while charging ([App Standby Buckets](https://developer.android.com/topic/performance/appstandby), [Power management restrictions](https://developer.android.com/topic/performance/power/power-details)), and some phone brands stop background apps harder still. Setting Dewfall's battery use to Unrestricted keeps it out of both. Only the user can change that setting, so the roadmap's Phase 7 task "Battery optimization setup screen in onboarding" ([#66](https://github.com/dewfallapp/dewfall/issues/66)) asks the app to explain it and send the user there. The app has no onboarding yet, so this change adds its first, smallest form.
+Phase 7 brings overnight downloads, which run as background jobs while the phone charges on Wi-Fi. Android stops some of that work to save battery: an app whose battery use is set to Restricted, or that Android put in its Restricted standby bucket after days without use, gets its jobs run once a day at most, or not at all when the user restricted it. Charging doesn't lift either: for the Restricted bucket it only loosens the limits while the phone is also idle and on an unmetered network ([App Standby Buckets](https://developer.android.com/topic/performance/appstandby), [Power management restrictions](https://developer.android.com/topic/performance/power/power-details)), and some phone brands stop background apps harder still. Setting Dewfall's battery use to Unrestricted keeps it out of both. Only the user can change that setting, so the roadmap's Phase 7 task "Battery optimization setup screen in onboarding" ([#66](https://github.com/dewfallapp/dewfall/issues/66)) asks the app to explain it and send the user there. The app has no onboarding yet, so this change adds its first, smallest form.
 
 ## What Changes
 
@@ -41,6 +41,8 @@ The maintainer approved the first version in answer 3. Before any code, two thin
 - The emulators showed that Android 13 and 14 name the page "App battery usage" and open Unrestricted, Optimized and Restricted at once, with no "Allow background usage". That page arrived in Android 15. So the steps now have four sets instead of three, and the done card's line on Android 10 and 11 uses that version's own words.
 
 A second plan check then found that Android 14's page changed in a later update of 14 (QPR2), which AOSP's later Android 14 tags confirm. Every Android 14 build reports the same version, so the Android 14 steps now cover both pages, with "If you see Allow background usage, tap the words, not the switch." as their second step. Android 13 keeps the two steps. The maintainer approved this in answer 5.
+
+After answer 5, the "Why" was corrected to say that charging doesn't lift the Restricted bucket's limits and only loosens them while the phone is also idle and on an unmetered network. It changes no behavior. design.md also gained, after the third plan check, the gate's SavedStateHandle copy of "ended", so a process that Android ended draws the app in its first frame as before, and an injected dispatcher for the settings store. Neither changes the specs.
 
 ## The maintainer's answers
 
