@@ -41,11 +41,11 @@ While Android optimizes or restricts Dewfall's battery use, the battery step SHA
 
 #### Scenario: Steps on Android 15 or later
 - **WHEN** the battery step shows on Android 15 or later and Dewfall's battery use isn't Unrestricted
-- **THEN** the card lists "Tap App battery usage.", "Tap Allow background usage. Tap the words, not the switch." and "Choose Unrestricted.", then the note, above "Open battery setting" and "Skip for now"
+- **THEN** the card lists "Tap App battery usage.", "Tap Allow background usage. Tap the words, not the switch." and "Choose Unrestricted. If it’s greyed out, turn on Allow background usage first.", then the note, above "Open battery setting" and "Skip for now"
 
 #### Scenario: Steps on Android 14
 - **WHEN** the battery step shows on Android 14 and Dewfall's battery use isn't Unrestricted
-- **THEN** the card lists "Tap App battery usage.", "If you see Allow background usage, tap the words, not the switch." and "Choose Unrestricted.", then the note, above the two buttons
+- **THEN** the card lists "Tap App battery usage.", "If you see Allow background usage, tap the words, not the switch." and "Choose Unrestricted. If it’s greyed out, turn on Allow background usage first.", then the note, above the two buttons
 
 #### Scenario: Steps on Android 13
 - **WHEN** the battery step shows on Android 13 and Dewfall's battery use isn't Unrestricted

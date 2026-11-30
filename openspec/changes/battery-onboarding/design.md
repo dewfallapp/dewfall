@@ -82,8 +82,8 @@ A pure function in `-logic`, `batterySetupFor(sdkInt)`, returns which steps to l
 
 | Android | Steps | Pages, in order |
 |---|---|---|
-| 15 and later (API 35+) | "Tap App battery usage.", "Tap Allow background usage. Tap the words, not the switch.", "Choose Unrestricted." | App info, then the list |
-| 14 (API 34) | "Tap App battery usage.", "If you see Allow background usage, tap the words, not the switch.", "Choose Unrestricted." | App info, then the list |
+| 15 and later (API 35+) | "Tap App battery usage.", "Tap Allow background usage. Tap the words, not the switch.", "Choose Unrestricted. If it’s greyed out, turn on Allow background usage first." | App info, then the list |
+| 14 (API 34) | "Tap App battery usage.", "If you see Allow background usage, tap the words, not the switch.", "Choose Unrestricted. If it’s greyed out, turn on Allow background usage first." | App info, then the list |
 | 13 (API 33) | "Tap App battery usage.", "Choose Unrestricted." | App info, then the list |
 | 12 and 12L (API 31 and 32) | "Tap Battery.", "Choose Unrestricted." | App info, then the list |
 | 10 and 11 (API 29 and 30) | "Tap Not optimized, then All apps.", "Tap Dewfall.", "Choose Don’t optimize, then Done." | the list, then App info |

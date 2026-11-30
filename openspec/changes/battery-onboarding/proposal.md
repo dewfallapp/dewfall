@@ -22,7 +22,7 @@ Phase 7 brings overnight downloads, which run as background jobs while the phone
 
 ### Modified Capabilities
 
-- `inbox`: "The app opens on the inbox" now holds once onboarding has ended. Before that, onboarding shows instead.
+- `inbox`: "The app opens on the inbox" and the navigation bar's "Opening the app" scenario now hold once onboarding has ended. Before that, onboarding shows instead.
 
 ## Impact
 
@@ -42,7 +42,7 @@ The maintainer approved the first version in answer 3. Before any code, two thin
 
 A second plan check then found that Android 14's page changed in a later update of 14 (QPR2), which AOSP's later Android 14 tags confirm. Every Android 14 build reports the same version, so the Android 14 steps now cover both pages, with "If you see Allow background usage, tap the words, not the switch." as their second step. Android 13 keeps the two steps. The maintainer approved this in answer 5.
 
-After answer 5, the "Why" was corrected to say that charging doesn't lift the Restricted bucket's limits and only loosens them while the phone is also idle and on an unmetered network. It changes no behavior. design.md also gained, after the third plan check, the gate's SavedStateHandle copy of "ended", so a process that Android ended draws the app in its first frame as before, and an injected dispatcher for the settings store. Neither changes the specs.
+After answer 5, the "Why" was corrected to say that charging doesn't lift the Restricted bucket's limits and only loosens them while the phone is also idle and on an unmetered network. It changes no behavior. design.md also gained, after the third plan check, the gate's SavedStateHandle copy of "ended", so a process that Android ended draws the app in its first frame as before, and an injected dispatcher for the settings store. Neither changes the specs. The reviewer then found the inbox spec's second "Opening the app" scenario, under the navigation bar, which answer 4's change missed, and the inbox's "no screen comes before it". The maintainer approved both fixes in answer 6, and the gate's slot, an exception to AGENTS.md's Modules rule, in answer 7.
 
 ## The maintainer's answers
 
@@ -53,5 +53,12 @@ Given on November 30, 2026, in the coordinating session's question dialog.
 3. Question: "#66: approve the OpenSpec change battery-onboarding? First launch shows only "Let it run at night" before the inbox. A card lists the steps in your Android version's words (14+: App battery usage > Allow background usage > Unrestricted; 12-13: Battery > Unrestricted; 10-11: battery optimization list > All apps > Dewfall > Don't optimize), noting some phones word it differently. "Open battery setting" opens App info (no permission). Back in the app, if it's Unrestricted: "Dewfall can run overnight" + Finish. Finish or "Skip for now" ends onboarding for good, saved in a new on-device settings file (AndroidX DataStore, Apache 2.0, sends nothing; reused by #63/#64; ADR 0012). Going back before either shows it again next launch." Answer: "Approve (Recommended)".
 4. Question: "#66: approve the revised battery-onboarding (commit 4dd15494)? Same design you approved; three changes found by the emulators and the plan check: (1) the inbox spec now opens on the inbox once onboarding has ended; (2) steps follow each Android version's real labels: 15+ App battery usage > Allow background usage > Unrestricted, 13-14 App battery usage > Unrestricted, 12 Battery > Unrestricted, 10-11 the battery optimization list; (3) on 10-11 the done line says "Android doesn’t optimize Dewfall’s battery use."" Answer: "Approve (Recommended)".
 5. Question: "#66: on Android 14 some phones show Allow background usage and others show Unrestricted at once. Approve battery-onboarding at 24c26503, whose Android 14 steps cover both: "Tap App battery usage." "If you see Allow background usage, tap the words, not the switch." "Choose Unrestricted."?" Answer: "Approve (Recommended)".
+6. Question: "#66: approve battery-onboarding at 3c14719d? Two inbox spec wording fixes so the specs agree with onboarding: the navigation bar's "Opening the app" scenario holds once onboarding has ended, and the inbox has no back arrow "because no screen sits under it" instead of "comes before it"." Answer: "Approve (Recommended)".
+7. Question: "#66: may onboarding expose one public composable, Onboarding(app), that wraps the app's whole navigation through a slot until onboarding ends, recorded in ADR 0002 and AGENTS.md's Modules rule? (It's an exception to the rule that features expose one screen on the back stack, like the mini player's exception from 2026-11-21.)" Answer: "Yes, allow it (Recommended)".
+8. Answered by the coordinating session under the maintainer's delegation of December 1, 2026, on December 1, 2026, in a cross-session message. Question: "#66: on Android 14 and 15+, when Dewfall is Restricted, Unrestricted is greyed out until the Allow background usage switch is turned on. Change those versions' last step to "Choose Unrestricted. If it’s greyed out, turn on Allow background usage first."?" Answer: "Yes".
+
+After the rebase on #59's merge, two things moved without changing what the maintainer approved: #59 took ADR 0012, so the settings store's ADR, which answer 3 calls ADR 0012, is ADR 0013, and #59 added "Checking for new videos" to what the inbox's "Opening the app" scenario shows while the app's own check runs, which this change's delta keeps.
+
+The Android 17 hand check then found that a Restricted user can't choose Unrestricted until the page's own "Allow background usage" switch is on, so the last step on Android 14 and later says so, as answer 8 approved.
 
 The follow-up issue that answer 2 asks for is [#296](https://github.com/dewfallapp/dewfall/issues/296), "Settings: a "Battery setting" row".
