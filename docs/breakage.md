@@ -174,7 +174,22 @@ The Takeout import reads a subscriptions table by its shape, not its names: thre
 
 ## Phone brands and background limits
 
-TODO: Phase 7 adds the overnight downloads and fills this in. The roadmap asks to test on as many phone brands as possible, and to note here which settings each one needs so that background jobs run.
+Overnight downloads run as background jobs while the phone charges. Android lets them run when Dewfall's battery use is Unrestricted, which onboarding's battery step asks the user to set ([architecture.md](architecture.md#onboarding)). That step lists Android's own words for each version, as Pixels and Android's emulators show them. If people report that a step's words don't match their phone, check the labels in AOSP's Settings strings for that version and in [architecture.md's table](architecture.md#steps-and-pages-by-android-version), then change the step's string and `batterySetupFor` with its tests.
+
+Some brands add limits of their own, which Android's setting doesn't lift. The settings each one needs, in our words, from dontkillmyapp.com's brand pages, read on November 30, 2026:
+
+- **Samsung** ([dontkillmyapp.com/samsung](https://dontkillmyapp.com/samsung)): from Android 11, add Dewfall to "Never sleeping apps" under Battery's background usage limits, set its battery optimization to "Don't optimize", and turn off "Put unused apps to sleep" and adaptive battery.
+- **Xiaomi** ([dontkillmyapp.com/xiaomi](https://dontkillmyapp.com/xiaomi)): turn on autostart for Dewfall, set its battery saver to "No restrictions", and lock it in the recent apps. The page covers MIUI 10 to 14, not HyperOS.
+- **Huawei** ([dontkillmyapp.com/huawei](https://dontkillmyapp.com/huawei)): under Battery's app launch, set Dewfall to manage manually with every switch on, and from EMUI 9 turn off "Smart tune-up". Honor has no page of its own there; Huawei's is the closest.
+- **OnePlus** ([dontkillmyapp.com/oneplus](https://dontkillmyapp.com/oneplus)): set Dewfall's battery optimization to "Don't optimize", turn off advanced (deep or adaptive) battery optimization, and turn off auto-launch limits for it.
+- **Oppo** ([dontkillmyapp.com/oppo](https://dontkillmyapp.com/oppo)): allow Dewfall to auto start and to run in the background. The page covers ColorOS 6.
+- **realme** ([dontkillmyapp.com/realme](https://dontkillmyapp.com/realme)): under the app battery management of Battery's power saving settings, allow Dewfall's background activity.
+- **Vivo** ([dontkillmyapp.com/vivo](https://dontkillmyapp.com/vivo)): turn on autostart, set Dewfall's battery use to Unrestricted on Android 13, and check Battery's background power consumption management.
+- **Sony** ([dontkillmyapp.com/sony](https://dontkillmyapp.com/sony)): turn off STAMINA mode, and set Dewfall to excepted in the power saving feature under special app access.
+- **Motorola** ([dontkillmyapp.com/motorola](https://dontkillmyapp.com/motorola)): set Dewfall's app battery usage to Unrestricted, turn off adaptive battery, and remove any background restriction.
+- **Google Pixel** ([dontkillmyapp.com/google](https://dontkillmyapp.com/google)): the fewest limits. Android's own setting, which onboarding's step covers, is enough.
+
+Tests on real phones of these brands are still owed, as the roadmap's guide for Phase 7 asks: so far only Android's emulators were checked, on Android 10, 12L, 13, 14, 16 and 17. When someone tests a brand, note here what its phone needed and on which version.
 
 ## Past breakages
 
