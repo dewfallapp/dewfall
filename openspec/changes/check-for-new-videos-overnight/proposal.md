@@ -29,3 +29,11 @@ New videos reach the inbox only when the user taps "Check for new videos" or ope
 - `:app`: DewfallApplication schedules the work as the process starts, keeping a schedule that exists.
 - Docs: a new ADR for the overnight work, docs/architecture.md (the check, the jobs, `:core:download`'s row), docs/testing.md (hand checks), AGENTS.md's line on `:core:download`.
 - No new dependency and no schema change. The check's requests go only to YouTube, through the YouTube layer, as the tapped check's do. Nothing new is logged beyond constant text and counts.
+
+## The maintainer's answers
+
+On November 30, 2026, in the coordinating session's question dialog, the maintainer answered three questions:
+
+1. "#59: how often may Dewfall check your channels by itself, while charging on Wi-Fi?" Answer: "Every 12 hours (Recommended)". The option said: "at most once per 12 h, counted from the end of the last check, so a phone charged every night checks every night even if a daytime charge on Wi-Fi ran one. One request (two for most channels) per subscribed channel each time."
+2. "#59: when the check Dewfall runs by itself can't reach YouTube, should the inbox show the 'Couldn't check for new videos' banner?" Answer: "No banner, show it running (Recommended)". The option said: "while the app's own check runs and the inbox is open, the line reads "Checking for new videos" as for a tap; if it fails, no banner, since the app tries again later by itself. If you tapped "Check for new videos" during it, the banner shows as for any tapped check."
+3. "#59: approve the OpenSpec change check-for-new-videos-overnight? A periodic background check, only while charging on an unmetered network, first run no sooner than 1 h after the app's first start with this version; it stops if unplugged or off Wi-Fi, keeping what it saved; a tap during it joins it; a failed one waits for the next period. No downloads, notifications or retries yet (#60, #62, #61). It uses your two answers above." Answer: "Approve (Recommended)". This is the approval that AGENTS.md's "Spec first" asks for.
