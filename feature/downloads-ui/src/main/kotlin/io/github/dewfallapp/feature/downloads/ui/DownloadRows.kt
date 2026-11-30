@@ -32,6 +32,7 @@ import io.github.dewfallapp.core.model.Download
 import io.github.dewfallapp.core.model.DownloadFailure
 import io.github.dewfallapp.core.model.DownloadProgress
 import io.github.dewfallapp.core.model.DownloadStatus
+import io.github.dewfallapp.core.ui.KeptBadge
 import io.github.dewfallapp.core.ui.VideoRowItem
 import io.github.dewfallapp.core.ui.downloadFailedText
 import io.github.dewfallapp.core.ui.downloadPausedText
@@ -63,16 +64,16 @@ private const val PERCENT = 100f
 private val UnusedNow = Instant.fromEpochMilliseconds(0)
 
 /**
- * A download that isn't finished: the video, a progress bar once its size is known, its status
- * line, then its two buttons. The row's text reads as one node that opens the video, and each
- * button is a focus target of its own.
+ * A download that isn't finished: the video, with the "Kept" badge when it is [kept], a progress
+ * bar once its size is known, its status line, then its two buttons. The row's text reads as one
+ * node that opens the video, and each button is a focus target of its own.
  */
 @Composable
-internal fun UnfinishedRow(download: Download, actions: DownloadsActions) {
+internal fun UnfinishedRow(download: Download, kept: Boolean, actions: DownloadsActions) {
     val video = download.video
     val status = download.status
     Column {
-        VideoRow(download = download, actions = actions) {
+        VideoRow(download = download, kept = kept, actions = actions) {
             val progress = status.progress()
             progress?.percent?.let { ProgressBar(percent = it) }
             StatusLine(status = status)
@@ -120,15 +121,16 @@ internal fun UnfinishedRow(download: Download, actions: DownloadsActions) {
 }
 
 /**
- * A finished download: the video with the size of its files in the meta line, then "Remove
- * download" at the end.
+ * A finished download: the video with the size of its files in the meta line, after the "Kept"
+ * badge when it is [kept], then "Remove download" at the end.
  */
 @Composable
-internal fun FinishedRow(download: Download, actions: DownloadsActions) {
+internal fun FinishedRow(download: Download, kept: Boolean, actions: DownloadsActions) {
     val status = download.status
     Column {
         VideoRow(
             download = download,
+            kept = kept,
             actions = actions,
             statusWords =
                 (status as? DownloadStatus.Downloaded)?.let {
@@ -153,10 +155,14 @@ internal fun FinishedRow(download: Download, actions: DownloadsActions) {
     }
 }
 
-/** The row's video, which opens the video screen, with no publish time, as the frame shows. */
+/**
+ * The row's video, which opens the video screen, with no publish time, as the frame shows, and the
+ * "Kept" badge at the start of the meta line when it is [kept].
+ */
 @Composable
 private fun VideoRow(
     download: Download,
+    kept: Boolean,
     actions: DownloadsActions,
     statusWords: (@Composable () -> Unit)? = null,
     supporting: (@Composable () -> Unit)? = null,
@@ -177,6 +183,7 @@ private fun VideoRow(
             ) {
                 actions.onOpenVideo(video.id)
             },
+        badges = if (kept) ({ KeptBadge() }) else null,
         statusWords = statusWords,
         supporting = supporting?.let { { it() } },
     )

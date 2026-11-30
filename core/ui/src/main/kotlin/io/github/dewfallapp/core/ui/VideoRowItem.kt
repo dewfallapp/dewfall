@@ -55,11 +55,12 @@ private const val DURATION_SCRIM_ALPHA = 0.8f
  * design's plain placeholder while the thumbnail loads, when it can't, and when [thumbnails] is
  * empty. Its text reads as one node to a screen reader, and the image adds nothing to it.
  *
- * The meta line ends with the video's download status, when a list gives one: [statusWords], such
- * as DownloadStatusWords, which wrap with the rest of the meta line and read with the row's text,
- * and [statusControl], such as DownloadStatusControl, right-aligned at the line's end, which is a
- * focus target of its own. [supporting], such as the Downloads screen's progress bar and status
- * line, goes under the meta line and reads with the row's text.
+ * The meta line starts with [badges], when a list gives them, such as KeptBadge, which read with
+ * the row's text. It ends with the video's download status, when a list gives one: [statusWords],
+ * such as DownloadStatusWords, which wrap with the rest of the meta line and read with the row's
+ * text, and [statusControl], such as DownloadStatusControl, right-aligned at the line's end, which
+ * is a focus target of its own. [supporting], such as the Downloads screen's progress bar and
+ * status line, goes under the meta line and reads with the row's text.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -73,6 +74,7 @@ fun VideoRowItem(
     now: Instant,
     zone: ZoneId,
     modifier: Modifier = Modifier,
+    badges: (@Composable () -> Unit)? = null,
     statusWords: (@Composable () -> Unit)? = null,
     statusControl: (@Composable () -> Unit)? = null,
     supporting: (@Composable ColumnScope.() -> Unit)? = null,
@@ -93,6 +95,7 @@ fun VideoRowItem(
                     horizontalArrangement = Arrangement.spacedBy(DewfallSpacing.sm),
                     itemVerticalAlignment = Alignment.CenterVertically,
                 ) {
+                    badges?.invoke()
                     if (channelName != null) MetaText(channelName)
                     timeAgo(published, now, zone)?.let { MetaText(timeAgoText(it)) }
                     statusWords?.invoke()

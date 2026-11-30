@@ -6,10 +6,14 @@ import android.os.Parcel
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isNotSelected
 import androidx.compose.ui.test.isSelectable
+import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
@@ -23,11 +27,13 @@ import io.github.dewfallapp.core.data.download.DownloadFiles
 import io.github.dewfallapp.core.database.DownloadDao
 import io.github.dewfallapp.core.database.DownloadEntity
 import io.github.dewfallapp.core.database.DownloadState
+import io.github.dewfallapp.core.database.KeptVideoDao
 import io.github.dewfallapp.core.model.VideoSummary
 import io.github.dewfallapp.core.playback.PlaybackConnection
 import io.github.dewfallapp.core.ui.R as CoreUiR
 import io.github.dewfallapp.fake.TestVideo
 import io.github.dewfallapp.feature.downloads.ui.R as DownloadsR
+import io.github.dewfallapp.feature.player.ui.R as PlayerR
 import io.github.dewfallapp.feature.youtubesearch.ui.R as SearchR
 import java.io.File
 import java.text.NumberFormat
@@ -40,6 +46,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Clock
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import org.junit.Rule
@@ -70,6 +77,8 @@ class DownloadsScreenTest {
 
     @Inject lateinit var files: DownloadFiles
 
+    @Inject lateinit var keptVideoDao: KeptVideoDao
+
     @Inject lateinit var playback: PlaybackConnection
 
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
@@ -83,6 +92,9 @@ class DownloadsScreenTest {
     private val searchButton = context.getString(DownloadsR.string.downloads_search)
     private val searchBack = context.getString(SearchR.string.youtube_search_back)
     private val storage = context.getString(DownloadsR.string.downloads_storage)
+    private val keepChip = context.getString(PlayerR.string.player_keep)
+    private val keptChip = context.getString(PlayerR.string.player_kept)
+    private val keptBadge = context.getString(CoreUiR.string.core_ui_kept)
 
     /** Starts with no download folders, which a debug build used by hand may have left. */
     @BeforeTest
@@ -158,6 +170,40 @@ class DownloadsScreenTest {
         Espresso.pressBack()
         waitFor(hasText(remove))
         bar(downloadsLabel).assertIsSelected()
+    }
+
+    /**
+     * The downloads spec's "Kept from the video screen" and "Cleared from the video screen": the
+     * Keep chip writes the mark, and the row shows the "Kept" badge, which a screen reader reads
+     * with the row's text, until the mark is cleared.
+     */
+    @Test
+    fun keepingFromTheVideoScreenShowsKeptOnItsRowUntilCleared() {
+        keep(TestVideo.summary, DownloadState.DOWNLOADED)
+        openDownloads()
+        waitFor(hasText(TestVideo.TITLE))
+        compose.onNode(row() and hasText(keptBadge, substring = true)).assertDoesNotExist()
+
+        compose.onNode(row()).performClick()
+        // The chip shows once the video screen has read the mark, and no idling resource
+        // waits for that read.
+        waitFor(hasText(keepChip) and hasClickAction())
+        compose.onNode(hasText(keepChip) and hasClickAction()).performClick()
+        waitFor(hasText(keptChip) and isSelected())
+        assertTrue(runBlocking { keptVideoDao.isKept(TestVideo.id.value).first() })
+        Espresso.pressBack()
+
+        waitFor(row() and hasText(keptBadge, substring = true))
+
+        compose.onNode(row()).performClick()
+        waitFor(hasText(keptChip) and hasClickAction())
+        compose.onNode(hasText(keptChip) and hasClickAction()).performClick()
+        waitFor(hasText(keepChip) and isNotSelected())
+        Espresso.pressBack()
+
+        waitFor(row())
+        waitForNo(row() and hasText(keptBadge, substring = true))
+        assertFalse(runBlocking { keptVideoDao.isKept(TestVideo.id.value).first() })
     }
 
     @Test
@@ -259,6 +305,13 @@ class DownloadsScreenTest {
         bar(downloadsLabel).performClick()
         bar(downloadsLabel).assertIsSelected()
     }
+
+    /**
+     * The Downloads screen's row of the test video: its text as one node in the list, which opens
+     * the video. The mini player's title, which isn't in the list, is clickable too.
+     */
+    private fun row() =
+        hasText(TestVideo.TITLE) and hasClickAction() and hasAnyAncestor(hasScrollToIndexAction())
 
     /** The navigation bar's item labelled [label]. */
     private fun bar(label: String) = compose.onNode(hasText(label) and isSelectable())

@@ -38,10 +38,33 @@ sealed interface BytesInUse {
     data object Unreadable : BytesInUse
 }
 
-/** The Downloads screen's state: its [list], and the space downloads take, [bytesInUse]. */
+/**
+ * Which videos the user keeps from cleanup, for the rows' "Kept" badges. See
+ * openspec/specs/downloads/spec.md. The IDs are user data, so never log them.
+ */
+sealed interface KeptMarks {
+    /** Before the phone's first answer. */
+    data object Reading : KeptMarks
+
+    /** The phone keeps the videos [ids]. */
+    data class Read(val ids: Set<VideoId>) : KeptMarks
+
+    /** The phone couldn't read the marks, such as from a damaged database. */
+    data object Unreadable : KeptMarks
+}
+
+/** The IDs of the kept videos once they are read, else none, so no row shows a badge. */
+val KeptMarks.ids: Set<VideoId>
+    get() = (this as? KeptMarks.Read)?.ids.orEmpty()
+
+/**
+ * The Downloads screen's state: its [list], the space downloads take, [bytesInUse], and which
+ * videos are [kept].
+ */
 data class DownloadsState(
     val list: DownloadsList = DownloadsList.Loading,
     val bytesInUse: BytesInUse = BytesInUse.Reading,
+    val kept: KeptMarks = KeptMarks.Reading,
 ) : MviState
 
 /** What happens to the Downloads screen. */
@@ -57,6 +80,12 @@ sealed interface DownloadsIntent : MviIntent {
 
     /** The read of the space threw, so the card shows no amount instead of crashing the app. */
     data object BytesInUseUnreadable : DownloadsIntent
+
+    /** The phone answered that the videos [ids] are kept. */
+    data class KeptRead(val ids: Set<VideoId>) : DownloadsIntent
+
+    /** The read of the marks threw, so the rows show no badge instead of crashing the app. */
+    data object KeptUnreadable : DownloadsIntent
 
     /** The user tapped "Pause" on a waiting or running download. */
     data class Pause(val videoId: VideoId) : DownloadsIntent

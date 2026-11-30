@@ -206,4 +206,51 @@ class DownloadsReducerTest {
         assertEquals(BytesInUse.Read(420), read.bytesInUse)
         assertEquals(DownloadsState(DownloadsList.Unreadable, BytesInUse.Read(420)), failed)
     }
+
+    @Test
+    fun `the marks start unread, and show no badge`() {
+        assertEquals(KeptMarks.Reading, DownloadsState().kept)
+        assertEquals(emptySet(), DownloadsState().kept.ids)
+    }
+
+    @Test
+    fun `a read of the marks stores the kept IDs and changes nothing else`() {
+        val waiting = download(1, DownloadStatus.Waiting(progress))
+        val state =
+            reduce(
+                    DownloadsState(bytesInUse = BytesInUse.Read(420)),
+                    DownloadsIntent.DownloadsRead(listOf(waiting)),
+                )
+                .state
+
+        val next = reduce(state, DownloadsIntent.KeptRead(setOf(video(1).id)))
+
+        assertEquals(Next(state.copy(kept = KeptMarks.Read(setOf(video(1).id)))), next)
+        assertEquals(setOf(video(1).id), next.state.kept.ids)
+    }
+
+    @Test
+    fun `a failed read of the marks shows no badge and changes nothing else`() {
+        val state =
+            DownloadsState(
+                DownloadsList.NoDownloads,
+                BytesInUse.Read(420),
+                KeptMarks.Read(setOf(video(1).id)),
+            )
+
+        val next = reduce(state, DownloadsIntent.KeptUnreadable)
+
+        assertEquals(Next(state.copy(kept = KeptMarks.Unreadable)), next)
+        assertEquals(emptySet(), next.state.kept.ids)
+    }
+
+    @Test
+    fun `a read of the list or the space keeps the marks`() {
+        val kept = KeptMarks.Read(setOf(video(1).id))
+        val state = DownloadsState(kept = kept)
+
+        assertEquals(kept, reduce(state, DownloadsIntent.DownloadsRead(emptyList())).state.kept)
+        assertEquals(kept, reduce(state, DownloadsIntent.ReadFailed).state.kept)
+        assertEquals(kept, reduce(state, DownloadsIntent.BytesInUseRead(1)).state.kept)
+    }
 }
