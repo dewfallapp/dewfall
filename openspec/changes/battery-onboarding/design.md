@@ -24,11 +24,13 @@ What Android offers, read on November 30, 2026 (the proposal names the pages for
 |---|---|---|---|
 | 10 (API 29) | Advanced, then "Battery" | "Battery usage", whose "Battery optimization" opens the list. The list's filter says "Not optimized", with "All apps" in its menu; a tap on an app gives "Optimize" and "Don’t optimize", then "Done" | Dewfall_Pixel_4_API_29_GA |
 | 12L (API 32) | "Battery" | Unrestricted, Optimized, Restricted | Dewfall_Pixel_6_API_32 |
-| 13 (API 33), 14 (API 34) | "App battery usage" | Unrestricted, Optimized, Restricted | Dewfall_Pixel_6_API_33 and _34 |
-| 15 (API 35) | "App battery usage" | "Allow background usage" with a switch | AOSP Settings' strings.xml at android-15.0.0_r1 has `manager_battery_usage_allow_background_usage_title`; android-14.0.0_r1 has no such string. No API 35 emulator here |
+| 13 (API 33) | "App battery usage" | Unrestricted, Optimized, Restricted | Dewfall_Pixel_6_API_33; AOSP Settings' strings.xml at android-13.0.0_r83, the last 13 tag, has no "Allow background usage" string |
+| 14 (API 34), first release | "App battery usage" | Unrestricted, Optimized, Restricted | Dewfall_Pixel_6_API_34, build UE1A.230829.050; AOSP's strings at android-14.0.0_r20 have no "Allow background usage" |
+| 14 (API 34), QPR2 and later | "App battery usage" | "Allow background usage" with a switch, as on 15 | AOSP's strings at android-14.0.0_r29 (QPR2), r50 and r75 have `manager_battery_usage_allow_background_usage_title`; [9to5Google, March 15, 2024](https://9to5google.com/2024/03/15/android-14-qpr2-app-battery-usage/) reports the change on Pixels in 14 QPR2 |
+| 15 (API 35) | "App battery usage" | "Allow background usage" with a switch | AOSP Settings' strings.xml at android-15.0.0_r1 has `manager_battery_usage_allow_background_usage_title`. No API 35 emulator here |
 | 16 (API 36), 17 (API 37) | "App battery usage" | "Allow background usage" with a switch. Its words open Optimized and Unrestricted; the switch turns background use off (Restricted) or on (Optimized) | Medium_Phone_API_36.0 and Dewfall_Pixel_6_API_37 |
 
-Android 11 (API 30) has no emulator here; its Settings app shares Android 10's battery optimization list, and the step lists that list's labels for both. Android 12 (API 31) is taken as 12L's.
+Android 11 (API 30) has no emulator here; its Settings app shares Android 10's battery optimization list, and the step lists that list's labels for both. Android 12 (API 31) is taken as 12L's; AOSP's strings at android-12.1.0_r27 have no "App battery usage". Every Android 14 build reports API 34, so the app can't tell the first release from QPR2: the Android 14 steps cover both pages, with a step that applies only when "Allow background usage" shows.
 
 ## Goals / Non-Goals
 
@@ -52,7 +54,7 @@ Android 11 (API 30) has no emulator here; its Settings app shares Android 10's b
 
 Onboarding isn't a screen on the back stack: it stands in front of the whole navigation, navigation bar and mini player included. So `:feature:onboarding-ui` exposes one public composable, `Onboarding(app: @Composable () -> Unit)`, and `DewfallApp` becomes `DewfallTheme { Onboarding { DewfallNavigation() } }`. While onboarding hasn't ended, it draws the battery step; once it has, it draws `app`. Before the first read of the flag it draws only the theme's surface, the launch window's own color ([app-launch spec](../../specs/app-launch/spec.md)), for the few milliseconds the read takes. Its ViewModel lives in the activity's ViewModelStore, through Hilt's default factory, so it survives rotation.
 
-The feature still sees no other feature and no navigation library: `app` is a plain composable slot. This is a new kind of feature entry point, so AGENTS.md's Modules bullet and docs/architecture.md's navigation section get a sentence for it: onboarding exposes one public composable that wraps `:app`'s whole navigation, navigation bar and mini player included, through a slot, and draws them only once onboarding has ended. Alternatives:
+The feature still sees no other feature and no navigation library: `app` is a plain composable slot. This is a new kind of feature entry point, so AGENTS.md's Modules bullet and docs/architecture.md's navigation section get a sentence for it, and ADR 0002 a dated note, as it has for the mini player: onboarding exposes one public composable that wraps `:app`'s whole navigation, navigation bar and mini player included, through a slot, and draws them only once onboarding has ended. Alternatives:
 
 - A NavKey for onboarding on the inbox's back stack. Rejected: the inbox, the navigation bar and the mini player would build under it, and back would show the inbox, which counts as ending onboarding without Finish or Skip.
 - A ViewModel in `:app` that reads the flag and picks the screen. Rejected: AGENTS.md puts every screen's ViewModel in its feature's `-ui` module, and the choice between onboarding and the app is onboarding's own rule.
@@ -79,7 +81,8 @@ A pure function in `-logic`, `batterySetupFor(sdkInt)`, returns the steps to lis
 | Android | Steps | Pages, in order |
 |---|---|---|
 | 15 and later (API 35+) | "Tap App battery usage.", "Tap Allow background usage. Tap the words, not the switch.", "Choose Unrestricted." | App info, then the list |
-| 13 and 14 (API 33 and 34) | "Tap App battery usage.", "Choose Unrestricted." | App info, then the list |
+| 14 (API 34) | "Tap App battery usage.", "If you see Allow background usage, tap the words, not the switch.", "Choose Unrestricted." | App info, then the list |
+| 13 (API 33) | "Tap App battery usage.", "Choose Unrestricted." | App info, then the list |
 | 12 and 12L (API 31 and 32) | "Tap Battery.", "Choose Unrestricted." | App info, then the list |
 | 10 and 11 (API 29 and 30) | "Tap Not optimized, then All apps.", "Tap Dewfall.", "Choose Don’t optimize, then Done." | the list, then App info |
 
