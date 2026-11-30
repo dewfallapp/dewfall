@@ -53,7 +53,7 @@ When the phone is unplugged or leaves the unmetered network while a check that t
 
 #### Scenario: Plugged in again
 - **WHEN** the app's check stopped because the phone was unplugged, and the phone is plugged in again on Wi-Fi an hour later
-- **THEN** the app goes on with its check, from the channel after the last one YouTube answered for
+- **THEN** the app goes on with its check, from the channel after the last one whose answer it kept
 
 ### Requirement: The app's check goes on where it stopped
 When a check that the app started stops before the last channel, because its conditions ended, Android ended its run, the app's process ended or it failed, the app's next run SHALL start with the channel after the last one whose answer it kept, in the order of the channels' names, and end with the last channel. A check that reached the last channel, whoever started it, SHALL let the app's next check start with the first.

@@ -60,7 +60,7 @@ When the last check stopped because YouTube couldn't be reached, and the user as
 - **THEN** the banner shows above "You're all caught up"
 
 #### Scenario: The app's own check fails
-- **WHEN** the app's own check stops because the Wi-Fi's internet is down, and the user didn't tap "Check for new videos" during it
+- **WHEN** the app's own check stops because the Wi-Fi's internet is down
 - **THEN** the line reads "Inbox" again, with no banner, and the inbox shows what it showed before
 
 ### Requirement: The app opens on the inbox
