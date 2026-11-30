@@ -19,6 +19,7 @@ import io.github.dewfallapp.core.model.DownloadStatus
 import io.github.dewfallapp.fake.TestThumbnailImage
 import io.github.dewfallapp.fake.TestThumbnails
 import io.github.dewfallapp.fake.TestVideo
+import io.github.dewfallapp.images.RefusedImageLink
 import java.io.File
 import javax.inject.Inject
 import kotlin.test.AfterTest
@@ -41,11 +42,12 @@ private const val DOWNLOAD_TIMEOUT_MS = 60_000L
 
 /**
  * A download keeps its thumbnail through the real job and runner, with FakeImageCallsModule's image
- * host: the file is in the download's folder, the image loader opens it, the download still plays
- * from its files, and removing the download deletes it. MainActivity shows, so the app is visible
- * when the download is scheduled, as a user-initiated job needs, but it shows only the empty inbox
- * of the in-memory database. No screen ever lists the test video, so Coil, which the tests don't
- * replace, never sees its made-up link. See docs/testing.md#emulator-tests.
+ * host: the file is in the download's folder, the image loader opens it and refuses a copy of it
+ * under another name, the download still plays from its files, and removing the download deletes
+ * it. MainActivity shows, so the app is visible when the download is scheduled, as a user-initiated
+ * job needs, but it shows only the empty inbox of the in-memory database. No screen ever lists the
+ * test video, so Coil, which the tests don't replace, never sees its made-up link. See
+ * docs/testing.md#emulator-tests.
  */
 @HiltAndroidTest
 @RunWith(AndroidJUnit4::class)
@@ -92,12 +94,16 @@ class SavedThumbnailTest {
         // The thumbnail isn't in the recorded bytes, so the download still plays from its files.
         assertIs<PlayableDownload.Separate>(playable.playable(video.id))
 
-        // The app's own image loader opens the saved file, and no other file in its folder.
+        // The app's own image loader opens the saved file, and no other file in its folder, even
+        // one with the same readable image, so only the rule can refuse it.
         val loader = SingletonImageLoader.get(context)
         val opened = loader.execute(ImageRequest.Builder(context).data(saved).build())
         assertIs<SuccessResult>(opened)
-        val other = File(saved.parentFile, "video.mp4")
-        assertIs<ErrorResult>(loader.execute(ImageRequest.Builder(context).data(other).build()))
+        val other = File(saved.parentFile, "thumbnail-copy")
+        saved.copyTo(other)
+        val refused = loader.execute(ImageRequest.Builder(context).data(other).build())
+        assertIs<RefusedImageLink>(assertIs<ErrorResult>(refused).throwable)
+        other.delete()
 
         downloads.remove(video.id)
         withTimeout(DOWNLOAD_TIMEOUT_MS) {
