@@ -25,8 +25,9 @@ fun imageWidthPx(widthDp: Float, fontScale: Float, density: Float): Int =
 
 /**
  * The width in pixels that a download's saved thumbnail is picked for, on a screen of [density]
- * pixels per dp: a video row's box at the largest font scale, so the saved image is never stretched
- * at any font size. See openspec/specs/downloads/spec.md.
+ * pixels per dp: a video row's box at the largest font scale, so no font size stretches it when
+ * YouTube gives a size that wide. A larger display size later still can. See
+ * openspec/specs/downloads/spec.md.
  */
 fun savedThumbnailWidthPx(density: Float): Int =
     imageWidthPx(VIDEO_ROW_THUMBNAIL_WIDTH_DP, MAX_FONT_SCALE, density)
