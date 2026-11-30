@@ -1,0 +1,44 @@
+# 0012. The overnight work
+
+## Status
+
+Accepted
+
+## Context
+
+Phase 7's goal is that the user plugs the phone in at night and finds new videos waiting in the morning ([roadmap](../roadmap.md)). Its first task, #59, has the app check its channels for new uploads by itself. The check for new videos already exists (#52): UploadsChecker in `:core:data` runs it in the app-wide scope, one channel after another, and the inbox's button starts it. AGENTS.md says that work the app starts by itself runs only on unmetered networks while charging, and that sync logic must not depend on any screen. The roadmap's decision 7 adds automatic retries, which #61 builds.
+
+WorkManager 2.12.0 is already in `:core:download`, for the tapped download's worker on Android 10 to 13, with DownloadWorkerFactory and a JobScheduler job ID range of 1,000 to 100,000 ([ADR 0010](0010-download-engine.md)). ADR 0010 also says Phase 7's overnight job "will be a WorkManager worker with charging and unmetered constraints, running the same runner".
+
+The maintainer chose a check at most every 12 hours, no banner for a failed check that the app started, and approved the OpenSpec change check-for-new-videos-overnight, on November 30, 2026, in the coordinating session's question dialog. Later that day, in the same dialog, the maintainer approved the addition that a stopped check goes on where it stopped. The pull request for #59 quotes all four answers.
+
+The WorkManager facts below were read in the [work-runtime 2.12.0 sources jar](https://dl.google.com/android/maven2/androidx/work/work-runtime/2.12.0/work-runtime-2.12.0-sources.jar) on November 30, 2026, with its line numbers, and the same functions are in androidx's mirror on GitHub, at [WorkSpec.kt](https://github.com/androidx/androidx/blob/androidx-main/work/work-runtime/src/main/java/androidx/work/impl/model/WorkSpec.kt) and [WorkerWrapper.kt](https://github.com/androidx/androidx/blob/androidx-main/work/work-runtime/src/main/java/androidx/work/impl/WorkerWrapper.kt), whose lines may differ from 2.12.0's.
+
+## Decision
+
+**One periodic unique work.** OvernightSchedule enqueues `PeriodicWorkRequest` for OvernightWorker as the unique work `overnight`, with a 12-hour interval, no flex, an initial delay of 1 hour, and the constraints `NetworkType.UNMETERED` and `setRequiresCharging(true)`. DewfallApplication calls it at each start of the process, in the app-wide scope, so WorkManager starts off the main thread.
+
+- **12 hours from the end of a run.** A run that returns success resets the period: WorkerWrapper.resetPeriodic sets the last enqueue time to now (WorkerWrapper.kt lines 536 to 551), and WorkSpec.calculateNextRunTime adds the interval to it (WorkSpec.kt lines 411 to 459). So a phone charged every night checks every night, even after a daytime charge on Wi-Fi ran one. A 24-hour interval could drift into the day and skip a night.
+- **No flex.** With flex equal to the interval, the work may run as soon as its period starts and the constraints hold.
+- **UNMETERED, not Wi-Fi.** The rule is about what the data costs. Android marks a phone's hotspot and Wi-Fi the user marked metered as metered. Ethernet counts as unmetered, and so does a mobile plan that the carrier marks unmetered, which some 5G plans are ([5G network changes in Android 11](https://developer.android.com/about/versions/11/features/5g), "applies to both Wi-Fi and cellular connections"). So the check can run on such a mobile plan, not only on Wi-Fi.
+- **No battery-not-low or device-idle constraint.** Charging covers the battery, and device idle would delay the check on phones that are used while they charge.
+- **A first delay of 1 hour.** A periodic work's first run is otherwise at once: "The first run of a periodic work request is immediate in JobScheduler" (WorkSpec.kt line 438). The inbox spec says opening the app sends no request.
+- **KEEP.** Each start of the process enqueues with KEEP, which leaves an existing schedule as it is, so opening the app never moves the next run. WorkManager keeps the work across reboots and updates in its own database. A later change of the request, such as #60's, must enqueue with UPDATE once. A version that drops the work must call `cancelUniqueWork("overnight")`.
+
+**The worker lives in `:core:download`.** OvernightWorker sits beside DownloadWorker, and DownloadWorkerFactory makes both, so WorkManager's configuration doesn't change. #60 will run the download runner, which is internal to `:core:download`, in the same worker after the check. A `:core:sync` module would have needed the runner made public, or a second worker and a chain, and a delegating factory in `:app`.
+
+**The check learns who asked for it.** UploadsChecker gains `runInBackground()`, which starts a check or waits for the one that runs, and returns a CheckOutcome. When WorkManager stops the worker, because the phone was unplugged or left the unmetered network, the cancel reaches `runInBackground()`, which cancels a check it started, unless the user tapped "Check for new videos" during it. The check's state shows a failure only for a check the user asked for. docs/architecture.md#the-check-for-new-videos has the details.
+
+**A stopped check goes on where it stopped.** A plain job gets about 10 minutes: JobInfo's PRIORITY_DEFAULT says such jobs "have a general execution time of 10 minutes" ([JobInfo](https://developer.android.com/reference/android/app/job/JobInfo#PRIORITY_DEFAULT), checked on November 30, 2026). When JobScheduler stops the job, WorkerWrapper.resetWorkerStatus sets the work back to ENQUEUED and keeps its last enqueue time: "We want to preserve time when work was enqueued" (WorkerWrapper.kt lines 423 to 450). A run counts as an attempt, and WorkSpec.isBackedOff is `state == ENQUEUED && runAttemptCount > 0` (WorkSpec.kt lines 195 to 196), so the backoff adds to that old time, and the work runs again at once. Without more, a list that needs more than 10 minutes, such as a whole Takeout import, would start again from the first channel all night. So a check that the background started keeps the ID of the last channel YouTube answered for in `uploads-check-progress` in noBackupFilesDir, and the next one starts after it and ends at the last channel. A check that reaches its end clears it. A tap during such a check also asks for the channels before where it started. Not chosen: counting a timeout as the end of the period, which would leave the late channels unchecked for ever, and a column in the database, which a file avoids, since the progress needs no query.
+
+**Every outcome is a success.** OvernightWorker returns `Result.success()` however the check ended, so a failed check waits a full period. #61 changes that mapping. A cancel is thrown on, and WorkManager runs the work again once the constraints hold. Any other exception is logged and counted as success, so a throw can't fail the periodic work.
+
+**A plain job, with no notification.** The worker never calls setForeground. Android 12 and later refuse a foreground service to an app that is in the background, with some exemptions, such as an app whose battery optimization the user turned off ([Restrictions on starting a foreground service from the background](https://developer.android.com/develop/background-work/services/fgs/restrictions-bg-start)), which #66 sets up. The check needs none. #62 decides the notification.
+
+## Consequences
+
+- New videos reach the inbox overnight without the app being open, with no new dependency and no new kind of request.
+- Android picks the moment, so "overnight" means whenever the phone charges on an unmetered network. Some brands stop background work: #66's battery optimization screen and docs/breakage.md cover it.
+- The check now has two kinds of caller, and UploadsCheckerTest's BackgroundCheckTest covers each order of a tap, a background run and a cancel.
+- **WorkManager's swipe race, and ADR 0010's open items.** ADR 0010's note for #283 says Phase 7's worker meets WorkManager 2.12.0's race at the start of a new process, which can leave a worker running with no JobScheduler job. For this worker it costs little: a run lasts seconds to minutes, and when it ends in that process, WorkManager schedules the next period as usual. Only a process that ends during that run leaves the work RUNNING with no job, until the next start of the process, by the app or by the boot receiver, which runs on every version since #280. This worker doesn't run the download runner, and doesn't touch the backup marker or the run record that ADR 0010's notes for #269 and #281 leave to Phase 7. #288 builds the overnight worker's own relaunch and the swipe's handling, when #60 makes its runs long.
+- A rename that moves a channel in the name order between two runs of one check can make a run skip or repeat a few channels. The next check covers them.

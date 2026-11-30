@@ -972,6 +972,18 @@ The Downloads screen's reducer, ViewModel and screenshot tests cover its rules a
 - **Layout.** Check light, dark, dynamic color, the largest font size, a tablet-sized window and the mini player over the list's end: nothing is cut off, and the last button sits above the mini player and the bar.
 - **The log.** `adb logcat` holds no video ID, title or file name, and the sweep's line only counts.
 
+## Checking the overnight check by hand
+
+UploadsCheckerTest and OvernightWorkTest cover the check's two callers, its progress and the worker on the JVM. These checks run the overnight work on an emulator, because only JobScheduler shows its constraints, its stops and its timing. A change to the overnight work, its request or the check gets them, on one emulator of Android 14 or later.
+
+- **The schedule.** Install a debug build, open the app once, and run `adb shell dumpsys jobscheduler | grep -A 20 'io.github.dewfallapp/androidx.work'`: a job for the overnight work requires charging and an unmetered network, and has a delay of about an hour. No request goes out, and opening the app again doesn't change the delay.
+- **A run.** Subscribe to a few channels, set the emulator charging with `adb shell dumpsys battery set ac 1`, and force the job with `adb shell cmd jobscheduler run -f io.github.dewfallapp <job id>`, with the job ID that `dumpsys jobscheduler` shows. `adb logcat` shows "Background check started", the check's lines and "Background check ended outcome=FINISHED", and the inbox shows the channels' new videos. With the inbox open, its line reads "Checking for new videos", then "Inbox".
+- **An unplug.** Force the job again with enough channels that the check takes a while, and during it run `adb shell dumpsys battery unplug`: the log shows "Uploads check cancelled" and "Background check stopped", and no request after them. Force the job again: "Uploads check goes on" shows where it starts, and its counts cover only the channels after the last one answered.
+- **No connection.** Turn airplane mode on and force the job: `run -f` ignores the constraints, so the check runs, stops with CANT_REACH_YOUTUBE in the worker's line, and the inbox shows no banner.
+- **A channel's time.** A tapped check's start and end lines, with its count of channels, give the time a channel takes, which says how many channels one run of about 10 minutes covers.
+- **Afterwards.** `adb shell dumpsys battery reset`, and airplane mode off.
+- **Logs.** No channel ID, name, video ID or title, in Dewfall's lines or WorkManager's.
+
 ## The pre-push gate
 
 scripts/pre_push_gate.py checks every commit that a push would send, before the push. Run it from the repository's folder:
