@@ -13,7 +13,7 @@
 - [x] 2.1 Add the `@ImageCalls` qualifier in `:core:data`, and an `:app` Hilt module that provides it from one shared image client, the instance that Coil's network fetcher also uses; verify `./gradlew assembleDebug` builds the graph.
 - [x] 2.2 Add ThumbnailSaver in `:core:download`: pick the size, check the link with `isYouTubeImageLink`, request it through `@ImageCalls`, keep only a 200 `image/*` answer of at most 1 MiB, write the `.part` in buffers with cancellation checks, rename it, skip the request when `thumbnail` is already complete, and say whether it saved one; verify with JVM tests for a saved image, no links, a link to another host (no request), a 404, a non-image answer, an answer over 1 MiB, a failed connection, an already complete thumbnail (no request), and a cancellation that cancels the call.
 - [x] 2.3 Call ThumbnailSaver in VideoDownloader before `finish`, record the media files' bytes only, and let a failed save finish the download; verify with runner tests that a download finishes with and without a saved thumbnail, that its recorded bytes are the media files' only, with a RoomPlayableDownloads JVM test that a finished download with a thumbnail in its folder is playable, and that a stop during the save leaves the download unfinished and the next run saves and finishes it.
-- [ ] 2.4 Add an emulator test with a fake `@ImageCalls` that answers a small made-up image, which starts the download through the repository and opens no screen, so Coil never sees the link, and checks that a finished download keeps its thumbnail in its folder, that PlayableDownloads plays it from its files, and that removing the download deletes it; verify with `:app:connectedDebugAndroidTest` on emulator-5556.
+- [x] 2.4 Add an emulator test with a fake `@ImageCalls` that answers a small made-up image, which starts the download through the repository and opens no screen, so Coil never sees the link, and checks that a finished download keeps its thumbnail in its folder, that PlayableDownloads plays it from its files, and that removing the download deletes it; verify with `:app:connectedDebugAndroidTest` on emulator-5556.
 
 ## 3. Showing it
 
@@ -28,7 +28,7 @@
 
 ## 5. Checks
 
-- [ ] 5.1 Run `./gradlew spotlessCheck detekt lint test testDebugScreenshotTestDefaultTestSuite assembleDebug` and `python3 scripts/scan_screenshot_tests.py`, and the hand check: download a video, turn off the connection, clear the app's cache, and see its thumbnail in the inbox and the Downloads screen.
+- [x] 5.1 Run `./gradlew spotlessCheck detekt lint test testDebugScreenshotTestDefaultTestSuite assembleDebug` and `python3 scripts/scan_screenshot_tests.py`, and the hand check: download a video, turn off the connection, clear the app's cache, and see its thumbnail in the inbox and the Downloads screen.
 
 ## Workflow follow-up
 
