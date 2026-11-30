@@ -24,7 +24,9 @@ None.
 ### Modified Capabilities
 
 - `downloads`: a new requirement, "A download keeps its thumbnail", which says when the thumbnail is saved, which size, that a failed save doesn't fail the download, that it is deleted with the download, and a second one, "A saved thumbnail doesn't count as the video", says that the download's recorded size leaves it out, so it never keeps the download from playing from its files, while the space downloads take counts it. "The space counts every byte downloads keep" now says where each part of the space comes from: the media bytes as recorded, and the thumbnails by their files' sizes. "A finished download's row" now says its size is its video and audio files'. "Downloads stay private" now also allows the one image request, under the list-images rules. "The Downloads screen keeps downloads private" names the saved thumbnails in its offline scenario.
-- `inbox`: "The inbox keeps videos private" now names a download's one thumbnail request to YouTube's image host next to the download's requests through the YouTube layer, as "Downloads stay private" does.
+- `inbox`: "The inbox keeps videos private" now names a download's one thumbnail request to i.ytimg.com next to the download's requests through the YouTube layer, as "Downloads stay private" does. "The inbox has a button that checks for new videos" now lets opening the app send the image requests and a download's requests that other requirements allow. "Videos are grouped by channel" names a finished download's saved thumbnail.
+- `subscriptions`: "What Dewfall keeps stays on the phone" now names the image requests to YouTube's image hosts next to the YouTube layer's requests.
+- The living list-images spec's Purpose names the saved thumbnail, because archiving doesn't rewrite a Purpose.
 - `list-images`: a new requirement, "A downloaded video's row shows its saved thumbnail", for the inbox and the Downloads screen, with the fallback to the links. "Images load only from YouTube's image hosts" now names the saved thumbnail as the one file the app opens, and still refuses every other file and local link. "An image asks for the size it fills" now covers the images that screens load from links, and names the saved thumbnail's size as its one exception.
 
 ## Impact
@@ -35,7 +37,7 @@ None.
 - `:app`: provides the image client to Hilt. ImageLinkRule allows a saved thumbnail's file and still refuses every other file. JVM tests for both. An emulator test of the saved file, with a fake image client.
 - `:core:ui`: VideoRowItem takes the saved file, shows it first and falls back to the links when it fails, with unit tests of the choice.
 - `:feature:inbox-ui` and `:feature:downloads-ui`: pass the saved file from the download status to the row.
-- No schema change, so nothing conflicts with #65's schema change. DownloadDao gets one new query.
+- No schema change, so nothing conflicts with #65's schema change. DownloadFolderDao gets one new query.
 - No new dependency.
 - Docs: ADR 0011 note (the saved files, and the image client in the download job), ADR 0010 note (the thumbnail in the download's folder), docs/architecture.md, PRIVACY.md (the thumbnail is kept with a download, and the download job makes one image request), and the downloads and list-images specs through this change.
 

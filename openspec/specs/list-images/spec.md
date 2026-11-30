@@ -1,7 +1,7 @@
 # list-images Specification
 
 ## Purpose
-Shows each video's thumbnail and each channel's picture where Dewfall's screens list videos and channels, loaded only from YouTube's image hosts, with the design's plain placeholders while an image loads or when it can't.
+Shows each video's thumbnail and each channel's picture where Dewfall's screens list videos and channels, loaded only from YouTube's image hosts, or, for a finished download, from the thumbnail saved with it on the phone, with the design's plain placeholders while an image loads or when it can't.
 
 ## Requirements
 
