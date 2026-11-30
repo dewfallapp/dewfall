@@ -14,7 +14,7 @@ import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 
-private val CHANNEL = ChannelId("UC" + "0".repeat(21) + "7")
+private val CHANNEL = CheckPlace(ChannelId("UC" + "0".repeat(21) + "7"), "A channel")
 
 class FileCheckProgressTest {
     private val folder = createTempDirectory("check-progress").toFile()
@@ -47,6 +47,14 @@ class FileCheckProgressTest {
 
         assertNull(progress.lastAnswered())
         assertFalse(file.exists())
+    }
+
+    @Test
+    fun `a name with a line break reads back whole`() = runTest {
+        val place = CheckPlace(CHANNEL.id, "Two\nlines")
+        progress().save(place)
+
+        assertEquals(place, progress().lastAnswered())
     }
 
     @Test

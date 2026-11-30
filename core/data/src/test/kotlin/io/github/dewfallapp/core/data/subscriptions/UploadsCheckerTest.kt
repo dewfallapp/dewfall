@@ -117,22 +117,22 @@ private class CheckedUploads(
  * [clearGate] completes, and throw IOException on every call.
  */
 private class FakeProgress(
-    var last: ChannelId? = null,
+    var last: CheckPlace? = null,
     private val fails: Boolean = false,
     private val clearGate: CompletableDeferred<Unit>? = null,
 ) : CheckProgress {
     val saves = mutableListOf<ChannelId>()
     var clears = 0
 
-    override suspend fun lastAnswered(): ChannelId? {
+    override suspend fun lastAnswered(): CheckPlace? {
         if (fails) throw IOException("unreadable")
         return last
     }
 
-    override suspend fun save(channel: ChannelId) {
+    override suspend fun save(place: CheckPlace) {
         if (fails) throw IOException("read-only")
-        saves += channel
-        last = channel
+        saves += place.id
+        last = place
     }
 
     override suspend fun clear() {
@@ -203,6 +203,9 @@ private fun allOk(last: Int): Map<ChannelId, YouTubeResult<ChannelUploads>> =
     (1..last).associate { id(it) to ok(it) }
 
 private fun ids(vararg n: Int) = n.map(::id)
+
+/** The place of channel [n], as a check that kept its answer saves it. */
+private fun place(n: Int) = CheckPlace(id(n), "Channel $n")
 
 private fun ok(n: Int) = YouTubeResult.Success(uploads(n))
 
@@ -699,7 +702,7 @@ class BackgroundCheckTest {
         runCurrent()
         first.cancel()
         runCurrent()
-        assertEquals(id(2), s.progress.last)
+        assertEquals(place(2), s.progress.last)
         hold.complete(Unit)
 
         s.uploads.asked.clear()
@@ -724,7 +727,7 @@ class BackgroundCheckTest {
 
         launch { s.checker.runInBackground() }
         runCurrent()
-        assertEquals(id(3), s.progress.last)
+        assertEquals(place(3), s.progress.last)
 
         answers[id(4)] = ok(4)
         s.uploads.asked.clear()
@@ -734,23 +737,41 @@ class BackgroundCheckTest {
     }
 
     @Test
-    fun `a check starts with the first channel when the saved one is gone or the last`() {
+    fun `a check starts after the saved channel, or with the first`() {
         val channels = subscribed(1, 2, 3)
 
         assertEquals(0, startAfter(null, channels))
-        assertEquals(0, startAfter(id(9), channels))
-        assertEquals(0, startAfter(id(3), channels))
-        assertEquals(2, startAfter(id(2), channels))
+        assertEquals(0, startAfter(place(3), channels))
+        assertEquals(2, startAfter(place(2), channels))
+        // Not subscribed any more: its place in the name order counts.
+        assertEquals(2, startAfter(CheckPlace(id(9), "Channel 2b"), channels))
+        assertEquals(0, startAfter(CheckPlace(id(9), "Channel 4"), channels))
+        assertEquals(0, startAfter(CheckPlace(id(9), "Channel 0"), channels))
     }
 
     @Test
-    fun `a background check after an unsubscribe starts with the first channel`() = runTest {
-        val s = setup(subscribed(1, 2, 3), allOk(3), progress = FakeProgress(last = id(9)))
+    fun `the name order folds only ASCII case, then compares bytes, as SQLite's NOCASE`() {
+        // SQLite's order: "apple", "Banana", "zebra", "\u00C9lan", whose first UTF-8 byte, 0xC3,
+        // comes after every ASCII byte.
+        val channels =
+            listOf("apple", "Banana", "zebra", "\u00C9lan").mapIndexed { i, name ->
+                SubscribedChannel(Channel(id(i + 1), name, emptyList(), ""), SUBSCRIBED_AT)
+            }
+
+        assertEquals(1, startAfter(CheckPlace(id(9), "APPLE pie"), channels))
+        assertEquals(3, startAfter(CheckPlace(id(9), "zz"), channels))
+        assertEquals(3, startAfter(CheckPlace(id(9), "\u00C9cu"), channels))
+    }
+
+    @Test
+    fun `a background check after an unsubscribe goes on from its place`() = runTest {
+        val gone = CheckPlace(id(9), "Channel 2b")
+        val s = setup(subscribed(1, 2, 3, 4), allOk(4), progress = FakeProgress(last = gone))
 
         launch { s.checker.runInBackground() }
         runCurrent()
 
-        assertEquals(ids(1, 2, 3), s.uploads.asked)
+        assertEquals(ids(3, 4), s.uploads.asked)
     }
 
     @Test
@@ -760,7 +781,7 @@ class BackgroundCheckTest {
             setup(
                 subscribed(1, 2, 3, 4, 5),
                 allOk(5),
-                progress = FakeProgress(last = id(2)),
+                progress = FakeProgress(last = place(2)),
                 gates = mapOf(id(4) to hold),
             )
 
@@ -783,7 +804,7 @@ class BackgroundCheckTest {
             setup(
                 subscribed(1, 2, 3),
                 allOk(3),
-                progress = FakeProgress(last = id(1), clearGate = clearGate),
+                progress = FakeProgress(last = place(1), clearGate = clearGate),
             )
 
         val background = async { s.checker.runInBackground() }
@@ -801,7 +822,7 @@ class BackgroundCheckTest {
 
     @Test
     fun `a tapped check asks for every channel and saves no progress`() = runTest {
-        val s = setup(subscribed(1, 2, 3), allOk(3), progress = FakeProgress(last = id(1)))
+        val s = setup(subscribed(1, 2, 3), allOk(3), progress = FakeProgress(last = place(1)))
 
         s.checker.start()
         runCurrent()
@@ -817,13 +838,13 @@ class BackgroundCheckTest {
             setup(
                 subscribed(1, 2, 3),
                 mapOf(id(1) to ok(1), id(2) to failed(YouTubeError.NETWORK)),
-                progress = FakeProgress(last = id(1)),
+                progress = FakeProgress(last = place(1)),
             )
 
         s.checker.start()
         runCurrent()
 
-        assertEquals(id(1), s.progress.last)
+        assertEquals(place(1), s.progress.last)
         assertEquals(0, s.progress.clears)
     }
 
@@ -836,6 +857,7 @@ class BackgroundCheckTest {
         runCurrent()
 
         assertEquals(ids(9), s.progress.saves)
+        assertEquals(place(9), s.progress.last)
     }
 
     @Test

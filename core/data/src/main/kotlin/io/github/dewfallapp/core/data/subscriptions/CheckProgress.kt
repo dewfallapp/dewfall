@@ -14,26 +14,32 @@ import kotlinx.coroutines.withContext
 internal const val CHECK_PROGRESS_FILE = "uploads-check-progress"
 
 /**
- * Where the last check that the background started got to: the ID of the last channel YouTube
- * answered for, so the next run of the background check goes on after it, as
+ * The last channel whose answer a check kept: its ID, and its name, so a check can find its place
+ * in the name order even when the user unsubscribed from it.
+ */
+internal data class CheckPlace(val id: ChannelId, val name: String)
+
+/**
+ * Where the last check that the background started got to: the last channel whose answer it kept,
+ * so the next run of the background check goes on after it, as
  * docs/architecture.md#the-check-for-new-videos says. Every function throws IOException when the
  * phone can't read or write it.
  */
 internal interface CheckProgress {
-    /** The last channel YouTube answered for in a check that hasn't reached its end, or null. */
-    suspend fun lastAnswered(): ChannelId?
+    /** The last channel whose answer a check that hasn't reached its end kept, or null. */
+    suspend fun lastAnswered(): CheckPlace?
 
-    /** Records that YouTube answered for [channel]. */
-    suspend fun save(channel: ChannelId)
+    /** Records that the check kept the answer for [place]. */
+    suspend fun save(place: CheckPlace)
 
     /** Forgets the progress, so the next check starts with the first channel. */
     suspend fun clear()
 }
 
 /**
- * [CheckProgress] as the text of one channel ID in [file]. A write goes to a file beside it first,
- * which then takes its place, so a process that ends during a write never leaves half an ID. A file
- * whose text isn't a channel ID counts as no progress.
+ * [CheckProgress] as the text of one channel ID, a line break and the channel's name in [file]. A
+ * write goes to a file beside it first, which then takes its place, so a process that ends during a
+ * write never leaves half of it. A file whose first line isn't a channel ID counts as no progress.
  */
 internal class FileCheckProgress(
     private val file: File,
@@ -41,14 +47,17 @@ internal class FileCheckProgress(
 ) : CheckProgress {
     private val next = File(file.parentFile, file.name + ".new")
 
-    override suspend fun lastAnswered(): ChannelId? =
+    override suspend fun lastAnswered(): CheckPlace? =
         withContext(dispatcher) {
-            if (file.exists()) ChannelId.parseOrNull(file.readText()) else null
+            if (!file.exists()) return@withContext null
+            val text = file.readText()
+            val id = ChannelId.parseOrNull(text.substringBefore('\n'))
+            id?.let { CheckPlace(it, text.substringAfter('\n', missingDelimiterValue = "")) }
         }
 
-    override suspend fun save(channel: ChannelId) {
+    override suspend fun save(place: CheckPlace) {
         withContext(dispatcher) {
-            next.writeText(channel.value)
+            next.writeText(place.id.value + "\n" + place.name)
             if (!next.renameTo(file)) throw IOException("Check progress not renamed")
         }
     }

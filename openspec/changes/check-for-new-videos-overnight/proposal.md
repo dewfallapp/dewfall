@@ -21,15 +21,15 @@ New videos reach the inbox only when the user taps "Check for new videos" or ope
 
 ### Modified Capabilities
 
-- `inbox`: the button's requirement no longer says nothing else starts a check, the running line shows any check, and the banner shows only for a check the user asked for.
-- `subscriptions`: a check for new videos may start after the channel where the app's last check stopped, and a tap right after the app's check was cancelled may overlap that check's last request and save for a moment.
+- `inbox`: the button's requirement no longer says nothing else starts a check, the running line shows any check, and the banner shows only for a check the user asked for. "The app opens on the inbox", "A check leaves no trace after the app's process ends" and "The inbox keeps videos private" name the app's own check.
+- `subscriptions`: a check for new videos may start after the channel where the app's last check stopped, and a tap right after the app's check was cancelled may overlap that check's last request and save for a moment. "A check stops when YouTube can't be reached" shows its banner only for a check the user asked for, and "What Dewfall keeps stays on the phone" lists where the app's own check stopped.
 
 ## Impact
 
 - `:core:data`: UploadsChecker gains a suspend function for the background job, which starts a check or waits for the one that runs, returns how it ended, and stops a check it started when its caller is cancelled, unless the user asked for that check too. The check's state shows a failure only when the user asked for the check. JVM tests in UploadsCheckerTest.
 - `:core:download`: the overnight worker, a periodic WorkManager work with unmetered and charging constraints, its request and its scheduling, made by the existing worker factory, with JVM tests. `:core:download` holds it because Phase 7's overnight downloads will run the download runner in the same worker, as ADR 0010 planned.
 - `:app`: DewfallApplication schedules the work as the process starts, keeping a schedule that exists.
-- Docs: a new ADR for the overnight work, docs/architecture.md (the check, the jobs, `:core:download`'s row), docs/testing.md (hand checks), AGENTS.md's line on `:core:download`.
+- Docs: a new ADR for the overnight work, docs/architecture.md (the check, the jobs, `:core:download`'s row), docs/testing.md (hand checks), AGENTS.md's line on `:core:download`, PRIVACY.md's network connections, and the roadmap's decision 7, with a dated note on what Wi-Fi means.
 - No new dependency and no schema change. The check's requests go only to YouTube, through the YouTube layer, as the tapped check's do. Nothing new is logged beyond constant text and counts.
 
 ## The maintainer's answers

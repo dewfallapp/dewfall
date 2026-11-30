@@ -222,12 +222,14 @@ constructor(
                     val got = result.value.channel.id
                     answered += got
                     run.tally.onSaved(wasMoved = save(asked, result.value))
-                    if (savesProgress) kept(Unit) { progress.save(got) }
+                    val place = CheckPlace(got, result.value.channel.name)
+                    if (savesProgress) kept(Unit) { progress.save(place) }
                 }
                 is YouTubeResult.Failure -> {
                     val stop = run.tally.onFailed(result.error)
                     if (stop != null) return stop
-                    if (savesProgress) kept(Unit) { progress.save(asked) }
+                    val place = CheckPlace(asked, subscribed.channel.name)
+                    if (savesProgress) kept(Unit) { progress.save(place) }
                 }
             }
         }
@@ -272,13 +274,53 @@ constructor(
 }
 
 /**
- * Where a check that resumes starts in [channels]: after [last], or with the first channel when
- * there is no progress, [last] is no longer subscribed, or it is the last channel.
+ * Where a check that resumes starts in [channels], which come in the database's order, by name with
+ * `COLLATE NOCASE`, then by ID: after [last], found by its ID, or by its place in that order when
+ * the user unsubscribed from it. It starts with the first channel when there is no progress, or
+ * when [last] is or would be the last channel.
  */
-internal fun startAfter(last: ChannelId?, channels: List<SubscribedChannel>): Int {
+internal fun startAfter(last: CheckPlace?, channels: List<SubscribedChannel>): Int {
     if (last == null) return 0
-    val at = channels.indexOfFirst { it.channel.id == last }
-    return if (at < 0 || at == channels.lastIndex) 0 else at + 1
+    val at = channels.indexOfFirst { it.channel.id == last.id }
+    val next =
+        if (at >= 0) {
+            at + 1
+        } else {
+            val key = orderKey(last.name, last.id)
+            channels.indexOfFirst { orderKey(it.channel.name, it.channel.id) > key }
+        }
+    return if (next <= 0 || next >= channels.size) 0 else next
+}
+
+/**
+ * A channel's place in the database's order, as SQLite's `ORDER BY name COLLATE NOCASE, id` sorts
+ * it: NOCASE folds only the ASCII letters and then compares the UTF-8 bytes, and the ID compares by
+ * its bytes.
+ */
+private fun orderKey(name: String, id: ChannelId): OrderKey {
+    val nameBytes = name.lowercaseAscii().toByteArray(Charsets.UTF_8)
+    return OrderKey(nameBytes, id.value.toByteArray(Charsets.UTF_8))
+}
+
+private fun String.lowercaseAscii(): String =
+    String(CharArray(length) { i -> lowercaseAscii(this[i]) })
+
+private fun lowercaseAscii(c: Char): Char = if (c in 'A'..'Z') c + ('a' - 'A') else c
+
+private class OrderKey(val name: ByteArray, val id: ByteArray) : Comparable<OrderKey> {
+    override fun compareTo(other: OrderKey): Int {
+        val byName = compareBytes(name, other.name)
+        return if (byName != 0) byName else compareBytes(id, other.id)
+    }
+}
+
+/** Compares [a] and [b] as unsigned bytes, as SQLite's memcmp does. */
+private fun compareBytes(a: ByteArray, b: ByteArray): Int {
+    for (i in 0 until minOf(a.size, b.size)) {
+        val byByte = (a[i].toInt() and 0xFF) - (b[i].toInt() and 0xFF)
+        if (byByte != 0) return byByte
+    }
+    return a.size - b.size
 }
 
 private fun UploadsCheckFailure?.toOutcome(): CheckOutcome =

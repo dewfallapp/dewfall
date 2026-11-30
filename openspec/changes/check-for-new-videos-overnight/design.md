@@ -56,13 +56,13 @@ A plain job gets about 10 minutes: JobInfo's PRIORITY_DEFAULT says such jobs "ha
 
 So a check that the background run started reads where the last one stopped, and goes on from there:
 
-- CheckProgress, in `:core:data`, keeps the ID of the last channel YouTube answered for, as a saved upload or an error about that channel, in the file `uploads-check-progress` in noBackupFilesDir, which backups and transfers leave out like every file. FileCheckProgress reads and writes it on an injected IO dispatcher. A read or write that fails counts as no progress, and is logged once with constant text.
-- A run that the background started takes the snapshot by name, as today, finds the saved channel in it and starts with the next one. When the saved channel isn't in the snapshot, because the user unsubscribed, or is the last one, it starts with the first. It saves each answered channel as it goes, and ends at the last channel.
+- CheckProgress, in `:core:data`, keeps the ID and the name of the last channel whose answer the check kept, as a saved upload or an error about that channel, in the file `uploads-check-progress` in noBackupFilesDir, which backups and transfers leave out like every file. FileCheckProgress reads and writes it on an injected IO dispatcher. A read or write that fails counts as no progress, and is logged once with constant text.
+- A run that the background started takes the snapshot by name, as today, finds the saved channel in it by its ID and starts with the next one. When the user unsubscribed from the saved channel, the run starts with the first channel that sorts after its name and ID in the database's order, `COLLATE NOCASE`, which folds only ASCII case and then compares UTF-8 bytes. When the saved channel is, or would be, the last one, it starts with the first. It saves each answered channel as it goes, and ends at the last channel.
 - When `start()` marks that run as the user's, it then also asks for the channels before the one it started with, so a check the user asked for covers every channel. It saves no progress in that part. The inbox's button is greyed out while any check runs, so it never does that today, but the checker keeps the rule for any later caller.
 - A run that reaches its end clears the progress, so the next check starts with the first channel. A run that stops early, by a cancel or a failure, keeps it.
 - A run that the user started always starts with the first channel, and neither reads nor saves the progress. When it reaches its end, it clears the progress, since it asked for every channel.
 
-So every channel is asked for once per check, however many 10-minute runs it takes. The hand checks measure a channel's time from a tapped check's log lines, which says how many channels one run covers.
+So every channel is asked for about once per check, however many 10-minute runs it takes. The hand checks measure a channel's time from a tapped check's log lines, which says how many channels one run covers.
 
 Not chosen: reading the previous run's stop reason and counting a timeout as the end of the period, which would leave the late channels unchecked for ever; a foreground service, which Android 12 and later refuse to a worker that starts in the background; a column in the database, which a file avoids, since the progress needs no query.
 
@@ -80,7 +80,7 @@ The worker never calls setForeground. Android 12 and later refuse a foreground s
 
 ## Risks / Trade-offs
 
-- [A plain job stops after about 10 minutes] → The check goes on where it stopped, as above. A rename that moves a channel in the name order between two runs can make one run skip or repeat a few channels, which the next check covers.
+- [A plain job stops after about 10 minutes] → The check goes on where it stopped, as above. A rename that moves a channel in the name order between two runs can make one run skip or repeat a few channels, which the next check covers, and a channel whose answer was on its way at a stop is asked for again. A channel subscribed after a check's first run isn't part of that check, as the subscriptions spec's "each channel the user subscribed to when it started" says, so when its name sorts before where a later run starts, the next check asks for it.
 - [A tap right after a cancel] → The cancelled run's request in flight and its save can overlap the new check's first channel for a moment. Each save is its own Room transaction, so two saves of the same channel run one after the other, and the later one wins, with the same data.
 - [Android picks the moment] → Some brands stop background work. The roadmap's battery optimization screen (#66) and docs/breakage.md cover it.
 - [The worker meets WorkManager's swipe race] → See "The jobless race waits for #288".
