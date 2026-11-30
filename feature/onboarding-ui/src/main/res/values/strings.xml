@@ -1,0 +1,25 @@
+<resources>
+    <!-- The battery step, after the design's "Onboarding 4, battery setup" and "Flow 1: battery
+         setting done" frames, without their step counter and back arrow. The steps follow the
+         words of Android's Settings app on each version, as docs/architecture.md#onboarding
+         lists. See openspec/specs/onboarding/spec.md. -->
+    <string name="onboarding_battery_title">Let it run at night</string>
+    <string name="onboarding_battery_intro">Android pauses apps in the background to save battery, which can stop overnight downloads before they finish. Overnight downloads only run while your phone is charging.</string>
+    <string name="onboarding_battery_steps_title">On the next screen</string>
+    <string name="onboarding_battery_step_app_battery_usage">Tap App battery usage.</string>
+    <string name="onboarding_battery_step_allow_background_usage">Tap Allow background usage. Tap the words, not the switch.</string>
+    <string name="onboarding_battery_step_if_allow_background_usage">If you see Allow background usage, tap the words, not the switch.</string>
+    <string name="onboarding_battery_step_battery">Tap Battery.</string>
+    <string name="onboarding_battery_step_unrestricted">Choose Unrestricted.</string>
+    <string name="onboarding_battery_step_unrestricted_switch_first">Choose Unrestricted. If it’s greyed out, turn on Allow background usage first.</string>
+    <string name="onboarding_battery_step_not_optimized">Tap Not optimized, then All apps.</string>
+    <string name="onboarding_battery_step_dewfall">Tap Dewfall.</string>
+    <string name="onboarding_battery_step_dont_optimize">Choose Don’t optimize, then Done.</string>
+    <string name="onboarding_battery_wording_note">On some phones the wording is different.</string>
+    <string name="onboarding_battery_open">Open battery setting</string>
+    <string name="onboarding_battery_skip">Skip for now</string>
+    <string name="onboarding_battery_done_title">Dewfall can run overnight</string>
+    <string name="onboarding_battery_done_unrestricted">Battery use for Dewfall is set to Unrestricted.</string>
+    <string name="onboarding_battery_done_not_optimized">Android doesn’t optimize Dewfall’s battery use.</string>
+    <string name="onboarding_battery_finish">Finish</string>
+</resources>
