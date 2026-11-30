@@ -2,7 +2,7 @@
 
 ## Why
 
-[ADR 0005](../../../docs/adr/0005-download-deletion-rules.md) and the roadmap's "Decisions already made" item 6 say the nightly cleanup deletes watched videos, and that the user can mark any video "keep" so cleanup never deletes it. The cleanup itself comes with #64, and the data export with #68. Both need the mark to exist first. This change does [#65](https://github.com/dewfallapp/dewfall/issues/65): the Keep mark, where the user sets and clears it, how it shows, and how the phone keeps it. It builds no cleanup and no setting.
+[ADR 0005](../../../../docs/adr/0005-download-deletion-rules.md) and the roadmap's "Decisions already made" item 6 say the nightly cleanup deletes watched videos, and that the user can mark any video "keep" so cleanup never deletes it. The cleanup itself comes with #64, and the data export with #68. Both need the mark to exist first. This change does [#65](https://github.com/dewfallapp/dewfall/issues/65): the Keep mark, where the user sets and clears it, how it shows, and how the phone keeps it. It builds no cleanup and no setting.
 
 ## What Changes
 

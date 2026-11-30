@@ -140,7 +140,7 @@ On a phone the screen SHALL stay in portrait, except in fullscreen. In any wider
 - **THEN** the details sit in one centered column no wider than the readable width, and nothing is cut off
 
 ### Requirement: Video details stay private
-The app SHALL never log the video's ID, title, channel name or description. It SHALL send them nowhere but YouTube, except the title and channel name, which it SHALL give only to Android's media session, for the media notification, while the video's playback lasts. The only copies kept outside the screen SHALL be the video's ID and its paused position, also user data, in the state Android saves for a process that it ends in the background; the video's watch state, the details of videos saved with a channel's uploads, and, for a video the user downloads, its summary (ID, title, channel ID and name, length, publish time, kind and thumbnail links) and its download's record (state, chosen formats, sizes and progress), in the app's own database on the phone, which no backup or phone transfer copies; the downloaded video's files, in the app's own storage, which no backup or phone transfer copies either; and, in memory while its playback lasts, the playing video's ID, title, channel name and stream links, or the paths of its downloaded files, in the playback service, which it SHALL drop when that playback is replaced or stops, once that playback's last save of its position has run. The media session SHALL identify the video only by a random playback ID, and SHALL hold no video ID.
+The app SHALL never log the video's ID, title, channel name or description. It SHALL send them nowhere but YouTube, except the title and channel name, which it SHALL give only to Android's media session, for the media notification, while the video's playback lasts. The only copies kept outside the screen SHALL be the video's ID and its paused position, also user data, in the state Android saves for a process that it ends in the background; the video's watch state, whether the video is kept and when it was kept, the details of videos saved with a channel's uploads, and, for a video the user downloads, its summary (ID, title, channel ID and name, length, publish time, kind and thumbnail links) and its download's record (state, chosen formats, sizes and progress), in the app's own database on the phone, which no backup or phone transfer copies; the downloaded video's files, in the app's own storage, which no backup or phone transfer copies either; and, in memory while its playback lasts, the playing video's ID, title, channel name and stream links, or the paths of its downloaded files, in the playback service, which it SHALL drop when that playback is replaced or stops, once that playback's last save of its position has run. The media session SHALL identify the video only by a random playback ID, and SHALL hold no video ID.
 
 #### Scenario: Logs after opening a video
 - **WHEN** the user opens a video, once with details showing and once with the network off
@@ -161,6 +161,10 @@ The app SHALL never log the video's ID, title, channel name or description. It S
 #### Scenario: A downloaded video
 - **WHEN** the user downloads a video
 - **THEN** the app's database holds its summary and its download's record, its files sit in the app's own storage, and the app's log lines hold none of them
+
+#### Scenario: A kept video
+- **WHEN** the user keeps a video
+- **THEN** the app's database holds the video's ID and the time it was kept, beside the copies this requirement already allows, and the app's log lines hold neither
 
 ### Requirement: The video plays on the video screen
 The video screen SHALL show the video in a 16:9 area above the title, with a play and pause button, a seek bar, and the position and the length. Dragging the seek bar SHALL move playback to that point. While the player waits for data, the area SHALL show that it is loading.
@@ -869,7 +873,7 @@ Reaching a video's end SHALL save its position as zero, as SHALL every save afte
 - **THEN** its saved position is 2 minutes
 
 ### Requirement: The video screen marks a video watched or unwatched
-Once the details show, YouTube's or the ones saved with the video's download, and the video's watch state has been read, the video screen SHALL show a toggle chip under the publish line: "Mark as watched", unselected, while the video isn't watched, and "Watched", selected, with a check, while it is. It SHALL show no chip when the watch state can't be read. Tapping it SHALL mark the video watched or unwatched and keep its saved position. It SHALL follow the video's watch state, so it changes when playback marks the video too.
+Once the details show, YouTube's or the ones saved with the video's download, and the video's watch state has been read, the video screen SHALL show a toggle chip under the publish line: "Mark as watched", unselected, while the video isn't watched, and "Watched", selected, with a check, while it is. It SHALL show no watched chip when the watch state can't be read. Tapping it SHALL mark the video watched or unwatched and keep its saved position. It SHALL follow the video's watch state, so it changes when playback marks the video too.
 
 #### Scenario: Fullscreen and the mini player
 - **WHEN** the video shows in fullscreen or in the mini player
@@ -897,7 +901,7 @@ Once the details show, YouTube's or the ones saved with the video's download, an
 
 #### Scenario: The watch state can't be read
 - **WHEN** the video screen shows a video's details and the app can't read the video's watch state
-- **THEN** no chip shows, and the rest of the screen works as before
+- **THEN** no watched chip shows, and the rest of the screen, the download and Keep chips included, works as before
 
 ### Requirement: The video screen downloads the video
 Once the details show, YouTube's or the ones saved with the video's download, unless the video is live or waiting to start, the video screen SHALL show a download chip in the chip row under the publish line, before the watched chip, following the video's download as the downloads spec describes:
@@ -1015,3 +1019,45 @@ A failure for any other reason, a video with no download, or a download whose sa
 #### Scenario: Removing the download
 - **WHEN** a video's saved details show, and its download is removed
 - **THEN** the screen says that YouTube can't be reached, with "Try again", in the details' place, and the mini player and the notification keep the saved title and channel name while the video plays on
+
+### Requirement: The video screen keeps a video or clears its mark
+Once the details show, YouTube's or the ones saved with the video's download, and the video's mark has been read, the video screen SHALL show a toggle chip in the chip row under the publish line, after the download chip and before the watched chip: "Keep", unselected, with the `keep` glyph, while the video isn't kept, and "Kept", selected, with a check, while it is. A tap SHALL keep the video or clear its mark. The chip SHALL follow the mark as the database holds it.
+
+#### Scenario: Keeping from the video screen
+- **WHEN** the user taps "Keep" on a video's screen
+- **THEN** the video is kept, and the chip says "Kept", selected, with a check, and playback goes on as it was
+
+#### Scenario: Clearing from the video screen
+- **WHEN** the user taps "Kept" on a kept video's screen
+- **THEN** the video is no longer kept, and the chip says "Keep"
+
+#### Scenario: Any video
+- **WHEN** the video screen shows a live stream, a video waiting to start, or a video with no download
+- **THEN** the Keep chip shows
+
+#### Scenario: Fullscreen and the mini player
+- **WHEN** the video shows in fullscreen or in the mini player
+- **THEN** no Keep chip shows
+
+#### Scenario: Opened again
+- **WHEN** the user kept a video, left its screen, and opens it again
+- **THEN** the chip says "Kept"
+
+#### Scenario: A screen reader
+- **WHEN** a screen reader reads the chip
+- **THEN** it reads the chip's text and whether it is selected, and its glyph adds nothing
+
+#### Scenario: Large font
+- **WHEN** the font size is at its largest
+- **THEN** the chip's text shows in full, wrapping if it needs to, and the chips wrap onto a new line
+
+### Requirement: The Keep chip works when the mark can't be read or written
+When the video's mark can't be read, no Keep chip SHALL show, and the rest of the screen, the download chip and the watched chip included, SHALL work as before. When a tap can't change the mark, the chip SHALL stay as it was, so it shows what the database holds, and the app SHALL NOT crash.
+
+#### Scenario: The mark can't be read
+- **WHEN** the video screen shows a video's details and the app can't read the video's mark
+- **THEN** no Keep chip shows, and the download and watched chips show as before
+
+#### Scenario: A write that fails
+- **WHEN** the database refuses the write of a tap on "Keep"
+- **THEN** the chip stays "Keep", and the app stays open
