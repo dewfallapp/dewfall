@@ -6,6 +6,7 @@ import io.github.dewfallapp.core.data.download.DownloadQueue
 import io.github.dewfallapp.core.data.download.QueueState
 import io.github.dewfallapp.core.data.download.QueuedDownload
 import io.github.dewfallapp.core.model.DownloadFailure
+import io.github.dewfallapp.core.model.Thumbnail
 import io.github.dewfallapp.core.model.VideoId
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -22,6 +23,7 @@ internal data class FakeRow(
     val downloadedBytes: Long = 0,
     val youtubeTries: Int = 0,
     val failure: DownloadFailure? = null,
+    val thumbnails: List<Thumbnail> = emptyList(),
 )
 
 /**
@@ -139,6 +141,7 @@ internal class FakeQueue : DownloadQueue, DownloadFolders {
             next.chosen,
             next.downloadedBytes,
             next.youtubeTries,
+            next.thumbnails,
         )
     }
 

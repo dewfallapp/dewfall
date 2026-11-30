@@ -28,6 +28,8 @@ internal interface DownloadEngineModule {
 
     @Binds fun bindFreeSpace(freeSpace: StorageFreeSpace): FreeSpace
 
+    @Binds fun bindDensity(density: DisplayScreenDensity): ScreenDensity
+
     @Binds fun bindMarker(marker: FileBackupMarker): BackupMarker
 
     @Binds fun bindRunRecord(record: FileRunRecord): RunRecord
