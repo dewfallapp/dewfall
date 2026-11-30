@@ -78,6 +78,7 @@ class PlayerViewModelTest {
             PlayerArgs(VIDEO),
             repository,
             watchStates,
+            FakeKeptVideos(),
             downloads,
             connection,
             savedState,

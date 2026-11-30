@@ -21,6 +21,7 @@ const val DATABASE_NAME = "dewfall.db"
             VideoEntity::class,
             WatchStateEntity::class,
             DownloadEntity::class,
+            KeptVideoEntity::class,
         ],
     version = 1,
     exportSchema = true,
@@ -38,6 +39,8 @@ abstract class DewfallDatabase : RoomDatabase() {
     abstract fun downloadQueueDao(): DownloadQueueDao
 
     abstract fun downloadFolderDao(): DownloadFolderDao
+
+    abstract fun keptVideoDao(): KeptVideoDao
 }
 
 /**

@@ -11,10 +11,10 @@ import io.github.dewfallapp.core.mvi.Reducer
  * The video screen's reducer. Load starts the first request, and "Try again" starts the next one
  * only after a failure that offers it. An answer counts only while its own request is running. The
  * fullscreen intents turn fullscreen on and off, and leave the details alone. The database's
- * answers set what it holds about the video, its watch state, its download and the summary saved
- * with it, and the chips' taps change nothing until the answer comes. After every intent, the
- * details area settles with the saved summary, so the order in which a failure and the summary
- * arrive doesn't matter. The screen has no effects, so its effect type is Nothing.
+ * answers set what it holds about the video, its watch state, its Keep mark, its download and the
+ * summary saved with it, and the chips' taps change nothing until the answer comes. After every
+ * intent, the details area settles with the saved summary, so the order in which a failure and the
+ * summary arrive doesn't matter. The screen has no effects, so its effect type is Nothing.
  */
 object PlayerReducer : Reducer<PlayerState, PlayerIntent, Nothing> {
     override fun reduce(state: PlayerState, intent: PlayerIntent): Next<PlayerState, Nothing> =
@@ -31,13 +31,17 @@ object PlayerReducer : Reducer<PlayerState, PlayerIntent, Nothing> {
                 state.copy(saved = SavedWatch.Known(watched = intent.watched))
             }
             PlayerIntent.WatchStateUnreadable -> state.copy(saved = SavedWatch.Unreadable)
+            is PlayerIntent.KeptChanged -> state.copy(kept = SavedKeep.Known(kept = intent.kept))
+            PlayerIntent.KeptUnreadable -> state.copy(kept = SavedKeep.Unreadable)
             is PlayerIntent.DownloadChanged -> state.copy(download = intent.chip)
             PlayerIntent.DownloadUnreadable -> state.copy(download = null)
             is PlayerIntent.SavedVideoChanged -> state.copy(savedVideo = intent.video)
-            // The ViewModel writes the mark or the download, and the database's answer
+            // The ViewModel writes the marks or the download, and the database's answer
             // changes the state.
             PlayerIntent.MarkWatched,
             PlayerIntent.MarkUnwatched,
+            PlayerIntent.Keep,
+            PlayerIntent.ClearKeep,
             PlayerIntent.Download,
             PlayerIntent.PauseDownload -> state
         }

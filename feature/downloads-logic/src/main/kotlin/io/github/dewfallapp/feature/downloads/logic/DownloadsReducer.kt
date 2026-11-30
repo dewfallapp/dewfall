@@ -9,8 +9,9 @@ import io.github.dewfallapp.core.mvi.Reducer
  * The Downloads screen's reducer. Each read replaces the list: an empty one says there are no
  * downloads, and any other is split into its two sections. A failed read says the downloads can't
  * be shown. The space downloads take is read apart from the list, and each answer replaces only it,
- * so neither read hides the other. A tap changes nothing here: the screen shows what the phone
- * holds, which the next read brings. A finished download's removal shows "Download removed".
+ * so neither read hides the other, and so are the Keep marks. A tap changes nothing here: the
+ * screen shows what the phone holds, which the next read brings. A finished download's removal
+ * shows "Download removed".
  */
 object DownloadsReducer : Reducer<DownloadsState, DownloadsIntent, DownloadsEffect> {
     override fun reduce(
@@ -26,6 +27,8 @@ object DownloadsReducer : Reducer<DownloadsState, DownloadsIntent, DownloadsEffe
             DownloadsIntent.BytesInUseUnreadable -> {
                 Next(state.copy(bytesInUse = BytesInUse.Unreadable))
             }
+            is DownloadsIntent.KeptRead -> Next(state.copy(kept = KeptMarks.Read(intent.ids)))
+            DownloadsIntent.KeptUnreadable -> Next(state.copy(kept = KeptMarks.Unreadable))
             is DownloadsIntent.Pause,
             is DownloadsIntent.Resume,
             is DownloadsIntent.Remove -> Next(state)

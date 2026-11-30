@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 1,
-    "identityHash": "f597d7bad9a68ac3e8739425f56d736e",
+    "identityHash": "9ed311364bc13e39b0a8d410f392d87f",
     "entities": [
       {
         "tableName": "channels",
@@ -324,11 +324,35 @@
             "createSql": "CREATE INDEX IF NOT EXISTS `index_downloads_state_requested_at` ON `${TABLE_NAME}` (`state`, `requested_at`)"
           }
         ]
+      },
+      {
+        "tableName": "kept_videos",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`video_id` TEXT NOT NULL, `kept_at` INTEGER NOT NULL, PRIMARY KEY(`video_id`))",
+        "fields": [
+          {
+            "fieldPath": "videoId",
+            "columnName": "video_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "keptAt",
+            "columnName": "kept_at",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "video_id"
+          ]
+        }
       }
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'f597d7bad9a68ac3e8739425f56d736e')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '9ed311364bc13e39b0a8d410f392d87f')"
     ]
   }
 }

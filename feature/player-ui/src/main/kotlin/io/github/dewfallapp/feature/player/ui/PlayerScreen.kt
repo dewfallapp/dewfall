@@ -1,5 +1,6 @@
 package io.github.dewfallapp.feature.player.ui
 
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -51,6 +52,7 @@ import io.github.dewfallapp.feature.player.logic.DetailsArea
 import io.github.dewfallapp.feature.player.logic.DownloadChip
 import io.github.dewfallapp.feature.player.logic.PlayerIntent
 import io.github.dewfallapp.feature.player.logic.PlayerState
+import io.github.dewfallapp.feature.player.logic.SavedKeep
 import io.github.dewfallapp.feature.player.logic.SavedWatch
 import io.github.dewfallapp.feature.player.logic.VideoPage
 import io.github.dewfallapp.feature.player.logic.shownDownload
@@ -115,6 +117,7 @@ internal fun PlayerScreen(
                         Details(
                             page = details.page,
                             saved = state.saved,
+                            kept = state.kept,
                             download = state.shownDownload,
                             now = now,
                             zone = zone,
@@ -127,6 +130,7 @@ internal fun PlayerScreen(
                         Details(
                             page = details.page,
                             saved = state.saved,
+                            kept = state.kept,
                             download = state.shownDownload,
                             now = now,
                             zone = zone,
@@ -164,16 +168,17 @@ private fun Loading(modifier: Modifier = Modifier) {
 
 /**
  * The video's details, after the "Player" frames: the title, the publish line, the download chip
- * for [download], if it shows, and the watched chip once the database has answered with what it
- * holds, [saved], the channel and the description, which the user can select and copy. For the
- * details saved with a download, [failure] is the request's failure, whose Banner goes in the
- * description's place. They scroll, so a long description, a large font or the Banner never cuts
- * anything off.
+ * for [download], if it shows, the Keep chip and the watched chip once the database has answered
+ * with what it holds, [kept] and [saved], the channel and the description, which the user can
+ * select and copy. For the details saved with a download, [failure] is the request's failure, whose
+ * Banner goes in the description's place. They scroll, so a long description, a large font or the
+ * Banner never cuts anything off.
  */
 @Composable
 private fun Details(
     page: VideoPage,
     saved: SavedWatch,
+    kept: SavedKeep,
     download: DownloadChip?,
     now: Instant,
     zone: ZoneId,
@@ -205,9 +210,9 @@ private fun Details(
                 )
             }
         }
-        if (saved is SavedWatch.Known || download != null) {
-            // A row of chips, where Phase 7's "Keep" joins them later. Each shows once the
-            // database has answered, and on its own when the other can't be read.
+        if (saved is SavedWatch.Known || kept is SavedKeep.Known || download != null) {
+            // A row of chips, in the "Player" frames' order. Each shows once the database has
+            // answered, and on its own when the others can't be read.
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(DewfallSpacing.sm),
                 verticalArrangement = Arrangement.spacedBy(DewfallSpacing.sm),
@@ -221,6 +226,10 @@ private fun Details(
                         onDownload = { onIntent(PlayerIntent.Download) },
                         onPause = { onIntent(PlayerIntent.PauseDownload) },
                     )
+                }
+                if (kept is SavedKeep.Known) {
+                    val tap = if (kept.kept) PlayerIntent.ClearKeep else PlayerIntent.Keep
+                    KeepChip(kept = kept.kept, onClick = { onIntent(tap) })
                 }
                 if (saved is SavedWatch.Known) {
                     val tap =
@@ -242,31 +251,59 @@ private fun Details(
 
 /**
  * The design system's toggle chip for whether the video is [watched]: "Mark as watched" with the
- * done_all glyph while it isn't, and "Watched", selected, with the check glyph while it is. The
- * glyph sits next to its word, so it has no content description of its own, and FilterChip tells
- * screen readers whether it is selected. See the Chip component's README in docs/design/.
+ * done_all glyph while it isn't, and "Watched", selected, with the check glyph while it is.
  */
 @Composable
 private fun WatchedChip(watched: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    ToggleChip(
+        selected = watched,
+        label =
+            stringResource(if (watched) R.string.player_watched else R.string.player_mark_watched),
+        glyph = DesignR.drawable.ic_done_all,
+        onClick = onClick,
+        modifier = modifier,
+    )
+}
+
+/**
+ * The design system's toggle chip for whether the video is [kept] from cleanup: "Keep" with the
+ * keep glyph while it isn't, and "Kept", selected, with the check glyph while it is.
+ */
+@Composable
+private fun KeepChip(kept: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    ToggleChip(
+        selected = kept,
+        label = stringResource(if (kept) R.string.player_kept else R.string.player_keep),
+        glyph = DesignR.drawable.ic_keep,
+        onClick = onClick,
+        modifier = modifier,
+    )
+}
+
+/**
+ * The design system's toggle chip, which turns a setting of the video on or off: [label] with the
+ * [glyph] while it isn't [selected], and with the check glyph, which replaces any other, on
+ * `secondary-container` while it is. The glyph sits next to its word, so it has no content
+ * description of its own, and FilterChip tells screen readers whether it is selected. See the Chip
+ * component's README in docs/design/.
+ */
+@Composable
+private fun ToggleChip(
+    selected: Boolean,
+    label: String,
+    @DrawableRes glyph: Int,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val colors = MaterialTheme.colorScheme
     FilterChip(
-        selected = watched,
+        selected = selected,
         onClick = onClick,
-        label = {
-            Text(
-                text =
-                    stringResource(
-                        if (watched) R.string.player_watched else R.string.player_mark_watched,
-                    ),
-            )
-        },
+        label = { Text(text = label) },
         modifier = modifier,
         leadingIcon = {
             Icon(
-                painter =
-                    painterResource(
-                        if (watched) DesignR.drawable.ic_check else DesignR.drawable.ic_done_all,
-                    ),
+                painter = painterResource(if (selected) DesignR.drawable.ic_check else glyph),
                 contentDescription = null,
                 modifier = Modifier.size(ChipGlyphSize),
             )
@@ -283,7 +320,7 @@ private fun WatchedChip(watched: Boolean, onClick: () -> Unit, modifier: Modifie
         border =
             FilterChipDefaults.filterChipBorder(
                 enabled = true,
-                selected = watched,
+                selected = selected,
                 borderColor = colors.outline,
                 borderWidth = ChipBorderWidth,
             ),

@@ -238,6 +238,49 @@ class PlayerReducerTest {
     }
 
     @Test
+    fun `the database's answer sets whether the video is kept, and leaves the rest`() {
+        val shown =
+            PlayerState(
+                details = DetailsArea.Shown(PAGE),
+                saved = SavedWatch.Known(watched = true),
+                download = DownloadChip.Waiting,
+            )
+
+        val kept = reduce(shown, PlayerIntent.KeptChanged(kept = true))
+        assertEquals(shown.copy(kept = SavedKeep.Known(kept = true)), kept)
+        assertEquals(
+            shown.copy(kept = SavedKeep.Known(kept = false)),
+            reduce(kept, PlayerIntent.KeptChanged(kept = false)),
+        )
+    }
+
+    @Test
+    fun `a Keep mark that can't be read is unreadable, and leaves the rest`() {
+        val state =
+            PlayerState(
+                details = DetailsArea.Shown(PAGE),
+                saved = SavedWatch.Known(watched = false),
+                kept = SavedKeep.Known(kept = true),
+                download = DownloadChip.Waiting,
+            )
+
+        assertEquals(
+            state.copy(kept = SavedKeep.Unreadable),
+            reduce(state, PlayerIntent.KeptUnreadable),
+        )
+    }
+
+    @Test
+    fun `the Keep chip's taps change nothing until the database answers`() {
+        val notKept =
+            PlayerState(details = DetailsArea.Shown(PAGE), kept = SavedKeep.Known(kept = false))
+        val kept = notKept.copy(kept = SavedKeep.Known(kept = true))
+
+        assertEquals(Next(notKept), PlayerReducer.reduce(notKept, PlayerIntent.Keep))
+        assertEquals(Next(kept), PlayerReducer.reduce(kept, PlayerIntent.ClearKeep))
+    }
+
+    @Test
     fun `the database's answer sets the download chip, and a later one replaces it`() {
         val shown = PlayerState(details = DetailsArea.Shown(PAGE))
 

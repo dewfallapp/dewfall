@@ -51,6 +51,7 @@ import io.github.dewfallapp.feature.downloads.logic.BytesInUse
 import io.github.dewfallapp.feature.downloads.logic.DownloadsIntent
 import io.github.dewfallapp.feature.downloads.logic.DownloadsList
 import io.github.dewfallapp.feature.downloads.logic.DownloadsState
+import io.github.dewfallapp.feature.downloads.logic.ids
 
 /** The round badge behind a message's glyph, as on the Channels screen. */
 private val MessageBadgeSize = 64.dp
@@ -92,6 +93,7 @@ internal fun DownloadsScreen(
                         DownloadList(
                             list = list,
                             bytesInUse = state.bytesInUse,
+                            kept = state.kept.ids,
                             actions = actions,
                             modifier = Modifier.weight(1f),
                         )
@@ -160,15 +162,17 @@ private fun TopStorageCard(bytesInUse: BytesInUse, modifier: Modifier = Modifier
 }
 
 /**
- * The storage card, then the two sections, each a header and one card of rows. The card scrolls
- * with the list. The list and its scroll state live only here, so after process death the list is
- * first laid out with its rows, and the saved scroll position holds. The items hold no saveable
- * state, so the state Android saves holds no video ID or title.
+ * The storage card, then the two sections, each a header and one card of rows, whose videos in
+ * [kept] show the "Kept" badge. The card scrolls with the list. The list and its scroll state live
+ * only here, so after process death the list is first laid out with its rows, and the saved scroll
+ * position holds. The items hold no saveable state, so the state Android saves holds no video ID or
+ * title.
  */
 @Composable
 private fun DownloadList(
     list: DownloadsList.Shown,
     bytesInUse: BytesInUse,
+    kept: Set<VideoId>,
     actions: DownloadsActions,
     modifier: Modifier = Modifier,
 ) {
@@ -184,14 +188,18 @@ private fun DownloadList(
             title = R.string.downloads_section_downloading,
             downloads = list.downloading,
         ) { download ->
-            UnfinishedRow(download = download, actions = actions)
+            UnfinishedRow(
+                download = download,
+                kept = download.video.id in kept,
+                actions = actions,
+            )
         }
         section(
             key = "onPhone",
             title = R.string.downloads_section_on_phone,
             downloads = list.onPhone,
         ) { download ->
-            FinishedRow(download = download, actions = actions)
+            FinishedRow(download = download, kept = download.video.id in kept, actions = actions)
         }
     }
 }

@@ -6,6 +6,7 @@ import io.github.dewfallapp.core.model.YouTubeError
 import io.github.dewfallapp.feature.player.logic.DetailsArea
 import io.github.dewfallapp.feature.player.logic.DownloadChip
 import io.github.dewfallapp.feature.player.logic.PlayerState
+import io.github.dewfallapp.feature.player.logic.SavedKeep
 import io.github.dewfallapp.feature.player.logic.SavedWatch
 import kotlin.time.Duration.Companion.days
 
@@ -29,6 +30,7 @@ private val savedPage =
                 ),
         ),
         saved = SavedWatch.Known(watched = false),
+        kept = SavedKeep.Known(kept = false),
         download = DownloadChip.Downloaded,
     )
 

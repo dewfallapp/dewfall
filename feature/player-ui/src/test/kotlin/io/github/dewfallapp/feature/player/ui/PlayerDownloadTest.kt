@@ -50,6 +50,7 @@ class PlayerDownloadTest {
             PlayerArgs(VIDEO),
             repository,
             watchStates,
+            FakeKeptVideos(),
             downloads,
             connection,
             SavedStateHandle(),

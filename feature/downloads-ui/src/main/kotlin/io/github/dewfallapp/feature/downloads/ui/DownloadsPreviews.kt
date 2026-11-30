@@ -123,13 +123,24 @@ private val previewDownloads =
         ),
     )
 
+/**
+ * The videos the user keeps among them, a waiting one and a finished one, so both kinds of row show
+ * the "Kept" badge, as the "Downloads" frame's kept row does.
+ */
+private val previewKept = setOf(previewDownloads[1].video.id, previewDownloads[2].video.id)
+
 /** The space the preview's downloads keep: the running, paused and finished ones' bytes. */
 private const val PREVIEW_BYTES_IN_USE = (345 + 160 + 940 + 1_234) * MB
 
-private fun read(downloads: List<Download>, bytesInUse: Long): DownloadsState {
+private fun read(
+    downloads: List<Download>,
+    bytesInUse: Long,
+    kept: Set<VideoId> = emptySet(),
+): DownloadsState {
     val listed =
         DownloadsReducer.reduce(DownloadsState(), DownloadsIntent.DownloadsRead(downloads)).state
-    return DownloadsReducer.reduce(listed, DownloadsIntent.BytesInUseRead(bytesInUse)).state
+    val measured = DownloadsReducer.reduce(listed, DownloadsIntent.BytesInUseRead(bytesInUse)).state
+    return DownloadsReducer.reduce(measured, DownloadsIntent.KeptRead(kept)).state
 }
 
 /** The list can't be read, and neither can the space, as with a damaged database. */
@@ -150,12 +161,12 @@ private fun Preview(state: DownloadsState, dynamicColor: Boolean = false) {
 
 @Composable
 internal fun DownloadsPreview() {
-    Preview(read(previewDownloads, PREVIEW_BYTES_IN_USE))
+    Preview(read(previewDownloads, PREVIEW_BYTES_IN_USE, previewKept))
 }
 
 @Composable
 internal fun DownloadsDynamicPreview() {
-    Preview(read(previewDownloads, PREVIEW_BYTES_IN_USE), dynamicColor = true)
+    Preview(read(previewDownloads, PREVIEW_BYTES_IN_USE, previewKept), dynamicColor = true)
 }
 
 @Composable
