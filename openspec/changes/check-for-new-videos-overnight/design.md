@@ -58,7 +58,7 @@ So a check that the background run started reads where the last one stopped, and
 
 - CheckProgress, in `:core:data`, keeps the ID of the last channel YouTube answered for, as a saved upload or an error about that channel, in the file `uploads-check-progress` in noBackupFilesDir, which backups and transfers leave out like every file. FileCheckProgress reads and writes it on an injected IO dispatcher. A read or write that fails counts as no progress, and is logged once with constant text.
 - A run that the background started takes the snapshot by name, as today, finds the saved channel in it and starts with the next one. When the saved channel isn't in the snapshot, because the user unsubscribed, or is the last one, it starts with the first. It saves each answered channel as it goes, and ends at the last channel.
-- When the user asks for that run, by a tap during it, it then also asks for the channels before the one it started with, so a tap covers every channel, as the spec's "A tapped check asks for every channel" says. It saves no progress in that part.
+- When `start()` marks that run as the user's, it then also asks for the channels before the one it started with, so a check the user asked for covers every channel. It saves no progress in that part. The inbox's button is greyed out while any check runs, so it never does that today, but the checker keeps the rule for any later caller.
 - A run that reaches its end clears the progress, so the next check starts with the first channel. A run that stops early, by a cancel or a failure, keeps it.
 - A run that the user started always starts with the first channel, and neither reads nor saves the progress. When it reaches its end, it clears the progress, since it asked for every channel.
 
