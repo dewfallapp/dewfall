@@ -66,6 +66,8 @@ Note, November 20, 2026: #42 adds a second client, MediaRequests, for the player
 
 Note, November 26, 2026: #176 adds a client outside the layer, the image loader's, for thumbnails and channel pictures on YouTube's image hosts. The maintainer approved thumbnails from i.ytimg.com on November 22, 2026, and the plan that names channel pictures and all three hosts on November 26, 2026. It asks for British English and names no country, because an image's bytes hold no text and the image links need no country. This client and the layer's own are separate: the layer's client and this ADR's decisions about it don't change. [ADR 0011](0011-images-load-from-youtubes-image-hosts.md) records it.
 
+Note, November 30, 2026: #181 lets the video details call and the stream links call share one fetch of a video's page. SharedPages keeps the stream extractor that one of them fetched, for the other call for the same video and country. No call reads it more than a minute after its fetch, asleep or not, its memory is freed after a minute of awake time, and each call reads a page once. The page is used only inside a call, which holds the Mutex, so NewPipeExtractor's static state stays guarded as this decision says, and the requests, their language and their country don't change; a shared page only saves the second call's requests. Nothing in this decision changes. See [How a call runs](../architecture.md#how-a-call-runs).
+
 ## Consequences
 
 - Lists, such as search results and a channel's uploads, may show YouTube's English machine translations of titles, while video details show the original title. A later phase can store the original title from video details.
