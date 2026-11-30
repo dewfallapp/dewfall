@@ -15,7 +15,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.runner.RunWith
 
 /** A waiting download of the video [videoId], asked for at [at]. */
-private fun waiting(videoId: String, at: Instant = MONDAY) =
+internal fun waiting(videoId: String, at: Instant = MONDAY) =
     DownloadEntity(
         videoId = videoId,
         folder = "f-$videoId",
