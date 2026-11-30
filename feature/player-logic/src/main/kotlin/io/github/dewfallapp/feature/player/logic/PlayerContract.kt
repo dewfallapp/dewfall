@@ -85,18 +85,35 @@ sealed interface SavedWatch {
 }
 
 /**
+ * Whether the app's database keeps the video from cleanup, which the Keep chip shows. It is the
+ * database's data, not playback state, and it changes only when a mark lands. See
+ * openspec/specs/cleanup/spec.md.
+ */
+sealed interface SavedKeep {
+    /** The database hasn't answered yet. */
+    data object Unknown : SavedKeep
+
+    /** The database couldn't be read. */
+    data object Unreadable : SavedKeep
+
+    /** The database's latest answer: whether the video is [kept]. */
+    data class Known(val kept: Boolean) : SavedKeep
+}
+
+/**
  * The video screen's state. Playback state never goes here. See ADR 0002. [fullscreen] says whether
  * the screen shows the fullscreen player. The ViewModel keeps it in its saved state too. [saved] is
- * whether the database marks the video watched, which isn't playback state. [download] is the
- * video's download as its chip shows it, or null while the database hasn't answered or can't be
- * read; [shownDownload] says whether the chip shows. [savedVideo] is the summary saved with the
- * video's download, or null while the video has none or the database hasn't answered or can't be
- * read. It is user data, so never log it.
+ * whether the database marks the video watched, and [kept] whether it keeps the video, which aren't
+ * playback state. [download] is the video's download as its chip shows it, or null while the
+ * database hasn't answered or can't be read; [shownDownload] says whether the chip shows.
+ * [savedVideo] is the summary saved with the video's download, or null while the video has none or
+ * the database hasn't answered or can't be read. It is user data, so never log it.
  */
 data class PlayerState(
     val details: DetailsArea = DetailsArea.Loading(number = 0),
     val fullscreen: Boolean = false,
     val saved: SavedWatch = SavedWatch.Unknown,
+    val kept: SavedKeep = SavedKeep.Unknown,
     val download: DownloadChip? = null,
     val savedVideo: VideoSummary? = null,
 ) : MviState
@@ -125,13 +142,31 @@ sealed interface PlayerIntent : MviIntent {
     /** The database couldn't read the video's watch state. */
     data object WatchStateUnreadable : PlayerIntent
 
+    /**
+     * A tap on the watched chip or the Keep chip, which the ViewModel writes to the database. The
+     * answer comes back through the database's Flow.
+     */
+    sealed interface MarkTap : PlayerIntent
+
     /** The user tapped "Mark as watched". The answer comes back as WatchStateChanged. */
-    data object MarkWatched : PlayerIntent
+    data object MarkWatched : MarkTap
 
     /**
      * The user tapped "Watched" to take the mark away. The answer comes back as WatchStateChanged.
      */
-    data object MarkUnwatched : PlayerIntent
+    data object MarkUnwatched : MarkTap
+
+    /** The database answered that the video is [kept], or not. */
+    data class KeptChanged(val kept: Boolean) : PlayerIntent
+
+    /** The database couldn't read whether the video is kept. */
+    data object KeptUnreadable : PlayerIntent
+
+    /** The user tapped "Keep". The answer comes back as KeptChanged. */
+    data object Keep : MarkTap
+
+    /** The user tapped "Kept" to clear the mark. The answer comes back as KeptChanged. */
+    data object ClearKeep : MarkTap
 
     /** The database answered that the video's download stands at [chip]. */
     data class DownloadChanged(val chip: DownloadChip) : PlayerIntent

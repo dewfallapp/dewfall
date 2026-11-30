@@ -2,6 +2,7 @@ package io.github.dewfallapp.feature.player.ui
 
 import androidx.media3.common.Player
 import io.github.dewfallapp.core.data.download.DownloadsRepository
+import io.github.dewfallapp.core.data.keep.KeptVideosRepository
 import io.github.dewfallapp.core.data.video.VideoDetailsRepository
 import io.github.dewfallapp.core.data.watch.WatchStateRepository
 import io.github.dewfallapp.core.model.ChannelId
@@ -22,8 +23,10 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
 
 internal val VIDEO = VideoId("aqz-KE-bpKQ")
 
@@ -99,6 +102,38 @@ internal class FakeWatchStates : WatchStateRepository {
         marks += "unmark ${videoId.value}"
         check(!failWrites) { "The disk is full" }
         state.value = state.value?.copy(watchedAt = null)
+    }
+}
+
+/**
+ * A repository of Keep marks that records its writes and answers from [kept]. A test can make reads
+ * or writes throw.
+ */
+internal class FakeKeptVideos : KeptVideosRepository {
+    val kept = MutableStateFlow<Set<VideoId>>(emptySet())
+    val writes = mutableListOf<String>()
+    var failReads = false
+    var failWrites = false
+
+    override fun isKept(videoId: VideoId): Flow<Boolean> =
+        if (failReads) {
+            flow { throw IllegalStateException("The database can't be read") }
+        } else {
+            kept.map { videoId in it }.distinctUntilChanged()
+        }
+
+    override fun keptIds(): Flow<Set<VideoId>> = error("The video screen reads only its own mark")
+
+    override suspend fun keep(videoId: VideoId) {
+        writes += "keep ${videoId.value}"
+        check(!failWrites) { "The disk is full" }
+        kept.value += videoId
+    }
+
+    override suspend fun clear(videoId: VideoId) {
+        writes += "clear ${videoId.value}"
+        check(!failWrites) { "The disk is full" }
+        kept.value -= videoId
     }
 }
 

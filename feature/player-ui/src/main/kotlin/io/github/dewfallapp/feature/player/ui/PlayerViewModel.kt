@@ -8,6 +8,7 @@ import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.dewfallapp.core.data.download.DownloadsRepository
+import io.github.dewfallapp.core.data.keep.KeptVideosRepository
 import io.github.dewfallapp.core.data.video.VideoDetailsRepository
 import io.github.dewfallapp.core.data.watch.WatchStateRepository
 import io.github.dewfallapp.core.model.PlaybackFailure
@@ -80,6 +81,10 @@ internal fun playbackOfVideo(
  * failure once the video is the player's item, through its own reads; a mark that can't be written
  * leaves the chip as it was, with no log line.
  *
+ * It follows whether the database keeps the video the same way, and keeps the video or clears its
+ * mark from the Keep chip. A mark that can't be read leaves the Keep chip hidden, and one that
+ * can't be written leaves it as it was, with no log line.
+ *
  * It follows the video's download the same way, and starts or pauses it from the download chip. A
  * download needs the video's summary, which it builds from the details it shows, or takes from the
  * download while the saved details show, so the chip's taps do nothing before the details arrive. A
@@ -98,6 +103,7 @@ constructor(
     @Assisted private val args: PlayerArgs,
     private val repository: VideoDetailsRepository,
     private val watchStates: WatchStateRepository,
+    private val keptVideos: KeptVideosRepository,
     private val downloads: DownloadsRepository,
     /** The player, which the route reads and sends play, pause and seek to, never through state. */
     internal val playback: PlaybackConnection,
@@ -146,6 +152,12 @@ constructor(
                 .distinctUntilChanged()
                 .catch { dispatch(PlayerIntent.WatchStateUnreadable) }
                 .collect { dispatch(PlayerIntent.WatchStateChanged(it)) }
+        }
+        viewModelScope.launch {
+            keptVideos
+                .isKept(args.videoId)
+                .catch { dispatch(PlayerIntent.KeptUnreadable) }
+                .collect { dispatch(PlayerIntent.KeptChanged(it)) }
         }
         viewModelScope.launch {
             downloads
@@ -240,11 +252,10 @@ constructor(
             }
             PlayerIntent.EnterFullscreen,
             PlayerIntent.ExitFullscreen -> savedState[FULLSCREEN_KEY] = state.value.fullscreen
-            PlayerIntent.MarkWatched -> {
-                viewModelScope.launch(writeFailed) { watchStates.markWatched(args.videoId) }
-            }
-            PlayerIntent.MarkUnwatched -> {
-                viewModelScope.launch(writeFailed) { watchStates.markUnwatched(args.videoId) }
+            is PlayerIntent.MarkTap -> {
+                viewModelScope.launch(writeFailed) {
+                    writeMark(intent, args.videoId, watchStates, keptVideos)
+                }
             }
             PlayerIntent.Download -> {
                 val summary = downloadSummary ?: return
@@ -259,6 +270,8 @@ constructor(
             }
             is PlayerIntent.WatchStateChanged,
             PlayerIntent.WatchStateUnreadable,
+            is PlayerIntent.KeptChanged,
+            PlayerIntent.KeptUnreadable,
             is PlayerIntent.DownloadChanged,
             PlayerIntent.DownloadUnreadable -> Unit
         }
@@ -363,3 +376,21 @@ internal fun summaryOf(details: VideoDetails): VideoSummary =
         thumbnails = details.thumbnails,
         kind = if (details.isLive) VideoKind.LIVE else VideoKind.VIDEO,
     )
+
+/**
+ * Writes the mark of a tap on the watched chip or the Keep chip, [intent], for the video [videoId].
+ * Its answer comes back through the database's Flow.
+ */
+private suspend fun writeMark(
+    intent: PlayerIntent.MarkTap,
+    videoId: VideoId,
+    watchStates: WatchStateRepository,
+    keptVideos: KeptVideosRepository,
+) {
+    when (intent) {
+        PlayerIntent.MarkWatched -> watchStates.markWatched(videoId)
+        PlayerIntent.MarkUnwatched -> watchStates.markUnwatched(videoId)
+        PlayerIntent.Keep -> keptVideos.keep(videoId)
+        PlayerIntent.ClearKeep -> keptVideos.clear(videoId)
+    }
+}

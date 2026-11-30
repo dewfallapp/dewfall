@@ -6,6 +6,7 @@ import io.github.dewfallapp.core.model.PlaybackFailure
 import io.github.dewfallapp.core.model.YouTubeError
 import io.github.dewfallapp.feature.player.logic.DetailsArea
 import io.github.dewfallapp.feature.player.logic.PlayerState
+import io.github.dewfallapp.feature.player.logic.SavedKeep
 import io.github.dewfallapp.feature.player.logic.SavedWatch
 
 // Previews of the video screen, with the made-up video and player in PlayerPreviewParts.kt. The
@@ -14,11 +15,12 @@ import io.github.dewfallapp.feature.player.logic.SavedWatch
 // except the dynamic color preview, whose wrappers name a fixed one. See
 // docs/testing.md#screenshot-tests.
 
-/** The video screen with its details, for a video that isn't watched. */
+/** The video screen with its details, for a video that isn't watched or kept. */
 internal val shownPage =
     PlayerState(
         DetailsArea.Shown(previewPage),
         saved = SavedWatch.Known(watched = false),
+        kept = SavedKeep.Known(kept = false),
     )
 
 @Composable

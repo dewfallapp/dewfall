@@ -10,6 +10,11 @@
     <string name="player_mark_watched">Mark as watched</string>
     <string name="player_watched">Watched</string>
 
+    <!-- The Keep chip between the download chip and the watched chip: its label while the video
+         isn't kept from cleanup, and while it is. -->
+    <string name="player_keep">Keep</string>
+    <string name="player_kept">Kept</string>
+
     <!-- The line under the title. -->
     <string name="player_live_now">Live now</string>
     <string name="player_published_today">Published today</string>
