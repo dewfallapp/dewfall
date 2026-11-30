@@ -270,6 +270,7 @@ Keep the download logic separate from the screens. Phase 7 reuses the same code 
 - Export and import of all user data to a single file.
 - Tests for the background jobs using the WorkManager test helpers.
 - Opening a video fetches its page once, for the details and the stream links (#181).
+- Thumbnails of downloaded videos kept on the phone, so their rows show them offline (#256).
 
 ### Your guide
 

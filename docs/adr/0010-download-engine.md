@@ -160,6 +160,16 @@ So on Android 14 and later, a run that asks to run again, of job 54 or of a back
   - Android 16 (Medium_Phone_API_36.0): without the check job, of 6 runs the backoff started 31 to 56 seconds after the end 5 times, and once not within the minute. The fix's build didn't install there, because the emulator's storage was full, so Android 16 with the fix, and Android 15, which has no emulator here, rest on the code above, which is the same as Android 17's.
   - Not checked: a real video that YouTube blocks, Doze and a screen that is off.
 
+## Note, November 30, 2026: a download keeps its thumbnail, #256
+
+The maintainer approved the OpenSpec change offline-thumbnails on November 30, 2026, in the coordinating session's question dialog, so a finished download's row shows its thumbnail without a connection. What it changes here:
+
+- **Where.** The thumbnail is a file named `thumbnail`, with no extension, in the download's own folder, next to its media files. It is written to `thumbnail.part` and then renamed, as the media files are. Being in the folder, it goes wherever the folder goes: a cancel, a remove, the files starting again from an empty folder, and the cleanup of folders that no download names delete it with no new code.
+- **When.** VideoDownloader calls ThumbnailSaver in `finish`, after the last media file is complete and before `queue.finish` marks the row DOWNLOADED. A pause or a stop during the save cancels it with the attempt, and the next run, which finds every media file complete, saves it and finishes. A thumbnail already in the folder is never asked for again.
+- **A failed save doesn't fail the download.** Any answer but a 200 image of at most 1 MiB, or any IOException, logs "Thumbnail not saved" with a constant reason, and the download finishes. Its rows load the links, as before.
+- **The recorded bytes.** `downloaded_bytes` stays the media files' bytes. RoomPlayableDownloads plays a download from its files only when the media files add up to exactly those bytes, so counting the thumbnail there would make every download with one stream instead. The Downloads screen's space still counts every byte: `bytesInUse` adds the saved thumbnails of finished downloads by their files' sizes, from DownloadFolderDao's `finishedFolders`, which it compares before it reads any file, because Room runs a Flow's query again after every write to the table ([Room's guide to async queries](https://developer.android.com/training/data-storage/room/async-queries), checked on November 30, 2026).
+- **The request.** It goes to i.ytimg.com through the image client that `:app` provides as `@ImageCalls`, as ADR 0011's note of today says, on whatever connection the download runs on, and only from a link that the YouTube layer gave and the download saved.
+
 ## Note, December 1, 2026: a backoff alarm that Android 17 replaces, #299
 
 DownloadTest's aDownloadThatWaitedGoesOnByItself, the test of the note on #284, timed out after 180 seconds on Android 17 in CI's emulator runs of pull requests #301 and #302, and in full runs on the Mac's API 37 emulator ([#299](https://github.com/dewfallapp/dewfall/issues/299)). Job 57 started 5 seconds after the run's end, but job 54's backoff never started.
