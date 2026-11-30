@@ -17,8 +17,8 @@ The app SHALL run the check for new videos that the subscriptions spec describes
 - **WHEN** the phone is on Wi-Fi but not charging
 - **THEN** the app starts no check by itself
 
-#### Scenario: Mobile data or a metered network
-- **WHEN** the phone charges while on mobile data, or on a Wi-Fi network that is marked metered
+#### Scenario: A metered network
+- **WHEN** the phone charges while on a metered network, such as most mobile data plans, or a Wi-Fi network that is marked metered
 - **THEN** the app starts no check by itself
 
 #### Scenario: Twice in a night
@@ -41,7 +41,7 @@ The first check that the app runs by itself SHALL come no sooner than an hour af
 - **THEN** each opening changes nothing about when the app's own check runs
 
 ### Requirement: The app's check stops when its conditions end
-When the phone is unplugged or leaves the unmetered network while a check that the app started runs, the check SHALL stop and send no more requests. What it saved SHALL stay saved. The app SHALL run its check again once the conditions hold again, without waiting another 12 hours. When the user asked for a check while the app's check ran, the check SHALL go on as the user's.
+When the phone is unplugged or leaves the unmetered network while a check that the app started runs, the check SHALL stop and send no more requests. What it saved SHALL stay saved. The app SHALL go on with its check once the conditions hold again, without waiting another 12 hours, as "The app's check goes on where it stopped" says. When the user asked for a check while the app's check ran, the check SHALL go on as the user's.
 
 #### Scenario: Unplugged during a check
 - **WHEN** the app's check has saved 3 of 10 channels and the user unplugs the phone
@@ -49,11 +49,33 @@ When the phone is unplugged or leaves the unmetered network while a check that t
 
 #### Scenario: Plugged in again
 - **WHEN** the app's check stopped because the phone was unplugged, and the phone is plugged in again on Wi-Fi an hour later
-- **THEN** the app runs its check again
+- **THEN** the app goes on with its check, from the channel after the last one YouTube answered for
 
 #### Scenario: The user asked during the app's check
 - **WHEN** the app's check runs, the user taps "Check for new videos", and then unplugs the phone
 - **THEN** the check goes on until every channel is checked, as a tapped check does
+
+### Requirement: The app's check goes on where it stopped
+When a check that the app started stops before the last channel, because its conditions ended or Android ended its run, the app's next run SHALL start with the channel after the last one YouTube answered for, in the order of the channels' names, and end with the last channel. So the app's own checks ask for each channel once per check, however many runs a check takes. A check that reached the last channel SHALL let the next one start with the first.
+
+#### Scenario: A long list of channels
+- **WHEN** the user subscribes to 600 channels, and Android ends the app's run after it asked for 300 of them
+- **THEN** the next run asks only for the other 300, and the app's next check after that comes 12 hours or more later
+
+#### Scenario: Unplugged, then plugged in again
+- **WHEN** the app's check stopped after the third of 10 channels because the phone was unplugged, and it is plugged in again on Wi-Fi
+- **THEN** the app asks for channels 4 to 10, and not again for the first 3 until its next check
+
+#### Scenario: A failure in the middle
+- **WHEN** the app's check saved 3 of 10 channels, and stops at the fourth because YouTube can't be reached
+- **THEN** the app's next check, 12 hours or more later, starts with the fourth channel
+
+### Requirement: A tapped check asks for every channel
+A check that the user started or joined SHALL ask for every subscribed channel, even when it joined a run of the app's check that started after the first channel: that run SHALL go on with the channels before the one it started with. When such a check has asked for every channel, the app's next check SHALL start with the first.
+
+#### Scenario: Tapped during a run that went on where it stopped
+- **WHEN** the app's run started with the 301st of 600 channels, and the user taps "Check for new videos" during it
+- **THEN** the check asks for channels 301 to 600, then channels 1 to 300, each once
 
 ### Requirement: The app's check and the user's check are one
 Only one check SHALL run at a time, whoever started it. When the app's check is due while the user's check runs, the app SHALL NOT start a second check, and SHALL count the user's check as its own. When the user taps "Check for new videos" while the app's check runs, no second check SHALL start, and each channel SHALL be asked for once.

@@ -47,8 +47,24 @@ UploadsChecker gains `suspend fun runInBackground(): CheckOutcome`, for the over
 - When no check runs, it starts one, as `start()` does, and waits for it. When one runs, it waits for that one and starts none.
 - It returns how the check ended: FINISHED, CANT_REACH_YOUTUBE, YOUTUBE_NOT_LOADING, PHONE_FAILED, or STOPPED when it was cancelled. CheckOutcome is a public enum in `:core:data`, for the worker and for #61's retries.
 - When its caller is cancelled, as WorkManager cancels a worker whose constraints end, it cancels a check it started, unless the user asked for that check too. The check's coroutine stops at its next suspension, so no request goes out after the one in flight. A save in flight finishes, as every repository write does in the app-wide scope. Cancelling a check that the user's tap started, or joined, never happens.
-- `start()` marks the running check as asked for by the user, or starts one. A lock guards the claim, the mark and the cancel, so a tap and a cancel can't cross: a tap that comes after the cancel starts a new check.
+- `start()` marks the running check as asked for by the user, or starts one. A lock guards the claim, the mark and the cancel, so a tap and a cancel can't cross: a tap that comes after the cancel starts a new check. The lock is the JVM's `synchronized`, which a thread can take again: `job.cancel()` under it can run the completion handler at once on the same thread, which takes it too. A kotlinx Mutex would deadlock there. The completion handler does only the state's write and the outcome under the lock.
 - The state's failure is set at the end only when the user asked for the check, so the inbox's banner shows only then. Its `running` shows any check.
+
+### A check of the app's goes on where it stopped
+
+A plain job gets about 10 minutes: JobInfo's PRIORITY_DEFAULT says such jobs "have a general execution time of 10 minutes". When JobScheduler stops the job, WorkManager sets the work back to ENQUEUED with its old enqueue time (WorkerWrapper.resetWorkerStatus), and the work counts as backed off, so its next run time is already past and it runs again at once. Only a finished run starts a new period (resetPeriodic). Without more, a list of channels that needs more than 10 minutes, such as a whole Takeout import, would start again from the first channel all night, and never reach the last ones.
+
+So a check that the background run started reads where the last one stopped, and goes on from there:
+
+- CheckProgress, in `:core:data`, keeps the ID of the last channel YouTube answered for, as a saved upload or an error about that channel, in the file `uploads-check-progress` in noBackupFilesDir, which backups and transfers leave out like every file. FileCheckProgress reads and writes it on an injected IO dispatcher. A read or write that fails counts as no progress, and is logged once with constant text.
+- A run that the background started takes the snapshot by name, as today, finds the saved channel in it and starts with the next one. When the saved channel isn't in the snapshot, because the user unsubscribed, or is the last one, it starts with the first. It saves each answered channel as it goes, and ends at the last channel.
+- When the user asks for that run, by a tap during it, it then also asks for the channels before the one it started with, so a tap covers every channel, as the spec's "A tapped check asks for every channel" says. It saves no progress in that part.
+- A run that reaches its end clears the progress, so the next check starts with the first channel. A run that stops early, by a cancel or a failure, keeps it.
+- A run that the user started always starts with the first channel, and neither reads nor saves the progress.
+
+So every channel is asked for once per check, however many 10-minute runs it takes. The hand checks measure a channel's time from a tapped check's log lines, which says how many channels one run covers.
+
+Not chosen: reading the previous run's stop reason and counting a timeout as the end of the period, which would leave the late channels unchecked for ever; a foreground service, which Android 12 and later refuse to a worker that starts in the background; a column in the database, which a file avoids, since the progress needs no query.
 
 ### The worker returns success
 
@@ -64,7 +80,8 @@ The worker never calls setForeground. Android 12 and later refuse a foreground s
 
 ## Risks / Trade-offs
 
-- [A plain job stops after about 10 minutes] → A check of several hundred channels may not end in one run. WorkManager runs it again as soon as the constraints hold, from the first channel, so the channels late in the name order may wait. Most users have far fewer channels. A follow-up can start a background check after the channel where the last one stopped.
+- [A plain job stops after about 10 minutes] → The check goes on where it stopped, as above. A rename that moves a channel in the name order between two runs can make one run skip or repeat a few channels, which the next check covers.
+- [A tap right after a cancel] → The cancelled run's request in flight and its save can overlap the new check's first channel for a moment. Each save is its own Room transaction, so two saves of the same channel run one after the other, and the later one wins, with the same data.
 - [Android picks the moment] → Some brands stop background work. The roadmap's battery optimization screen (#66) and docs/breakage.md cover it.
 - [The worker meets WorkManager's swipe race] → See "The jobless race waits for #288".
 - [The check now has two kinds of caller] → UploadsCheckerTest covers each order of tap, background run and cancel.
