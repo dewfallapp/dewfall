@@ -183,6 +183,7 @@ private fun VideoRow(
             ) {
                 actions.onOpenVideo(video.id)
             },
+        savedThumbnail = (download.status as? DownloadStatus.Downloaded)?.savedThumbnail,
         badges = if (kept) ({ KeptBadge() }) else null,
         statusWords = statusWords,
         supporting = supporting?.let { { it() } },

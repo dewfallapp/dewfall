@@ -8,6 +8,10 @@ import coil3.SingletonImageLoader
 import coil3.disk.DiskCache
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import coil3.serviceLoaderEnabled
+import io.github.dewfallapp.core.data.download.downloadFiles
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import okio.Path.Companion.toOkioPath
 
 /** The disk cache's folder, under the app's cache folder, which Android may clear. */
@@ -17,16 +21,23 @@ internal const val IMAGE_CACHE_FOLDER = "images"
 private const val IMAGE_CACHE_BYTES = 64L * 1024 * 1024
 
 /**
- * The app's image loader: [ImageLinkRule] before anything else, no fetcher that Coil finds on its
- * own, the network fetcher with [sharedImageClient], a disk cache of 64 MiB in the app's cache
- * folder, and Coil's default memory cache. It sets no logger, so Coil writes nothing to logcat. See
- * ADR 0011.
+ * The app's image loader: [ImageLinkRule] before anything else, which also lets a download's saved
+ * thumbnail through, so Coil's own file fetcher reads it, no fetcher that Coil finds on its own,
+ * the network fetcher with [sharedImageClient], a disk cache of 64 MiB in the app's cache folder,
+ * and Coil's default memory cache. [filesDispatcher] finds the downloads' folder for ImageLinkRule.
+ * It sets no logger, so Coil writes nothing to logcat. See ADR 0011.
  */
-internal fun dewfallImageLoader(context: PlatformContext): ImageLoader =
-    ImageLoader.Builder(context)
+internal fun dewfallImageLoader(
+    context: PlatformContext,
+    filesDispatcher: CoroutineDispatcher = Dispatchers.IO,
+): ImageLoader {
+    // Read once, off the main thread, and only when a row asks for a File, because finding
+    // noBackupFilesDir creates the folder when it is missing.
+    val savedFiles = lazy { downloadFiles(context) }
+    return ImageLoader.Builder(context)
         .serviceLoaderEnabled(false)
         .components {
-            add(ImageLinkRule)
+            add(ImageLinkRule { withContext(filesDispatcher) { savedFiles.value } })
             add(OkHttpNetworkFetcherFactory(callFactory = { sharedImageClient }))
         }
         .diskCache {
@@ -36,6 +47,7 @@ internal fun dewfallImageLoader(context: PlatformContext): ImageLoader =
                 .build()
         }
         .build()
+}
 
 /**
  * Sets Coil's singleton to [dewfallImageLoader] when the app starts. App Startup runs it under any
