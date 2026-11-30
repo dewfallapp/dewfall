@@ -12,8 +12,7 @@ context: |
 
   Product rules. Never propose anything that breaks them. If a change would bend
   one, stop and ask the maintainer, or the coordinating session while the
-  delegation note in AGENTS.md's "Review before handing off" holds and the bend
-  doesn't weaken privacy or security.
+  delegation note in AGENTS.md's "Review before handing off" holds.
   - No recommendation feed, accounts, ads, analytics or tracking.
   - Network calls go only to YouTube through the YouTube layer, plus optional
     services the user turns on. The one exception, approved on November 22
@@ -54,7 +53,9 @@ context: |
     public domain. Agents decide new and updated dependencies themselves and
     record each one in the pull request, as AGENTS.md says. Ask the maintainer
     only about a license outside AGENTS.md's list, a NewPipeExtractor
-    breakage-fix update, or pointing NewPipeExtractor at a commit.
+    breakage-fix update, adopting a NewPipeExtractor release early other than
+    a security fix, pointing NewPipeExtractor at a commit, or changing the
+    14-day rule's NewPipeExtractor parts.
 
   Specs:
   - One change per feature. Keep changes small enough for one small pull request.
