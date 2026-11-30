@@ -17,22 +17,29 @@ import io.github.dewfallapp.core.youtube.newpipe.NewPipeSearch
 import io.github.dewfallapp.core.youtube.newpipe.NewPipeStreamLinks
 import io.github.dewfallapp.core.youtube.newpipe.NewPipeSubtitles
 import io.github.dewfallapp.core.youtube.newpipe.NewPipeVideoDetails
+import io.github.dewfallapp.core.youtube.newpipe.SharedPages
+import org.schabi.newpipe.extractor.stream.StreamExtractor
 
 /**
  * The YouTube layer's five functions over [calls], built as NewPipeYouTube builds them.
  * NewPipeYouTube builds its own NewPipeCalls with the app's HTTP client, so the recorder and the
  * tests build this one over a client of their own.
+ *
+ * The video details and stream links calls share pages through [pages], as NewPipeYouTube's do,
+ * only when a test passes them. By default each call fetches its own page, so the recorder and the
+ * live check see every call's own requests.
  */
 internal class YouTubeLayer(
     calls: NewPipeCalls,
     logger: Logger,
     /** The User-Agents that the stream links call keeps for MediaRequests. */
     val mediaUserAgents: MediaUserAgents = MediaUserAgents(),
+    pages: SharedPages<StreamExtractor>? = null,
 ) :
     SearchRemoteDataSource by NewPipeSearch(calls, logger),
-    VideoDetailsRemoteDataSource by NewPipeVideoDetails(calls, logger),
+    VideoDetailsRemoteDataSource by NewPipeVideoDetails(calls, logger, pages),
     ChannelUploadsRemoteDataSource by NewPipeChannelUploads(calls, logger),
-    StreamLinksRemoteDataSource by NewPipeStreamLinks(calls, logger, mediaUserAgents),
+    StreamLinksRemoteDataSource by NewPipeStreamLinks(calls, logger, mediaUserAgents, pages),
     SubtitlesRemoteDataSource by NewPipeSubtitles(calls, logger) {
     /**
      * The subtitle tracks of the video with [videoId], then the lines of the tracks that [pick]

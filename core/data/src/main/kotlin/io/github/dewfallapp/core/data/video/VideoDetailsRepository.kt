@@ -16,8 +16,9 @@ import io.github.dewfallapp.core.model.YouTubeResult
 fun interface VideoDetailsRepository {
     /**
      * The details of the video with [videoId], as YouTube gave them. A premiere or live stream that
-     * hasn't started fails with [YouTubeError.UNAVAILABLE]. The ID and the details are user data,
-     * so never log them.
+     * hasn't started fails with [YouTubeError.UNAVAILABLE]. Right after the video's stream links,
+     * they come from the same fetch of the video's page, and asking again never reads the page that
+     * answered the last call. The ID and the details are user data, so never log them.
      */
     suspend fun videoDetails(videoId: VideoId): YouTubeResult<VideoDetails>
 }

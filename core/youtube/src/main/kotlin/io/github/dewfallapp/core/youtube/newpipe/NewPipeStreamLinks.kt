@@ -17,17 +17,21 @@ import org.schabi.newpipe.extractor.stream.StreamExtractor
  */
 internal class NoStreamLinksException : Exception("YouTube's answer has no link that plays")
 
-/** Reads the links that play or download one video, from its fetched page. */
+/**
+ * Reads the links that play or download one video, from its fetched page, or from the page that
+ * [pages] kept for it, if any.
+ */
 internal class NewPipeStreamLinks(
     private val calls: NewPipeCalls,
     logger: Logger,
     private val userAgents: MediaUserAgents,
+    private val pages: SharedPages<StreamExtractor>? = null,
 ) : StreamLinksRemoteDataSource {
     private val log = logger.withTag(LOG_AREA)
 
     override suspend fun streamLinks(videoId: VideoId): YouTubeResult<StreamLinks> =
         calls.run(YouTubeCall.STREAM_LINKS) { settings ->
-            val extractor = fetchedStreamExtractor(videoId, settings)
+            val extractor = pages.page(videoId, settings, YouTubeCall.STREAM_LINKS, log)
             val skipped = SkippedParts(YouTubeCall.STREAM_LINKS)
             val links = streamLinksOf(videoId, extractor, skipped)
             // Read here, while the call holds the Mutex, so MediaRequests calls no

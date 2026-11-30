@@ -15,7 +15,9 @@ import io.github.dewfallapp.core.model.YouTubeResult
 fun interface StreamLinksRepository {
     /**
      * The links of the video with [videoId], as YouTube gave them. They expire, so fetch them just
-     * before playing. The ID and the links are user data, so never log them.
+     * before playing, and again after a link stopped working, which never gives the same links.
+     * Right after the video's details, they come from the same fetch of the video's page. The ID
+     * and the links are user data, so never log them.
      */
     suspend fun streamLinks(videoId: VideoId): YouTubeResult<StreamLinks>
 }

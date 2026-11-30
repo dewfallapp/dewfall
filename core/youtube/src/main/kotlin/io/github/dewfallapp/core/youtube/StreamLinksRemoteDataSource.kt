@@ -16,6 +16,12 @@ fun interface StreamLinksRemoteDataSource {
     /**
      * The links for the video with [videoId]. They stop working after some time, so fetch them just
      * before use. See [StreamLinks].
+     *
+     * When the video details call fetched the video's page less than a minute ago, for the same
+     * country, no other page was kept since, and no call has read links from that page yet, the
+     * links come from it, with no request, so they are at most a minute older than new ones. Asking
+     * again never reads the page that answered the last call, so call it again for new links after
+     * a link stopped working. See docs/architecture.md#how-a-call-runs.
      */
     suspend fun streamLinks(videoId: VideoId): YouTubeResult<StreamLinks>
 }
