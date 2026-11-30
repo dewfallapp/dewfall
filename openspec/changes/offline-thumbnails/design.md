@@ -50,7 +50,7 @@ Alternative: the size the row asks for at the current font size, which would be 
 
 ### The request goes through the rows' image client
 
-`:core:data` gets a qualifier, `@ImageCalls`, for an OkHttp `Call.Factory`. `:app` provides it in a Hilt module from one shared client, the same instance that Coil's network fetcher uses, so the download job's request passes ImageHostRule, follows no redirect, keeps no cookies and asks for `en-GB`, exactly as the rows' requests do, and nothing else in the app builds a client for images. The saver also checks `isYouTubeImageLink` before it makes a call, so a link to another host sends nothing.
+`:core:data` gets a qualifier, `@ImageCalls`, for an OkHttp `Call.Factory`. `:app` provides it in a Hilt module from one shared client, the same instance that Coil's network fetcher uses, so the download job's request passes ImageHostRule, follows no redirect, keeps no cookies and asks for `en-GB`, exactly as the rows' requests do, and nothing else in the app builds a client for images. The saver also checks `isYouTubeThumbnailLink` before it makes a call, which accepts an `isYouTubeImageLink` link only on i.ytimg.com, so a link to another host, YouTube's two hosts for channel pictures included, sends nothing.
 
 The saver keeps the answer only when its status is 200, its Content-Type is `image/*`, and its body is at most 1 MiB. It sets a 30-second timeout on the whole call, so a host that trickles bytes can't hold a playable download back for long. It reads the body in buffers and checks for cancellation between them, and it cancels the call when its coroutine is cancelled, as FormatWriter does. Blocking work runs on the download dispatcher.
 
