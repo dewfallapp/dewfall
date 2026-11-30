@@ -9,12 +9,12 @@
 ## 2. The overnight work
 
 - [x] 2.1 Add OvernightWorker and its request and scheduling in `:core:download`, made by DownloadWorkerFactory; verify with JVM tests that the request has the 12-hour interval, the 1-hour initial delay, UNMETERED and charging constraints, that scheduling uses the unique name with KEEP, and that the worker's run maps every outcome to success, logs constant text and rethrows a cancel
-- [ ] 2.2 Schedule the work from DewfallApplication.onCreate; verify `./gradlew assembleDebug` and that `:app`'s emulator tests still pass on emulator-5556
+- [x] 2.2 Schedule the work from DewfallApplication.onCreate; verify `./gradlew assembleDebug` and that `:app`'s emulator tests still pass on emulator-5556
 - [x] 2.3 Write ADR 0012 for the overnight work, and update docs/architecture.md (the jobs, `:core:download`'s row, "How background jobs use the repositories"), AGENTS.md's line on `:core:download`, and docs/testing.md's hand checks; verify each link resolves
 
 ## 3. Checks
 
-- [ ] 3.1 Hand checks on an emulator: force the job with `adb shell cmd jobscheduler run -f`, see the check's log lines and the inbox update; unplug with `dumpsys battery unplug` during a check and see it stop, then force the job again and see it go on with the next channel; force the job in airplane mode and see no banner; measure a channel's time from a tapped check's log lines; see that the first app start schedules the work with its delay in `dumpsys jobscheduler`; record the results in the pull request
+- [x] 3.1 Hand checks on an emulator: force the job with `adb shell cmd jobscheduler run -f`, see the check's log lines and the inbox update; unplug with `dumpsys battery unplug` during a check and see it stop, then force the job again and see it go on with the next channel; force the job in airplane mode and see no banner; measure a channel's time from a tapped check's log lines; see that the first app start schedules the work with its delay in `dumpsys jobscheduler`; record the results in the pull request
 - [x] 3.2 Run `./gradlew spotlessCheck detekt lint test testDebugScreenshotTestDefaultTestSuite assembleDebug` and `python3 scripts/scan_screenshot_tests.py`, and verify they pass
 
 ## Workflow follow-up
