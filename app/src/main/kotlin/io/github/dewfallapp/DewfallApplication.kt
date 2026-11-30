@@ -32,10 +32,10 @@ class DewfallApplication : Application(), Configuration.Provider {
 
 /**
  * WorkManager's configuration: the download worker's factory, and a range of JobScheduler job IDs
- * from `:core:download`, which leaves out the download job's own, as WorkManager's lint check asks
- * of an app with a JobService of its own. From Android 14, WorkManager's jobs also have a namespace
- * of their own. It sets no logging level: WorkManager 2.12.0 picks its logger before the
- * configuration applies, so its DEBUG lines go on, and they hold no user data, because the work
+ * from `:core:download`, which leaves out the download jobs' own, 54 to 57, as WorkManager's lint
+ * check asks of an app with a JobService of its own. From Android 14, WorkManager's jobs also have
+ * a namespace of their own. It sets no logging level: WorkManager 2.12.0 picks its logger before
+ * the configuration applies, so its DEBUG lines go on, and they hold no user data, because the work
  * carries none. See ADR 0010.
  */
 internal fun downloadWorkConfiguration(factory: WorkerFactory): Configuration =

@@ -36,6 +36,12 @@ import org.junit.runner.RunWith
  */
 private val BACKUP_JOB_IDS = listOf(55, 56)
 
+/**
+ * The check job that a run which asks to run again schedules on Android 14 and later:
+ * `:core:download`'s CHECK_JOB_ID, which is internal there.
+ */
+private const val CHECK_JOB_ID = 57
+
 /** How often a wait for JobScheduler's state looks again. */
 private const val POLL_MS = 200L
 
@@ -44,8 +50,9 @@ private const val DOWNLOAD_TIMEOUT_MS = 60_000L
 
 /**
  * How long a paused download may take to finish after the second ask, which schedules a run at
- * once, replacing any pending backoff, or makes the run that is still running claim again, with
- * room for a slow emulator.
+ * once, replacing any pending backoff, or makes the run that is still running claim again, and how
+ * long a download that waited may take to go on at the job's first backoff, 30 seconds and the
+ * slack of JobScheduler's delay alarms, with room for a slow emulator.
  */
 private const val RETRY_TIMEOUT_MS = 180_000L
 
@@ -141,6 +148,27 @@ class DownloadTest {
         awaitStatus(DOWNLOAD_TIMEOUT_MS) { it is DownloadStatus.Paused }
         network.setReachable(true)
         downloads.download(TestVideo.summary)
+
+        awaitStatus(RETRY_TIMEOUT_MS) { it is DownloadStatus.Downloaded }
+        assertContentEquals(
+            asset(TestVideo.VIDEO_ASSET),
+            downloadedFiles().getValue("video.mp4").readBytes(),
+        )
+    }
+
+    @Test
+    fun aDownloadThatWaitedGoesOnByItself() = runBlocking {
+        // The requests fail while Android still says the phone is connected, as when YouTube
+        // blocks a download, so the run asks to run again and no change of network starts the
+        // next one: only the job's backoff does, which the check job makes JobScheduler keep.
+        network.setReachable(false)
+        downloads.download(TestVideo.summary)
+        awaitStatus(DOWNLOAD_TIMEOUT_MS) { it is DownloadStatus.Waiting }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            awaitJobs { jobs.getPendingJob(CHECK_JOB_ID) != null }
+        }
+
+        network.setReachable(true)
 
         awaitStatus(RETRY_TIMEOUT_MS) { it is DownloadStatus.Downloaded }
         assertContentEquals(

@@ -12,12 +12,15 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 
-/** Records every call, in order, as "arm 55", "disarm 56" and "cancel 54". */
+/** Records every call, in order, as "arm 55", "disarm 56", "cancel 54" and "check". */
 internal class FakeBackups : BackupJobs {
     val calls = mutableListOf<String>()
     var scheduled = false
@@ -37,6 +40,15 @@ internal class FakeBackups : BackupJobs {
         onCall()
         calls += "arm $id"
         return armAccepts
+    }
+
+    /** What [armCheck] says, as JobScheduler's answer. */
+    var checkAccepts = true
+
+    override fun armCheck(): Boolean {
+        onCall()
+        calls += "check"
+        return checkAccepts
     }
 
     override fun disarm(id: Int) {
@@ -347,6 +359,58 @@ class JobRunsTest {
         runs.backupBegins()
 
         assertFalse(marker.present)
+    }
+
+    @Test
+    fun `a run that asks to run again arms the check job, then finishes its job`() = runTest {
+        val armed =
+            runs.finished(RunOutcome.RETRY, StandardTestDispatcher(testScheduler)) {
+                backups.calls += "finish $it"
+            }
+
+        assertTrue(armed)
+        assertEquals(listOf("check", "finish true"), backups.calls)
+    }
+
+    @Test
+    fun `a stop that cancels the run after it asked to run again still arms the check job`() =
+        runTest {
+            // The run's coroutine reaches the hop to the IO dispatcher, then a stop cancels it.
+            val finishing =
+                launch(UnconfinedTestDispatcher(testScheduler)) {
+                    runs.finished(RunOutcome.RETRY, StandardTestDispatcher(testScheduler)) {
+                        backups.calls += "finish $it"
+                    }
+                }
+            finishing.cancel()
+            advanceUntilIdle()
+
+            // No jobFinished: onStopJob already asked JobScheduler to reschedule the stopped job.
+            assertEquals(listOf("check"), backups.calls)
+        }
+
+    @Test
+    fun `a run that finished the queue arms no check job`() = runTest {
+        val armed =
+            runs.finished(RunOutcome.DONE, StandardTestDispatcher(testScheduler)) {
+                backups.calls += "finish $it"
+            }
+
+        assertTrue(armed)
+        assertEquals(listOf("finish false"), backups.calls)
+    }
+
+    @Test
+    fun `a check job that JobScheduler refused is reported`() = runTest {
+        backups.checkAccepts = false
+
+        val armed =
+            runs.finished(RunOutcome.RETRY, StandardTestDispatcher(testScheduler)) {
+                backups.calls += "finish $it"
+            }
+
+        assertFalse(armed)
+        assertEquals(listOf("check", "finish true"), backups.calls)
     }
 
     @Test
