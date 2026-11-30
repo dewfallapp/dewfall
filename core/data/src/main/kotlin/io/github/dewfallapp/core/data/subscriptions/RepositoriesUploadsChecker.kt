@@ -204,8 +204,8 @@ constructor(
 
     /**
      * Asks for each of [channels] in turn, and saves the answers. Returns why the check stops, or
-     * null when it went through them. With [savesProgress], it records each channel YouTube
-     * answered for, under the ID that stays subscribed.
+     * null when it went through them. With [savesProgress], it records each channel whose answer it
+     * kept, a saved upload or an error about that channel, under the ID that stays subscribed.
      */
     private suspend fun checkChannels(
         channels: List<SubscribedChannel>,
