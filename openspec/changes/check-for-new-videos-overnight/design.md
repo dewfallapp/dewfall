@@ -60,7 +60,7 @@ So a check that the background run started reads where the last one stopped, and
 - A run that the background started takes the snapshot by name, as today, finds the saved channel in it and starts with the next one. When the saved channel isn't in the snapshot, because the user unsubscribed, or is the last one, it starts with the first. It saves each answered channel as it goes, and ends at the last channel.
 - When the user asks for that run, by a tap during it, it then also asks for the channels before the one it started with, so a tap covers every channel, as the spec's "A tapped check asks for every channel" says. It saves no progress in that part.
 - A run that reaches its end clears the progress, so the next check starts with the first channel. A run that stops early, by a cancel or a failure, keeps it.
-- A run that the user started always starts with the first channel, and neither reads nor saves the progress.
+- A run that the user started always starts with the first channel, and neither reads nor saves the progress. When it reaches its end, it clears the progress, since it asked for every channel.
 
 So every channel is asked for once per check, however many 10-minute runs it takes. The hand checks measure a channel's time from a tapped check's log lines, which says how many channels one run covers.
 

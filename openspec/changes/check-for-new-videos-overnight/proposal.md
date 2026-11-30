@@ -22,6 +22,7 @@ New videos reach the inbox only when the user taps "Check for new videos" or ope
 ### Modified Capabilities
 
 - `inbox`: the button's requirement no longer says nothing else starts a check, the running line shows any check, and the banner shows only for a check the user asked for.
+- `subscriptions`: a check for new videos may start after the channel where the app's last check stopped, and a tap right after the app's check was cancelled may overlap that check's last request and save for a moment.
 
 ## Impact
 
