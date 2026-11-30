@@ -74,9 +74,11 @@ class ThumbnailSaverTest {
     }
 
     @Test
-    fun `a link that isn't a YouTube image link asks for nothing`() = runTest {
+    fun `a link that isn't a YouTube thumbnail link asks for nothing`() = runTest {
         val links =
             listOf(
+                "https://yt3.ggpht.com/aaaaaaaaaaa=s88",
+                "https://yt3.googleusercontent.com/aaaaaaaaaaa=s88",
                 "http://i.ytimg.com/vi/aaaaaaaaaaa/hqdefault.jpg",
                 "https://images.example.invalid/hqdefault.jpg",
                 "https://i.ytimg.com.example.invalid/hqdefault.jpg",

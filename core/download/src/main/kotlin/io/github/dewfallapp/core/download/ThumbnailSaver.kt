@@ -6,7 +6,7 @@ import io.github.dewfallapp.core.data.media.ImageCalls
 import io.github.dewfallapp.core.logging.LogField
 import io.github.dewfallapp.core.logging.Logger
 import io.github.dewfallapp.core.model.forWidth
-import io.github.dewfallapp.core.model.isYouTubeImageLink
+import io.github.dewfallapp.core.model.isYouTubeThumbnailLink
 import io.github.dewfallapp.core.model.savedThumbnailWidthPx
 import java.io.File
 import java.io.FileOutputStream
@@ -56,10 +56,11 @@ private class RefusedThumbnail(val miss: ThumbnailMiss) :
  * Saves one size of a download's thumbnail into its folder, as `thumbnail`, before the download
  * finishes: the size for a video row's box at the largest font scale on this screen, from the links
  * saved with the download, through the image client that the rows load images with. It asks for
- * nothing when the download has no thumbnail links, or the link isn't a YouTube image link. It
- * keeps only a 200 answer whose type is an image, of at most [MAX_THUMBNAIL_BYTES], and it never
- * fails the download: it says whether a thumbnail is on the phone. A cancellation, such as a pause,
- * cancels the request and goes on to the caller. See openspec/specs/downloads/spec.md and ADR 0011.
+ * nothing when the download has no thumbnail links, or the link isn't a YouTube image link on
+ * i.ytimg.com. It keeps only a 200 answer whose type is an image, of at most [MAX_THUMBNAIL_BYTES],
+ * and it never fails the download: it says whether a thumbnail is on the phone. A cancellation,
+ * such as a pause, cancels the request and goes on to the caller. See
+ * openspec/specs/downloads/spec.md and ADR 0011.
  */
 internal class ThumbnailSaver
 @Inject
@@ -81,7 +82,7 @@ constructor(
             when {
                 // Saved by an attempt that ended before the download finished.
                 target.isFile -> true
-                link == null || !isYouTubeImageLink(link) -> false
+                link == null || !isYouTubeThumbnailLink(link) -> false
                 else -> {
                     try {
                         fetch(link, part, target)
