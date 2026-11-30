@@ -11,7 +11,9 @@ context: |
   search inside the subtitles of watched videos, and normal search and streaming.
 
   Product rules. Never propose anything that breaks them. If a change would bend
-  one, stop and ask the maintainer.
+  one, stop and ask the maintainer, or the coordinating session while the
+  delegation note in AGENTS.md's "Review before handing off" holds and the bend
+  doesn't weaken privacy or security.
   - No recommendation feed, accounts, ads, analytics or tracking.
   - Network calls go only to YouTube through the YouTube layer, plus optional
     services the user turns on. The one exception, approved on November 22
