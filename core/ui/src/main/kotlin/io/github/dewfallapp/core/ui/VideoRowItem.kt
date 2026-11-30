@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import io.github.dewfallapp.core.designsystem.theme.DewfallSpacing
 import io.github.dewfallapp.core.model.PublishedTime
 import io.github.dewfallapp.core.model.Thumbnail
+import io.github.dewfallapp.core.model.VIDEO_ROW_THUMBNAIL_WIDTH_DP
 import io.github.dewfallapp.core.model.VideoKind
 import io.github.dewfallapp.core.model.lengthLabel
 import io.github.dewfallapp.core.model.timeAgo
@@ -39,7 +40,7 @@ import kotlin.time.Instant
  * The thumbnail box's width at the default font size, as in the design system's VideoRow. It grows
  * with the font size, so the length tag inside it is never cut off.
  */
-private val ThumbnailWidth = 72.dp
+private val ThumbnailWidth = VIDEO_ROW_THUMBNAIL_WIDTH_DP.dp
 
 /** A thumbnail's shape, 16:9, as YouTube's thumbnails are. */
 private const val THUMBNAIL_ASPECT_RATIO = 16f / 9f

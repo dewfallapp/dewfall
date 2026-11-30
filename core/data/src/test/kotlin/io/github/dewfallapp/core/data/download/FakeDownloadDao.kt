@@ -2,6 +2,7 @@ package io.github.dewfallapp.core.data.download
 
 import io.github.dewfallapp.core.database.DownloadDao
 import io.github.dewfallapp.core.database.DownloadEntity
+import io.github.dewfallapp.core.database.DownloadFolderDao
 import io.github.dewfallapp.core.database.DownloadState
 import io.github.dewfallapp.core.model.DownloadFailure
 import io.github.dewfallapp.core.model.VideoKind
@@ -51,7 +52,8 @@ internal fun row(
 /**
  * Records the repository's calls as text, answers its reads with [rows], or throws [rowError] from
  * `row`, and can hold a write until the test lets it go. [downloadFlow], when given, replaces the
- * one video's Flow of its row. The engine's calls aren't used here.
+ * one video's Flow of its row, and [finishedFolders] the finished downloads' folders. The engine's
+ * calls aren't used here.
  */
 internal class FakeDownloadDao(
     private val rows: List<DownloadEntity> = emptyList(),
@@ -60,7 +62,9 @@ internal class FakeDownloadDao(
     private val bytesInUse: Flow<Long> = flowOf(rows.sumOf { it.downloadedBytes }),
     private val rowError: Throwable? = null,
     private val downloadFlow: Flow<DownloadEntity?>? = null,
-) : DownloadDao() {
+    private val finishedFolders: Flow<List<String>> =
+        flowOf(rows.filter { it.state == DownloadState.DOWNLOADED }.map { it.folder }),
+) : DownloadDao(), DownloadFolderDao {
     val calls = mutableListOf<String>()
     var requestedRow: DownloadEntity? = null
 
@@ -70,6 +74,15 @@ internal class FakeDownloadDao(
     override fun downloads(): Flow<List<DownloadEntity>> = flowOf(rows)
 
     override fun bytesInUse(): Flow<Long> = bytesInUse
+
+    override fun finishedFolders(): Flow<List<String>> = finishedFolders
+
+    override suspend fun folders(): List<String> = rows.map { it.folder }
+
+    override fun folderOf(videoId: String): Flow<String?> =
+        flowOf(rows.firstOrNull { it.videoId == videoId }?.folder)
+
+    override suspend fun isFolderOwned(folder: String): Boolean = rows.any { it.folder == folder }
 
     override suspend fun request(download: DownloadEntity): Boolean {
         gate?.await()

@@ -1,6 +1,7 @@
 package io.github.dewfallapp.core.data.download
 
 import io.github.dewfallapp.core.model.DownloadFailure
+import io.github.dewfallapp.core.model.Thumbnail
 import io.github.dewfallapp.core.model.VideoId
 import kotlinx.coroutines.flow.Flow
 
@@ -31,8 +32,10 @@ data class ChosenFormats(val video: ChosenFormat, val audio: ChosenFormat?)
 
 /**
  * A download that the job took from the queue. [folder] is its folder's name, [chosen] its formats
- * once chosen, [downloadedBytes] the bytes on the phone, and [youtubeTries] the tries in a row that
- * YouTube blocked or broke. The ID and folder are user data, so never log them.
+ * once chosen, [downloadedBytes] the bytes on the phone, [youtubeTries] the tries in a row that
+ * YouTube blocked or broke, and [thumbnails] the thumbnail links saved with it, which the job saves
+ * one size of before the download finishes. The ID, folder and links are user data, so never log
+ * them.
  */
 data class QueuedDownload(
     val videoId: VideoId,
@@ -40,6 +43,7 @@ data class QueuedDownload(
     val chosen: ChosenFormats?,
     val downloadedBytes: Long,
     val youtubeTries: Int,
+    val thumbnails: List<Thumbnail> = emptyList(),
 )
 
 /**

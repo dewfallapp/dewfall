@@ -23,6 +23,8 @@ import kotlin.time.Instant
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.toList
@@ -66,6 +68,7 @@ class RoomDownloadsRepositoryTest {
     private fun repository(dao: FakeDownloadDao, scope: CoroutineScope) =
         RoomDownloadsRepository(
             dao,
+            dao,
             scheduler,
             FixedClock(NOW),
             { "folder-1" },
@@ -73,6 +76,15 @@ class RoomDownloadsRepositoryTest {
             scope,
             UnconfinedTestDispatcher(),
         )
+
+    /** The absolute path of the thumbnail of the download in [folder]. */
+    private fun thumbnailPath(folder: String): String = File(root, "$folder/thumbnail").absolutePath
+
+    /** Saves a thumbnail of [size] bytes in the download's [folder]. */
+    private fun saveThumbnail(folder: String, size: Int) {
+        File(root, folder).mkdirs()
+        File(root, "$folder/thumbnail").writeBytes(ByteArray(size))
+    }
 
     /** Makes the folder [name] with a file in it. */
     private fun folderWithFile(name: String): File =
@@ -159,7 +171,8 @@ class RoomDownloadsRepositoryTest {
                 DownloadState.WAITING to DownloadStatus.Waiting(progress),
                 DownloadState.DOWNLOADING to DownloadStatus.Downloading(progress),
                 DownloadState.PAUSED to DownloadStatus.Paused(progress),
-                DownloadState.DOWNLOADED to DownloadStatus.Downloaded(420),
+                DownloadState.DOWNLOADED to
+                    DownloadStatus.Downloaded(420, thumbnailPath("folder-1")),
             )
 
         for ((state, status) in expected) {
@@ -198,13 +211,13 @@ class RoomDownloadsRepositoryTest {
         val rows =
             listOf(
                 row("aaaaaaaaaaa", DownloadState.WAITING),
-                row("bbbbbbbbbbb", DownloadState.DOWNLOADED, downloadedBytes = 9),
+                row("bbbbbbbbbbb", DownloadState.DOWNLOADED, downloadedBytes = 9, folder = "f-b"),
             )
 
         assertEquals(
             mapOf(
                 VideoId("aaaaaaaaaaa") to DownloadStatus.Waiting(DownloadProgress(0, null)),
-                VideoId("bbbbbbbbbbb") to DownloadStatus.Downloaded(9),
+                VideoId("bbbbbbbbbbb") to DownloadStatus.Downloaded(9, thumbnailPath("f-b")),
             ),
             repository(FakeDownloadDao(rows), backgroundScope).statuses().first(),
         )
@@ -216,7 +229,7 @@ class RoomDownloadsRepositoryTest {
         val rows =
             listOf(
                 row("aaaaaaaaaaa", DownloadState.WAITING),
-                row("bbbbbbbbbbb", DownloadState.DOWNLOADED, downloadedBytes = 9)
+                row("bbbbbbbbbbb", DownloadState.DOWNLOADED, downloadedBytes = 9, folder = "f-b")
                     .copy(
                         updatedAt = finished,
                         publishedAt = PUBLISHED,
@@ -245,7 +258,7 @@ class RoomDownloadsRepositoryTest {
             waiting.video,
         )
         val done = downloads[1]
-        assertEquals(DownloadStatus.Downloaded(9), done.status)
+        assertEquals(DownloadStatus.Downloaded(9, thumbnailPath("f-b")), done.status)
         assertEquals(finished, done.finishedAt)
         assertEquals(PublishedTime(PUBLISHED, isApproximate = true), done.video.published)
     }
@@ -390,5 +403,58 @@ class RoomDownloadsRepositoryTest {
             listOf(0L, 420L, 1_000L, 0L),
             repository(dao, backgroundScope).bytesInUse().toList(),
         )
+    }
+
+    @Test
+    fun `the bytes in use add the saved thumbnails of finished downloads`() = runTest {
+        val rows =
+            listOf(
+                row("aaaaaaaaaaa", DownloadState.DOWNLOADED, downloadedBytes = 2_500, folder = "a"),
+                row("bbbbbbbbbbb", DownloadState.DOWNLOADED, downloadedBytes = 1_000, folder = "b"),
+                row("ccccccccccc", DownloadState.PAUSED, downloadedBytes = 1_100, folder = "c"),
+            )
+        saveThumbnail("a", size = 30)
+        // A paused download's folder holds no saved thumbnail, and the DAO doesn't list it.
+        saveThumbnail("c", size = 7)
+
+        // b's save failed, so it has no file and adds nothing.
+        assertEquals(
+            4_630L,
+            repository(FakeDownloadDao(rows), backgroundScope).bytesInUse().first(),
+        )
+    }
+
+    @Test
+    fun `the thumbnails are read only when the finished folders change`() = runTest {
+        val recorded = MutableStateFlow(1_000L)
+        val folders = MutableStateFlow(listOf("a"))
+        // Room sends the same list again after every write to the table, as a progress write.
+        val resent = MutableSharedFlow<List<String>>(replay = 1)
+        backgroundScope.launch { folders.collect { resent.emit(it) } }
+        saveThumbnail("a", size = 30)
+        val dao = FakeDownloadDao(bytesInUse = recorded, finishedFolders = resent)
+        val sums = mutableListOf<Long>()
+        backgroundScope.launch { repository(dao, backgroundScope).bytesInUse().toList(sums) }
+        runCurrent()
+        assertEquals(listOf(1_030L), sums)
+
+        // The file changes, then a progress write sends the same folders again with a new sum.
+        saveThumbnail("a", size = 50)
+        recorded.value = 1_200L
+        resent.emit(listOf("a"))
+        runCurrent()
+        assertEquals(listOf(1_030L, 1_230L), sums)
+
+        // A download finishes: the list changes, so the files are read again.
+        saveThumbnail("b", size = 5)
+        folders.value = listOf("a", "b")
+        runCurrent()
+        assertEquals(listOf(1_030L, 1_230L, 1_255L), sums)
+
+        // Both are removed.
+        recorded.value = 0L
+        folders.value = emptyList()
+        runCurrent()
+        assertEquals(0L, sums.last())
     }
 }

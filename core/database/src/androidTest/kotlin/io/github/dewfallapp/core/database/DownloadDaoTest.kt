@@ -325,4 +325,38 @@ class DownloadDaoTest {
 
         assertEquals(1_100L, downloads.bytesInUse().first())
     }
+
+    @Test
+    fun onlyFinishedDownloadsListTheirFolders() = runTest {
+        val states =
+            listOf(
+                DownloadState.DOWNLOADED,
+                DownloadState.DOWNLOADING,
+                DownloadState.PAUSED,
+                DownloadState.WAITING,
+                DownloadState.FAILED,
+                DownloadState.DOWNLOADED,
+            )
+        states.forEachIndexed { i, state ->
+            downloads.insertIfAbsent(
+                waiting(videoId(i + 1)).copy(state = state, folder = "folder-${i + 1}"),
+            )
+        }
+
+        assertEquals(
+            listOf("folder-1", "folder-6"),
+            folders.finishedFolders().first().sorted(),
+        )
+    }
+
+    @Test
+    fun aRemovedDownloadLeavesTheFinishedFolders() = runTest {
+        downloads.insertIfAbsent(
+            waiting(videoId(1)).copy(state = DownloadState.DOWNLOADED, folder = "folder-1"),
+        )
+
+        downloads.remove(videoId(1))
+
+        assertEquals(emptyList(), folders.finishedFolders().first())
+    }
 }

@@ -8,15 +8,7 @@ import androidx.compose.ui.unit.Dp
 import coil3.compose.AsyncImage
 import io.github.dewfallapp.core.model.Thumbnail
 import io.github.dewfallapp.core.model.forWidth
-import kotlin.math.ceil
-
-/**
- * The width in pixels of a space [widthDp] wide at the default font size, which grows with
- * [fontScale] but never shrinks below it, as the rows' boxes and emblems do, on a screen of
- * [density] pixels per dp. Rounded up, so the image is never narrower than its space.
- */
-internal fun imageWidthPx(widthDp: Float, fontScale: Float, density: Float): Int =
-    ceil(widthDp * fontScale.coerceAtLeast(1f) * density).toInt()
+import io.github.dewfallapp.core.model.imageWidthPx
 
 /** The link of the size of [thumbnails] to load into a space [widthPx] wide, or null for none. */
 internal fun imageLink(thumbnails: List<Thumbnail>, widthPx: Int): String? =

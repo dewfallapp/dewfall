@@ -65,4 +65,30 @@ class DownloadFilesTest {
 
         assertEquals(setOf("folder-1", "folder-2"), files.folders().toSet())
     }
+
+    @Test
+    fun `a download's thumbnail lives in its folder, with its part next to it`() {
+        assertEquals(File(root, "f/thumbnail"), files.thumbnail("f"))
+        assertEquals(File(root, "f/thumbnail.part"), files.thumbnailPart("f"))
+    }
+
+    @Test
+    fun `a saved thumbnail is a file named thumbnail one folder under the root`() {
+        assertTrue(files.isThumbnail(files.thumbnail("f")))
+        assertTrue(files.isThumbnail(File(root.path + "/f/thumbnail")))
+    }
+
+    @Test
+    fun `no other file counts as a saved thumbnail`() {
+        assertFalse(files.isThumbnail(File(root, "f/video.mp4")))
+        assertFalse(files.isThumbnail(files.thumbnailPart("f")))
+        assertFalse(files.isThumbnail(File(root, "thumbnail")))
+        assertFalse(files.isThumbnail(File(root, "f/g/thumbnail")))
+        assertFalse(files.isThumbnail(File(root.parentFile, "f/thumbnail")))
+        assertFalse(files.isThumbnail(File("f/thumbnail")))
+        assertFalse(files.isThumbnail(File(root, "f/../f/thumbnail")))
+        assertFalse(files.isThumbnail(File(root, "./f/thumbnail")))
+        assertFalse(files.isThumbnail(File(root, "f/./thumbnail")))
+        assertFalse(files.isThumbnail(File(root, "../" + root.name + "/f/thumbnail")))
+    }
 }

@@ -17,6 +17,8 @@ private class FakeDownloadFolderDao : DownloadFolderDao {
     override fun folderOf(videoId: String) = flowOf("folder-$videoId")
 
     override suspend fun isFolderOwned(folder: String) = folder == "folder-1"
+
+    override fun finishedFolders() = flowOf(listOf("folder-1"))
 }
 
 class RoomDownloadFoldersTest {

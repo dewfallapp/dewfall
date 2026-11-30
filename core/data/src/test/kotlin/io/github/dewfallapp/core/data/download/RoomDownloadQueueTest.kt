@@ -5,6 +5,7 @@ import io.github.dewfallapp.core.database.DownloadEntity
 import io.github.dewfallapp.core.database.DownloadQueueDao
 import io.github.dewfallapp.core.database.DownloadState
 import io.github.dewfallapp.core.model.DownloadFailure
+import io.github.dewfallapp.core.model.Thumbnail
 import io.github.dewfallapp.core.model.VideoId
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -14,6 +15,13 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.test.runTest
 
 private val NOW = Instant.parse("2026-11-26T12:00:00Z")
+
+/** Made-up thumbnail links, never real ones. */
+private val THUMBNAILS =
+    listOf(
+        Thumbnail("https://i.ytimg.com/vi/aaaaaaaaaaa/default.jpg", width = 120, height = 90),
+        Thumbnail("https://i.ytimg.com/vi/aaaaaaaaaaa/hqdefault.jpg", width = 480, height = 360),
+    )
 
 /** Answers claimNext with [next] and queuedStates with [states], and records the writes. */
 private class FakeDownloadQueueDao(
@@ -84,7 +92,7 @@ class RoomDownloadQueueTest {
                     audioBytes = 200,
                     downloadedBytes = 300,
                 )
-                .copy(audioTrack = "en.4", youtubeTries = 2)
+                .copy(audioTrack = "en.4", youtubeTries = 2, thumbnails = THUMBNAILS)
 
         val claimed = queue(FakeDownloadQueueDao(next = row), backgroundScope).claimNext()!!
 
@@ -99,6 +107,7 @@ class RoomDownloadQueueTest {
         )
         assertEquals(300, claimed.downloadedBytes)
         assertEquals(2, claimed.youtubeTries)
+        assertEquals(THUMBNAILS, claimed.thumbnails)
     }
 
     @Test
