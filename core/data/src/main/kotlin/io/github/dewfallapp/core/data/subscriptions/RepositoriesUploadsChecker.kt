@@ -97,17 +97,7 @@ constructor(
     }
 
     override suspend fun runInBackground(): CheckOutcome {
-        var started = false
-        val run =
-            synchronized(lock) {
-                val running = current
-                if (running != null && !running.job.isCancelled) {
-                    running
-                } else {
-                    started = true
-                    launch(resumes = true, userAsked = false)
-                }
-            }
+        val (run, started) = claimForBackground()
         try {
             return run.outcome.await()
         } catch (e: CancellationException) {
@@ -116,6 +106,28 @@ constructor(
             }
             throw e
         }
+    }
+
+    /**
+     * Joins the running check, or starts one, and says whether this call started it. A check that
+     * was cancelled may still have a request and a save in flight, so the background waits for it
+     * to end before it starts another, and only a tap may overlap it.
+     */
+    private suspend fun claimForBackground(): Pair<Run, Boolean> {
+        var claimed: Pair<Run, Boolean>? = null
+        while (claimed == null) {
+            var ending: Job? = null
+            synchronized(lock) {
+                val running = current
+                when {
+                    running == null -> claimed = launch(resumes = true, userAsked = false) to true
+                    running.job.isCancelled -> ending = running.job
+                    else -> claimed = running to false
+                }
+            }
+            ending?.join()
+        }
+        return claimed
     }
 
     /** Starts a check as [current], and shows it running. Called under [lock]. */

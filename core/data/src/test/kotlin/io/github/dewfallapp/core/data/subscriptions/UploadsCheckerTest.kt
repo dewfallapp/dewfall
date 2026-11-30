@@ -25,6 +25,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
@@ -37,6 +38,7 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 
 private val SUBSCRIBED_AT = Instant.parse("2026-11-01T12:00:00Z")
 
@@ -96,6 +98,7 @@ private class CheckedUploads(
     private val answers: Map<ChannelId, YouTubeResult<ChannelUploads>>,
     private val gate: CompletableDeferred<Unit>? = null,
     private val gates: Map<ChannelId, CompletableDeferred<Unit>> = emptyMap(),
+    private val inFlight: CompletableDeferred<Unit>? = null,
 ) : ChannelUploadsRepository {
     val asked = mutableListOf<ChannelId>()
 
@@ -103,6 +106,8 @@ private class CheckedUploads(
         asked += channelId
         gate?.await()
         gates[channelId]?.await()
+        // A request already on the network finishes even when its check is cancelled.
+        inFlight?.let { withContext(NonCancellable) { it.await() } }
         return answers.getValue(channelId)
     }
 }
@@ -152,10 +157,11 @@ private class Setup(
     saveFails: Boolean = false,
     val progress: FakeProgress = FakeProgress(),
     gates: Map<ChannelId, CompletableDeferred<Unit>> = emptyMap(),
+    inFlight: CompletableDeferred<Unit>? = null,
 ) {
     val writes = mutableListOf<String>()
     val lines = mutableListOf<String>()
-    val uploads = CheckedUploads(answers, gate, gates)
+    val uploads = CheckedUploads(answers, gate, gates, inFlight)
     val checker =
         RepositoriesUploadsChecker(
             subscriptions = CheckedSubscriptions(channels, writes, moveFails),
@@ -178,7 +184,19 @@ private fun TestScope.setup(
     saveFails: Boolean = false,
     progress: FakeProgress = FakeProgress(),
     gates: Map<ChannelId, CompletableDeferred<Unit>> = emptyMap(),
-) = Setup(backgroundScope, flowOf(channels), answers, gate, moveFails, saveFails, progress, gates)
+    inFlight: CompletableDeferred<Unit>? = null,
+) =
+    Setup(
+        backgroundScope,
+        flowOf(channels),
+        answers,
+        gate,
+        moveFails,
+        saveFails,
+        progress,
+        gates,
+        inFlight,
+    )
 
 /** Every channel from 1 to [last] answers with its uploads. */
 private fun allOk(last: Int): Map<ChannelId, YouTubeResult<ChannelUploads>> =
@@ -633,6 +651,27 @@ class BackgroundCheckTest {
         runCurrent()
 
         assertEquals(ids(1, 1, 2), s.uploads.asked)
+        assertEquals(UploadsCheck(), s.checker.state.value)
+    }
+
+    @Test
+    fun `a background run after a cancel waits for the cancelled check to end`() = runTest {
+        val inFlight = CompletableDeferred<Unit>()
+        val s = setup(subscribed(1), allOk(1), inFlight = inFlight)
+        val unconfined = UnconfinedTestDispatcher(testScheduler)
+        val first = launch(unconfined) { s.checker.runInBackground() }
+        runCurrent()
+
+        first.cancel()
+        val second = async(unconfined) { s.checker.runInBackground() }
+        runCurrent()
+        assertEquals(ids(1), s.uploads.asked)
+
+        inFlight.complete(Unit)
+        runCurrent()
+
+        assertEquals(CheckOutcome.FINISHED, second.await())
+        assertEquals(ids(1, 1), s.uploads.asked)
         assertEquals(UploadsCheck(), s.checker.state.value)
     }
 

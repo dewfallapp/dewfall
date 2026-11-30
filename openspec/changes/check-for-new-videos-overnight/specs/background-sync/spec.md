@@ -34,7 +34,7 @@ The first check that the app runs by itself SHALL come no sooner than an hour af
 
 #### Scenario: A new install while charging
 - **WHEN** the user installs the app, opens it while the phone charges on Wi-Fi, and doesn't tap "Check for new videos"
-- **THEN** no request leaves the phone in the first hour
+- **THEN** no request leaves the phone in the first hour because of the opening
 
 #### Scenario: Opening the app often
 - **WHEN** the user opens and leaves the app several times a day
