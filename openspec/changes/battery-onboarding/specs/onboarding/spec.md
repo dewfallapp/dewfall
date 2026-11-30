@@ -39,17 +39,21 @@ Onboarding SHALL hold one step, the battery step, with no step counter and no ba
 ### Requirement: The battery step lists what to do in Android's setting
 While Android optimizes or restricts Dewfall's battery use, the battery step SHALL show a card headed "On the next screen" with numbered steps in the words of the phone's Android version, then the note "On some phones the wording is different.", and below the card the buttons "Open battery setting" and "Skip for now".
 
-#### Scenario: Steps on Android 14 or later
-- **WHEN** the battery step shows on Android 14 or later and Dewfall's battery use isn't Unrestricted
+#### Scenario: Steps on Android 15 or later
+- **WHEN** the battery step shows on Android 15 or later and Dewfall's battery use isn't Unrestricted
 - **THEN** the card lists "Tap App battery usage.", "Tap Allow background usage. Tap the words, not the switch." and "Choose Unrestricted.", then the note, above "Open battery setting" and "Skip for now"
 
-#### Scenario: Steps on Android 12 or 13
-- **WHEN** the battery step shows on Android 12 or 13 and Dewfall's battery use isn't Unrestricted
+#### Scenario: Steps on Android 13 or 14
+- **WHEN** the battery step shows on Android 13 or 14 and Dewfall's battery use isn't Unrestricted
+- **THEN** the card lists "Tap App battery usage." and "Choose Unrestricted.", then the note, above the two buttons
+
+#### Scenario: Steps on Android 12
+- **WHEN** the battery step shows on Android 12 or 12L and Dewfall's battery use isn't Unrestricted
 - **THEN** the card lists "Tap Battery." and "Choose Unrestricted.", then the note, above the two buttons
 
 #### Scenario: Steps on Android 10 or 11
 - **WHEN** the battery step shows on Android 10 or 11 and Android optimizes or restricts Dewfall's battery use
-- **THEN** the card lists "Tap Not optimized, then All apps.", "Tap Dewfall." and "Choose Don't optimize, then Done.", then the note, above the two buttons
+- **THEN** the card lists "Tap Not optimized, then All apps.", "Tap Dewfall." and "Choose Don’t optimize, then Done.", then the note, above the two buttons
 
 ### Requirement: "Open battery setting" opens Android's page for Dewfall
 "Open battery setting" SHALL open, in Android's Settings app, the page where the listed steps start: Android's App info page for Dewfall on Android 12 and later, and Android's list of battery optimization on Android 10 and 11. If the phone has no such page, it SHALL open the other one, and if it has neither, the battery step SHALL stay as it is. The app SHALL ask for no permission to do this.
@@ -67,11 +71,15 @@ While Android optimizes or restricts Dewfall's battery use, the battery step SHA
 - **THEN** the battery step stays as it is, and the app doesn't crash
 
 ### Requirement: The battery step shows when Dewfall can run overnight
-The battery step SHALL read Dewfall's battery setting each time it shows, including when the user comes back from Android's Settings app. When Android neither optimizes nor restricts Dewfall's battery use, the step SHALL replace the card of steps with a card that says "Dewfall can run overnight" and "Battery use for Dewfall is set to Unrestricted.", and the two buttons with "Finish". When the setting changes back, the card of steps and its buttons SHALL show again.
+The battery step SHALL read Dewfall's battery setting each time it shows, including when the user comes back from Android's Settings app. When Android neither optimizes nor restricts Dewfall's battery use, the step SHALL replace the card of steps with a card headed "Dewfall can run overnight", with a line in the words of the phone's Android version, and the two buttons with "Finish". When the setting changes back, the card of steps and its buttons SHALL show again.
 
 #### Scenario: Coming back after choosing Unrestricted
-- **WHEN** the user chooses Unrestricted in Android's setting and comes back to the app
-- **THEN** the battery step shows "Dewfall can run overnight" and "Finish"
+- **WHEN** the user chooses Unrestricted in Android's setting on Android 12 or later and comes back to the app
+- **THEN** the battery step shows "Dewfall can run overnight", "Battery use for Dewfall is set to Unrestricted." and "Finish"
+
+#### Scenario: Coming back after choosing Don’t optimize on Android 10 or 11
+- **WHEN** the user chooses Don’t optimize in Android's list on Android 10 or 11 and comes back to the app
+- **THEN** the battery step shows "Dewfall can run overnight", "Android doesn’t optimize Dewfall’s battery use." and "Finish"
 
 #### Scenario: Coming back without changing it
 - **WHEN** the user comes back from Android's Settings app with Dewfall's battery use still optimized or restricted

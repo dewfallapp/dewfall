@@ -18,7 +18,17 @@ What Android offers, read on November 30, 2026 (the proposal names the pages for
 - **No public intent opens the per-app battery page.** `android.provider.Settings` has `ACTION_APPLICATION_DETAILS_SETTINGS` (API 9, App info, `package:` data, no permission), `ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS` (API 23, the list of battery optimization, no input, no permission) and `ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` (API 23, a dialog that needs the REQUEST_IGNORE_BATTERY_OPTIMIZATIONS permission). Both pages "may not exist", so starting them can throw ActivityNotFoundException ([Settings](https://developer.android.com/reference/android/provider/Settings)).
 - **Play's policy** allows the permission only when Doze or App Standby breaks an app's core function, such as chat apps that can't use Firebase Cloud Messaging, safety apps, task automation and device companion apps ([Doze and App Standby](https://developer.android.com/training/monitoring-device-state/doze-standby#exemption-cases)). Overnight downloads run while charging, which lifts Doze and the standby buckets' limits apart from the Restricted bucket's ([App Standby Buckets](https://developer.android.com/topic/performance/appstandby)), so Dewfall doesn't qualify.
 - **Reading the setting.** `PowerManager.isIgnoringBatteryOptimizations(packageName)` (API 23) says whether the app is on the power allowlist, where "the system will not apply most power saving features" ([PowerManager](https://developer.android.com/reference/android/os/PowerManager)). `ActivityManager.isBackgroundRestricted()` (API 28) says whether the user restricted the app, whose jobs and alarms then don't run, "even when the device is charging" ([ActivityManager](https://developer.android.com/reference/android/app/ActivityManager)). Both are on every Android version Dewfall supports, from minSdk 29.
-- **The labels by version.** Pixel's help names "App battery usage" and "Allow background usage" on Android 14 and later ([Pixel help](https://support.google.com/pixelphone/answer/7015477)), and the platform's docs name Unrestricted, Optimized and Restricted on the battery usage page ([Background optimization](https://developer.android.com/topic/performance/background-optimization)). No official page names the Android 12 and 13 path or the Android 10 and 11 list's labels, so tasks.md checks every step's wording on emulators of each version before the strings are final.
+- **The labels by version.** Pixel's help names "App battery usage" and "Allow background usage" ([Pixel help](https://support.google.com/pixelphone/answer/7015477)), and the platform's docs name Unrestricted, Optimized and Restricted on the battery usage page ([Background optimization](https://developer.android.com/topic/performance/background-optimization)). No official page gives each version's path, so it was read on November 30, 2026, on this project's emulators (Google APIs images) and in AOSP's Settings strings:
+
+| Android | App info's entry | What it opens | Source |
+|---|---|---|---|
+| 10 (API 29) | Advanced, then "Battery" | "Battery usage", whose "Battery optimization" opens the list. The list's filter says "Not optimized", with "All apps" in its menu; a tap on an app gives "Optimize" and "Don’t optimize", then "Done" | Dewfall_Pixel_4_API_29_GA |
+| 12L (API 32) | "Battery" | Unrestricted, Optimized, Restricted | Dewfall_Pixel_6_API_32 |
+| 13 (API 33), 14 (API 34) | "App battery usage" | Unrestricted, Optimized, Restricted | Dewfall_Pixel_6_API_33 and _34 |
+| 15 (API 35) | "App battery usage" | "Allow background usage" with a switch | AOSP Settings' strings.xml at android-15.0.0_r1 has `manager_battery_usage_allow_background_usage_title`; android-14.0.0_r1 has no such string. No API 35 emulator here |
+| 16 (API 36), 17 (API 37) | "App battery usage" | "Allow background usage" with a switch. Its words open Optimized and Unrestricted; the switch turns background use off (Restricted) or on (Optimized) | Medium_Phone_API_36.0 and Dewfall_Pixel_6_API_37 |
+
+Android 11 (API 30) has no emulator here; its Settings app shares Android 10's battery optimization list, and the step lists that list's labels for both. Android 12 (API 31) is taken as 12L's.
 
 ## Goals / Non-Goals
 
@@ -42,7 +52,7 @@ What Android offers, read on November 30, 2026 (the proposal names the pages for
 
 Onboarding isn't a screen on the back stack: it stands in front of the whole navigation, navigation bar and mini player included. So `:feature:onboarding-ui` exposes one public composable, `Onboarding(app: @Composable () -> Unit)`, and `DewfallApp` becomes `DewfallTheme { Onboarding { DewfallNavigation() } }`. While onboarding hasn't ended, it draws the battery step; once it has, it draws `app`. Before the first read of the flag it draws only the theme's surface, the launch window's own color ([app-launch spec](../../specs/app-launch/spec.md)), for the few milliseconds the read takes. Its ViewModel lives in the activity's ViewModelStore, through Hilt's default factory, so it survives rotation.
 
-The feature still sees no other feature and no navigation library: `app` is a plain composable slot. Alternatives:
+The feature still sees no other feature and no navigation library: `app` is a plain composable slot. This is a new kind of feature entry point, so AGENTS.md's Modules bullet and docs/architecture.md's navigation section get a sentence for it: onboarding exposes one public composable that wraps `:app`'s whole navigation, navigation bar and mini player included, through a slot, and draws them only once onboarding has ended. Alternatives:
 
 - A NavKey for onboarding on the inbox's back stack. Rejected: the inbox, the navigation bar and the mini player would build under it, and back would show the inbox, which counts as ending onboarding without Finish or Skip.
 - A ViewModel in `:app` that reads the flag and picks the screen. Rejected: AGENTS.md puts every screen's ViewModel in its feature's `-ui` module, and the choice between onboarding and the app is onboarding's own rule.
@@ -68,15 +78,25 @@ A pure function in `-logic`, `batterySetupFor(sdkInt)`, returns the steps to lis
 
 | Android | Steps | Pages, in order |
 |---|---|---|
-| 14 and later (API 34+) | "Tap App battery usage.", "Tap Allow background usage. Tap the words, not the switch.", "Choose Unrestricted." | App info, then the list |
-| 12 and 13 (API 31 to 33) | "Tap Battery.", "Choose Unrestricted." | App info, then the list |
-| 10 and 11 (API 29 and 30) | "Tap Not optimized, then All apps.", "Tap Dewfall.", "Choose Don't optimize, then Done." | the list, then App info |
+| 15 and later (API 35+) | "Tap App battery usage.", "Tap Allow background usage. Tap the words, not the switch.", "Choose Unrestricted." | App info, then the list |
+| 13 and 14 (API 33 and 34) | "Tap App battery usage.", "Choose Unrestricted." | App info, then the list |
+| 12 and 12L (API 31 and 32) | "Tap Battery.", "Choose Unrestricted." | App info, then the list |
+| 10 and 11 (API 29 and 30) | "Tap Not optimized, then All apps.", "Tap Dewfall.", "Choose Don’t optimize, then Done." | the list, then App info |
 
-On Android 10 and 11 App info hides its battery page under Advanced, and the battery entry there opens the same list, so the list comes first. The route starts the first page with `startActivity` and, on ActivityNotFoundException, the next. If none starts, it does nothing, as the spec says. App info gets `package:io.github.dewfallapp` from the context's package name. JVM tests cover the function at each version's edges. The wording is checked on emulators before it is final (tasks 2.2), and tasks.md says what to do if a page reads differently.
+The function also returns which line the done card shows: "Battery use for Dewfall is set to Unrestricted." from Android 12, and "Android doesn’t optimize Dewfall’s battery use." on 10 and 11, whose setting has no Unrestricted. The step texts use the typographic apostrophe, as Android's own "Don’t optimize" does.
+
+On Android 10 and 11 App info hides its battery page under Advanced, and the battery entry there opens the same list, so the list comes first. The route starts the first page with `startActivity` and, on ActivityNotFoundException, the next. If none starts, it does nothing, as the spec says. App info gets `package:io.github.dewfallapp` from the context's package name. JVM tests cover the function at each version's edges: API 29, 30, 31, 32, 33, 34, 35 and 37. The emulator on API 12L shows that the list (`HighPowerApplicationsActivity`) still exists there, so the fallback works from Android 12.
 
 ### Reading the setting
 
-`:core:model` gets `BatteryUse { UNRESTRICTED, OPTIMIZED, RESTRICTED }`. `:core:data` gets `BatteryUseReader` with `read(): BatteryUse` and its implementation, SystemBatteryUseReader: RESTRICTED when `ActivityManager.isBackgroundRestricted()`, else UNRESTRICTED when `PowerManager.isIgnoringBatteryOptimizations(packageName)`, else OPTIMIZED. On Android 12 and later, Unrestricted puts the app on the allowlist and Restricted turns background restriction on; on 10 and 11, "Don't optimize" puts it on the allowlist. The emulator checks in tasks 2.2 confirm each mapping on each version. The step can run overnight when it reads UNRESTRICTED. A Robolectric test covers the three answers with ShadowPowerManager and ShadowActivityManager.
+`:core:model` gets `BatteryUse { UNRESTRICTED, OPTIMIZED, RESTRICTED }` and a pure function, `batteryUseOf(backgroundRestricted, ignoringOptimizations)`: RESTRICTED when restricted, else UNRESTRICTED when ignoring optimizations, else OPTIMIZED. JVM tests cover all four combinations, so the order of the checks is tested. `:core:data` gets `BatteryUseReader` with `read(): BatteryUse` and its implementation, SystemBatteryUseReader, a thin adapter that passes `ActivityManager.isBackgroundRestricted()` and `PowerManager.isIgnoringBatteryOptimizations(packageName)` to that function. It has no unit test: the project runs no Robolectric, as `:core:playback`'s unit tests don't, and adding it would bring a new test dependency that downloads Android's jars while tests run. The emulator checks below and OnboardingTest cover the adapter on real Android.
+
+The emulators showed the mapping on November 30, 2026, with `cmd deviceidle whitelist` for the allowlist and `cmd appops get io.github.dewfallapp RUN_ANY_IN_BACKGROUND` for the restriction:
+
+- Android 12L, 13, 14 and 17: Unrestricted puts the app on the allowlist with RUN_ANY_IN_BACKGROUND allowed; Optimized leaves it off the allowlist, allowed; Restricted (on 17, the switch turned off) leaves it off the allowlist with RUN_ANY_IN_BACKGROUND ignored. On 12L the Settings app writes the choice when the user leaves the page, before they come back to Dewfall.
+- Android 10: "Don’t optimize" puts the app on the allowlist, and it also clears a background restriction that App info's "Background restriction" had turned on, as its own text says: "App will no longer be restricted from using background battery." So the list's steps reach the done card from Restricted too.
+
+The step can run overnight when it reads UNRESTRICTED.
 
 `read()` isn't a suspend function: both calls are short binder calls that apps make on the main thread, and the ViewModel makes it once per resume.
 
@@ -107,5 +127,6 @@ AndroidX DataStore Preferences 1.3.0 ships, is Apache 2.0, and sends nothing any
 - [The steps' wording differs on other brands and future versions] → The note "On some phones the wording is different." stays under every list, docs/breakage.md names the brands' settings, and the emulator checks fix the wording for Pixel-like Android 10 to 17.
 - [The App info page changes its battery entry's name] → The step names the entry as Pixel's help does; a change is a string change, which docs/breakage.md's section points to.
 - [A user who skips never sees the step again until Settings exists] → Answer 2 accepts it; the follow-up issue adds the Settings row.
-- [isIgnoringBatteryOptimizations doesn't match Unrestricted on some phone] → The done card then never shows on that phone, and the user taps "Skip for now", which ends onboarding the same way. The emulator checks confirm the mapping on Android 10, 12L, 14 and 17.
+- [isIgnoringBatteryOptimizations doesn't match Unrestricted on some phone] → The done card then never shows on that phone, and the user taps "Skip for now", which ends onboarding the same way. The emulator checks confirmed the mapping on Android 10, 12L, 13, 14 and 17.
+- [Android 11 and 15 weren't run on an emulator] → Android 11's list is the same Settings screen as 10's, and Android 15's labels come from AOSP's strings at its first release tag. The hand check names both as unchecked on a device.
 - [A new shipped dependency] → DataStore is an AndroidX library from Google, Apache 2.0, already the recommended store; the ADR names it.
