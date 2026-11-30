@@ -5,6 +5,7 @@ import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
+import io.github.dewfallapp.core.data.database.ApplicationScope
 import io.github.dewfallapp.core.data.media.LiveMediaCalls
 import io.github.dewfallapp.core.data.media.ProgressiveMediaCalls
 import io.github.dewfallapp.core.logging.Logger
@@ -15,6 +16,7 @@ import io.github.dewfallapp.core.youtube.StreamLinksRemoteDataSource
 import io.github.dewfallapp.core.youtube.SubtitlesRemoteDataSource
 import io.github.dewfallapp.core.youtube.VideoDetailsRemoteDataSource
 import javax.inject.Singleton
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import okhttp3.Call
 
@@ -41,10 +43,17 @@ interface YouTubeModule {
     @Binds fun bindSubtitles(youTube: NewPipeYouTube): SubtitlesRemoteDataSource
 
     companion object {
+        /**
+         * The layer, with the app's scope for the timer that drops a video page that the details
+         * and stream links calls share, and [ElapsedRealtime], which measures the page's age while
+         * the phone sleeps too.
+         */
         @Provides
         @Singleton
-        fun provideNewPipeYouTube(logger: Logger): NewPipeYouTube =
-            NewPipeYouTube(logger, Dispatchers.IO)
+        fun provideNewPipeYouTube(
+            logger: Logger,
+            @ApplicationScope scope: CoroutineScope,
+        ): NewPipeYouTube = NewPipeYouTube(logger, Dispatchers.IO, scope, ElapsedRealtime)
 
         /**
          * A new client for one progressive format. The player's data source asks for one per media
