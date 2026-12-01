@@ -21,6 +21,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlin.time.Instant
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -144,6 +145,42 @@ private class FakeProgress(
 }
 
 /**
+ * Keeps no picture by itself: it records each channel asked for and each cleanup, in [events] with
+ * the writes and progress saves that came before, and answers from [answers], UNCHANGED by default.
+ * It can hold the keep of the channels in [gates] until each completes, and records a keep that a
+ * cancellation ended.
+ */
+private class CheckedPictures(
+    private val answers: Map<ChannelId, PictureKeep> = emptyMap(),
+    private val gates: Map<ChannelId, CompletableDeferred<Unit>> = emptyMap(),
+) : ChannelPictures {
+    val kept = mutableListOf<ChannelId>()
+    val cancelled = mutableListOf<ChannelId>()
+    val events = mutableListOf<String>()
+    var cleanUps = 0
+
+    /** What [events] notes with each keep and cleanup: the writes and progress so far. */
+    var snapshot: () -> String = { "" }
+
+    override suspend fun keep(channelId: ChannelId): PictureKeep {
+        kept += channelId
+        events += "keep ${channelId.value} after ${snapshot()}"
+        try {
+            gates[channelId]?.await()
+        } catch (e: CancellationException) {
+            cancelled += channelId
+            throw e
+        }
+        return answers[channelId] ?: PictureKeep.UNCHANGED
+    }
+
+    override suspend fun cleanUp() {
+        cleanUps++
+        events += "cleanUp after ${snapshot()}"
+    }
+}
+
+/**
  * One checker with its fakes, the writes in the order they ran, and the log's lines. The checker
  * runs in a SupervisorJob child of [testScope], as DatabaseModule's app-wide scope has a
  * SupervisorJob, so a check that throws reaches its own exception handler.
@@ -158,16 +195,25 @@ private class Setup(
     val progress: FakeProgress = FakeProgress(),
     gates: Map<ChannelId, CompletableDeferred<Unit>> = emptyMap(),
     inFlight: CompletableDeferred<Unit>? = null,
+    val pictures: CheckedPictures = CheckedPictures(),
 ) {
     val writes = mutableListOf<String>()
     val lines = mutableListOf<String>()
     val uploads = CheckedUploads(answers, gate, gates, inFlight)
+
+    init {
+        pictures.snapshot = {
+            "asked=${uploads.asked.size} writes=${writes.size} progress=${progress.saves.size}"
+        }
+    }
+
     val checker =
         RepositoriesUploadsChecker(
             subscriptions = CheckedSubscriptions(channels, writes, moveFails),
             uploads = uploads,
             storedVideos = CheckedStoredVideos(writes, saveFails),
             progress = progress,
+            pictures = pictures,
             externalScope =
                 CoroutineScope(
                     testScope.coroutineContext + SupervisorJob(testScope.coroutineContext[Job]),
@@ -185,6 +231,7 @@ private fun TestScope.setup(
     progress: FakeProgress = FakeProgress(),
     gates: Map<ChannelId, CompletableDeferred<Unit>> = emptyMap(),
     inFlight: CompletableDeferred<Unit>? = null,
+    pictures: CheckedPictures = CheckedPictures(),
 ) =
     Setup(
         backgroundScope,
@@ -196,6 +243,7 @@ private fun TestScope.setup(
         progress,
         gates,
         inFlight,
+        pictures,
     )
 
 /** Every channel from 1 to [last] answers with its uploads. */
@@ -480,7 +528,8 @@ class UploadsCheckerTest {
         assertEquals(
             listOf(
                 "Uploads check started channels=3",
-                "Uploads check stopped saved=1 moved=1 skipped=1 failure=CANT_REACH_YOUTUBE",
+                "Uploads check stopped saved=1 moved=1 skipped=1 pictures=0 " +
+                    "failure=CANT_REACH_YOUTUBE",
             ),
             s.lines,
         )
@@ -496,7 +545,7 @@ class UploadsCheckerTest {
         s.checker.start()
         runCurrent()
 
-        assertEquals("Uploads check ended saved=1 moved=0 skipped=0", s.lines.last())
+        assertEquals("Uploads check ended saved=1 moved=0 skipped=0 pictures=0", s.lines.last())
     }
 }
 
@@ -599,7 +648,7 @@ class BackgroundCheckTest {
         assertEquals(ids(1, 2), s.uploads.asked)
         assertEquals(listOf("save ${id(1).value}"), s.writes)
         assertEquals(UploadsCheck(), s.checker.state.value)
-        assertEquals("Uploads check cancelled saved=1 moved=0 skipped=0", s.lines.last())
+        assertEquals("Uploads check cancelled saved=1 moved=0 skipped=0 pictures=0", s.lines.last())
     }
 
     @Test
@@ -870,5 +919,130 @@ class BackgroundCheckTest {
         assertEquals(CheckOutcome.FINISHED, outcome.await())
         assertEquals(ids(1, 2, 3), s.uploads.asked)
         assertEquals(1, s.lines.count { it.startsWith("Check progress not kept") })
+    }
+}
+
+/** The check keeps each saved channel's picture, as the subscriptions spec says. */
+@OptIn(ExperimentalCoroutinesApi::class)
+class CheckPicturesTest {
+    @Test
+    fun `the check cleans up before its first request, and keeps each saved channel's picture`() =
+        runTest {
+            val pictures = CheckedPictures()
+            val s = setup(subscribed(1, 2), allOk(2), pictures = pictures)
+
+            s.checker.runInBackground()
+
+            assertEquals(1, pictures.cleanUps)
+            assertEquals(ids(1, 2), pictures.kept)
+            assertEquals(
+                listOf(
+                    "cleanUp after asked=0 writes=0 progress=0",
+                    // Each keep comes after its channel's save and its progress.
+                    "keep ${id(1).value} after asked=1 writes=1 progress=1",
+                    "keep ${id(2).value} after asked=2 writes=2 progress=2",
+                ),
+                pictures.events,
+            )
+        }
+
+    @Test
+    fun `a skipped channel, and channels after a stop, have no picture asked for`() = runTest {
+        val pictures = CheckedPictures()
+        val s =
+            setup(
+                subscribed(1, 2, 3, 4),
+                mapOf(
+                    id(1) to ok(1),
+                    id(2) to failed(YouTubeError.CHANNEL_CLOSED),
+                    id(3) to failed(YouTubeError.NETWORK),
+                ),
+                pictures = pictures,
+            )
+
+        s.checker.start()
+        runCurrent()
+
+        assertEquals(ids(1), pictures.kept)
+    }
+
+    @Test
+    fun `a moved channel's picture is kept under the ID YouTube answered for`() = runTest {
+        val pictures = CheckedPictures()
+        val s = setup(subscribed(1), mapOf(id(1) to ok(9)), pictures = pictures)
+
+        s.checker.start()
+        runCurrent()
+
+        assertEquals(ids(9), pictures.kept)
+    }
+
+    @Test
+    fun `an unreachable image host stops the check's later picture requests only`() = runTest {
+        val pictures = CheckedPictures(mapOf(id(1) to PictureKeep.UNREACHABLE))
+        val s = setup(subscribed(1, 2, 3), allOk(3), pictures = pictures)
+
+        val outcome = s.checker.runInBackground()
+
+        assertEquals(CheckOutcome.FINISHED, outcome)
+        assertEquals(ids(1), pictures.kept)
+        assertEquals(ids(1, 2, 3), s.uploads.asked)
+        assertEquals(3, s.writes.size)
+    }
+
+    @Test
+    fun `a refused picture doesn't stop the others`() = runTest {
+        val pictures = CheckedPictures(mapOf(id(1) to PictureKeep.REFUSED))
+        val s = setup(subscribed(1, 2, 3), allOk(3), pictures = pictures)
+
+        assertEquals(CheckOutcome.FINISHED, s.checker.runInBackground())
+
+        assertEquals(ids(1, 2, 3), pictures.kept)
+    }
+
+    @Test
+    fun `the next check asks for pictures again after one couldn't reach the host`() = runTest {
+        val pictures = CheckedPictures(mapOf(id(1) to PictureKeep.UNREACHABLE))
+        val s = setup(subscribed(1, 2), allOk(2), pictures = pictures)
+
+        s.checker.runInBackground()
+        s.checker.runInBackground()
+
+        assertEquals(ids(1, 1), pictures.kept)
+    }
+
+    @Test
+    fun `saved pictures are counted in the log`() = runTest {
+        val pictures =
+            CheckedPictures(mapOf(id(1) to PictureKeep.SAVED, id(3) to PictureKeep.SAVED))
+        val s = setup(subscribed(1, 2, 3), allOk(3), pictures = pictures)
+
+        s.checker.start()
+        runCurrent()
+
+        assertEquals("Uploads check ended saved=3 moved=0 skipped=0 pictures=2", s.lines.last())
+    }
+
+    @Test
+    fun `a run stopped during a picture request goes on after that channel`() = runTest {
+        val hold = CompletableDeferred<Unit>()
+        val pictures = CheckedPictures(gates = mapOf(id(2) to hold))
+        val s = setup(subscribed(1, 2, 3), allOk(3), pictures = pictures)
+
+        val caller = launch { s.checker.runInBackground() }
+        runCurrent()
+        caller.cancel()
+        runCurrent()
+
+        // The picture's request was cancelled, and nothing was asked for after it.
+        assertEquals(ids(2), pictures.cancelled)
+        assertEquals(ids(1, 2), pictures.kept)
+        assertEquals(ids(1, 2), s.uploads.asked)
+        assertEquals(place(2), s.progress.last)
+
+        s.checker.runInBackground()
+
+        assertEquals(ids(1, 2, 3), s.uploads.asked)
+        assertEquals(ids(1, 2, 3), pictures.kept)
     }
 }

@@ -21,7 +21,11 @@ import kotlin.time.Instant
 // only IDs that passed ChannelId's and VideoId's checks are ever written, so reading them back
 // with the constructors can't fail on a row this app wrote.
 
-internal fun ChannelEntity.toSubscribedChannel(): SubscribedChannel =
+/**
+ * The subscription in this row. [picturePath] gives the absolute path of a saved picture's name,
+ * read from the path only, never the disk.
+ */
+internal fun ChannelEntity.toSubscribedChannel(picturePath: (String) -> String): SubscribedChannel =
     SubscribedChannel(
         channel =
             Channel(
@@ -31,12 +35,15 @@ internal fun ChannelEntity.toSubscribedChannel(): SubscribedChannel =
                 description = description,
             ),
         subscribedAt = subscribedAt,
+        savedPicture = pictureFile?.let(picturePath),
     )
 
 /** A row of ChannelDao's channelOverviews: the subscription, and its last upload's time if any. */
-internal fun ChannelOverviewRow.toChannelOverview(): ChannelOverview =
+internal fun ChannelOverviewRow.toChannelOverview(
+    picturePath: (String) -> String,
+): ChannelOverview =
     ChannelOverview(
-        subscription = channel.toSubscribedChannel(),
+        subscription = channel.toSubscribedChannel(picturePath),
         lastUpload =
             lastPublishedAt?.let { instant ->
                 PublishedTime(instant, isApproximate = lastPublishedApproximate ?: false)

@@ -18,30 +18,40 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 
-/** Keeps the subscriptions in the database's `channels` table. */
+/**
+ * Keeps the subscriptions in the database's `channels` table, and gives each the path of its saved
+ * picture in [pictureFiles]. An unsubscribe and a move then delete the pictures that no
+ * subscription names, through [pictures].
+ */
 internal class RoomSubscriptionsRepository
 @Inject
 constructor(
     private val channelDao: ChannelDao,
     private val clock: Clock,
     @ApplicationScope private val externalScope: CoroutineScope,
+    private val pictureFiles: ChannelPictureFiles,
+    private val pictures: ChannelPictures,
 ) : SubscriptionsRepository {
+    private val picturePath: (String) -> String = { name -> pictureFiles.file(name).absolutePath }
+
     override fun subscribedChannels(): Flow<List<SubscribedChannel>> =
         channelDao
             .subscribedChannels()
-            .map { rows -> rows.map { it.toSubscribedChannel() } }
+            .map { rows -> rows.map { it.toSubscribedChannel(picturePath) } }
             .distinctUntilChanged()
 
     override fun channelOverviews(): Flow<List<ChannelOverview>> =
         channelDao
             .channelOverviews()
-            .map { rows -> sortedByName(rows.map { it.toChannelOverview() }, Locale.getDefault()) }
+            .map { rows ->
+                sortedByName(rows.map { it.toChannelOverview(picturePath) }, Locale.getDefault())
+            }
             .distinctUntilChanged()
 
     override fun subscribedChannel(channelId: ChannelId): Flow<SubscribedChannel?> =
         channelDao
             .subscribedChannel(channelId.value)
-            .map { it?.toSubscribedChannel() }
+            .map { it?.toSubscribedChannel(picturePath) }
             .distinctUntilChanged()
 
     override fun isSubscribed(channelId: ChannelId): Flow<Boolean> =
@@ -60,12 +70,22 @@ constructor(
     }
 
     override suspend fun unsubscribe(channelId: ChannelId) {
-        externalScope.async { channelDao.unsubscribe(channelId.value) }.await()
+        externalScope
+            .async {
+                channelDao.unsubscribe(channelId.value)
+                pictures.cleanUp()
+            }
+            .await()
     }
 
     override suspend fun moveSubscription(from: ChannelId, to: Channel) {
         // The DAO keeps the old row's time, so the clock's time here is never saved.
         val row = to.toEntity(subscribedAt = clock.now())
-        externalScope.async { channelDao.moveSubscription(from.value, row) }.await()
+        externalScope
+            .async {
+                channelDao.moveSubscription(from.value, row)
+                pictures.cleanUp()
+            }
+            .await()
     }
 }

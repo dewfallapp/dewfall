@@ -39,6 +39,12 @@ private class Run(
     lateinit var job: Job
     val tally = CheckTally()
     var failure: UploadsCheckFailure? = null
+
+    /**
+     * Set once a picture's request couldn't reach the image host, after which the check asks for no
+     * more pictures. Read and written only by the check's own coroutine.
+     */
+    var picturesOff = false
     val outcome = CompletableDeferred<CheckOutcome>()
 
     /** Set under the lock when a check that started after the first channel won't go back to it. */
@@ -70,6 +76,7 @@ constructor(
     private val uploads: ChannelUploadsRepository,
     private val storedVideos: StoredVideosRepository,
     private val progress: CheckProgress,
+    private val pictures: ChannelPictures,
     @ApplicationScope private val externalScope: CoroutineScope,
     logger: Logger,
 ) : UploadsChecker {
@@ -175,6 +182,7 @@ constructor(
     private suspend fun check(run: Run): UploadsCheckFailure? {
         val channels = subscriptions.subscribedChannels().first()
         log.info("Uploads check started", LogField.count("channels", channels.size))
+        pictures.cleanUp()
         val from =
             if (run.resumes) startAfter(kept(null) { progress.lastAnswered() }, channels) else 0
         if (from > 0) log.info("Uploads check goes on", LogField.count("from", from))
@@ -205,7 +213,9 @@ constructor(
     /**
      * Asks for each of [channels] in turn, and saves the answers. Returns why the check stops, or
      * null when it went through them. With [savesProgress], it records each channel whose answer it
-     * kept, a saved upload or an error about that channel, under the ID that stays subscribed.
+     * kept, a saved upload or an error about that channel, under the ID that stays subscribed. Then
+     * it keeps a saved channel's picture, after the progress, so a run stopped during the picture's
+     * request goes on after that channel.
      */
     private suspend fun checkChannels(
         channels: List<SubscribedChannel>,
@@ -224,6 +234,7 @@ constructor(
                     run.tally.onSaved(wasMoved = save(asked, result.value))
                     val place = CheckPlace(got, result.value.channel.name)
                     if (savesProgress) kept(Unit) { progress.save(place) }
+                    keepPicture(pictures, run, got)
                 }
                 is YouTubeResult.Failure -> {
                     val stop = run.tally.onFailed(result.error)
@@ -264,6 +275,7 @@ constructor(
                 LogField.count("saved", tally.saved),
                 LogField.count("moved", tally.moved),
                 LogField.count("skipped", tally.skipped),
+                LogField.count("pictures", tally.pictures),
             )
         when {
             outcome == CheckOutcome.STOPPED -> log.info("Uploads check cancelled", *counts)
@@ -329,3 +341,19 @@ private fun UploadsCheckFailure?.toOutcome(): CheckOutcome =
         UploadsCheckFailure.CANT_REACH_YOUTUBE -> CheckOutcome.CANT_REACH_YOUTUBE
         UploadsCheckFailure.YOUTUBE_NOT_LOADING -> CheckOutcome.YOUTUBE_NOT_LOADING
     }
+
+/**
+ * Keeps the picture of the channel with [id] through [pictures], unless an earlier picture's
+ * request in [run] couldn't reach the image host. A picture that isn't saved changes nothing else.
+ * See the subscriptions spec's "A check stops asking for pictures when the image host can't be
+ * reached".
+ */
+private suspend fun keepPicture(pictures: ChannelPictures, run: Run, id: ChannelId) {
+    if (run.picturesOff) return
+    when (pictures.keep(id)) {
+        PictureKeep.SAVED -> run.tally.onPictureSaved()
+        PictureKeep.UNREACHABLE -> run.picturesOff = true
+        PictureKeep.UNCHANGED,
+        PictureKeep.REFUSED -> Unit
+    }
+}

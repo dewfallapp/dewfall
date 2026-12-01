@@ -33,6 +33,21 @@ fun savedThumbnailWidthPx(density: Float): Int =
     imageWidthPx(VIDEO_ROW_THUMBNAIL_WIDTH_DP, MAX_FONT_SCALE, density)
 
 /**
+ * The width of a channel's emblem on an inbox card and in a Channels screen row, at the default
+ * font size, in dp, as in the "Inbox" and "Channels" frames. The emblem grows with the font size.
+ * The screens draw it, and a check saves a subscribed channel's picture for it.
+ */
+const val CHANNEL_CARD_EMBLEM_DP = 40f
+
+/**
+ * The width in pixels that a subscribed channel's saved picture is picked for, on a screen of
+ * [density] pixels per dp: a card's emblem at the largest font scale. YouTube may give no size that
+ * wide, and then the widest is saved. See openspec/specs/subscriptions/spec.md.
+ */
+fun savedChannelPictureWidthPx(density: Float): Int =
+    imageWidthPx(CHANNEL_CARD_EMBLEM_DP, MAX_FONT_SCALE, density)
+
+/**
  * The size of an image to load into a space [widthPx] pixels wide: the smallest size with a width
  * that is at least [widthPx] wide, or the widest when none is. Sizes whose width YouTube didn't
  * give count only when no size has a width, and then the first of them is the one. Null for an

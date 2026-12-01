@@ -210,4 +210,79 @@ class ChannelDaoTest {
 
         assertEquals(CHANNEL_A, database.videoDao().video(kept)?.channelId)
     }
+
+    @Test
+    fun aNewSubscriptionHasNoSavedPicture() = runTest {
+        channels.subscribe(channel())
+
+        val row = channels.channel(CHANNEL_A)
+        assertNull(row?.pictureFile)
+        assertNull(row?.pictureLink)
+        assertEquals(emptyList(), channels.pictureFiles())
+    }
+
+    @Test
+    fun setPictureRecordsTheFileAndLinkAndKeepsTheRest() = runTest {
+        channels.subscribe(channel())
+
+        assertEquals(1, channels.setPicture(CHANNEL_A, PICTURE_FILE, PICTURE_LINK))
+
+        assertEquals(
+            channel().copy(pictureFile = PICTURE_FILE, pictureLink = PICTURE_LINK),
+            channels.channel(CHANNEL_A),
+        )
+        assertEquals(listOf(PICTURE_FILE), channels.pictureFiles())
+    }
+
+    @Test
+    fun setPictureChangesNothingForAChannelNotSubscribed() = runTest {
+        channels.subscribe(channel(id = CHANNEL_A))
+
+        assertEquals(0, channels.setPicture(CHANNEL_B, PICTURE_FILE, PICTURE_LINK))
+
+        assertNull(channels.channel(CHANNEL_B))
+        assertEquals(emptyList(), channels.pictureFiles())
+    }
+
+    @Test
+    fun savingUploadsKeepsTheSavedPicture() = runTest {
+        channels.subscribe(channel())
+        channels.setPicture(CHANNEL_A, PICTURE_FILE, PICTURE_LINK)
+
+        database
+            .videoDao()
+            .saveChannelUploads(details(name = "New name"), listed(TUESDAY, video(videoId(1))))
+
+        val row = channels.channel(CHANNEL_A)
+        assertEquals("New name", row?.name)
+        assertEquals(PICTURE_FILE, row?.pictureFile)
+        assertEquals(PICTURE_LINK, row?.pictureLink)
+    }
+
+    @Test
+    fun unsubscribingDropsTheSavedPictureFromTheNames() = runTest {
+        channels.subscribe(channel(id = CHANNEL_A))
+        channels.subscribe(channel(id = CHANNEL_B))
+        channels.setPicture(CHANNEL_A, PICTURE_FILE, PICTURE_LINK)
+        channels.setPicture(CHANNEL_B, OTHER_PICTURE_FILE, PICTURE_LINK)
+
+        channels.unsubscribe(CHANNEL_A)
+
+        assertEquals(listOf(OTHER_PICTURE_FILE), channels.pictureFiles())
+    }
+
+    @Test
+    fun aMovedSubscriptionStartsWithNoSavedPicture() = runTest {
+        channels.subscribe(channel(id = CHANNEL_A))
+        channels.setPicture(CHANNEL_A, PICTURE_FILE, PICTURE_LINK)
+
+        channels.moveSubscription(CHANNEL_A, channel(id = CHANNEL_B, subscribedAt = WEDNESDAY))
+
+        assertNull(channels.channel(CHANNEL_B)?.pictureFile)
+        assertEquals(emptyList(), channels.pictureFiles())
+    }
 }
+
+private const val PICTURE_FILE = "0b4f5c1e-7d2a-4f6b-9c3d-2e1f0a9b8c7d"
+private const val OTHER_PICTURE_FILE = "1c5a6d2f-8e3b-4a7c-8d4e-3f2a1b0c9d8e"
+private const val PICTURE_LINK = "https://yt3.example.invalid/a=s160"

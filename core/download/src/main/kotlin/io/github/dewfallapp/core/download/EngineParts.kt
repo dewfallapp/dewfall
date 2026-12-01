@@ -77,7 +77,7 @@ internal class StorageFreeSpace @Inject constructor(@ApplicationContext context:
     override fun usableBytes(folder: File): Long = folder.usableSpace
 }
 
-/** The screen's density, which picks the size of a download's saved thumbnail. */
+/** The screen's density, which picks the size of a saved thumbnail or channel picture. */
 internal fun interface ScreenDensity {
     /** Pixels per dp. */
     fun density(): Float

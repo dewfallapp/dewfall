@@ -14,4 +14,10 @@ data class SubscribedChannel(
     val channel: Channel,
     /** When the user subscribed. Subscribing again keeps the first time. */
     val subscribedAt: Instant,
+    /**
+     * The absolute path of the channel's picture that a check saved on the phone, or null while
+     * none is saved. The file may be missing, so a screen falls back to [Channel.avatars]. A
+     * String, which Compose treats as stable. See openspec/specs/subscriptions/spec.md.
+     */
+    val savedPicture: String? = null,
 )

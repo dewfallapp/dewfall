@@ -10,7 +10,8 @@ import kotlin.time.Instant
 
 /**
  * A channel the user subscribes to. A row exists only while the user is subscribed. The ID, name,
- * description and avatar links are user data, and so is toString, so never log a row. See ADR 0007.
+ * description, avatar links and saved picture are user data, and so is toString, so never log a
+ * row. See ADR 0007.
  */
 @Entity(tableName = "channels")
 data class ChannelEntity(
@@ -19,6 +20,13 @@ data class ChannelEntity(
     val description: String,
     val avatars: List<Thumbnail>,
     @ColumnInfo(name = "subscribed_at") val subscribedAt: Instant,
+    /**
+     * The name of the channel's picture that a check saved, a random UUID with no extension, or
+     * null while none is saved. A new subscription has none. See ChannelDao.setPicture.
+     */
+    @ColumnInfo(name = "picture_file") val pictureFile: String? = null,
+    /** The link [pictureFile] was saved from, or null while none is saved. */
+    @ColumnInfo(name = "picture_link") val pictureLink: String? = null,
 )
 
 /**
