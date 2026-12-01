@@ -28,7 +28,7 @@ One pull request on branch `feat/63-storage-limit`. It closes #63 and archives t
 
 ## 4. Checks
 
-- [ ] 4.1 Run every check of the pull request workflow: `./gradlew spotlessCheck detekt lint test testDebugScreenshotTestDefaultTestSuite assembleDebug` and `python3 scripts/scan_screenshot_tests.py`; verify all pass
+- [x] 4.1 Run every check of the pull request workflow: `./gradlew spotlessCheck detekt lint test testDebugScreenshotTestDefaultTestSuite assembleDebug` and `python3 scripts/scan_screenshot_tests.py`; verify all pass
 
 ## Workflow follow-up
 
