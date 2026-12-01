@@ -69,6 +69,7 @@ SubscribedChannel gets `savedPicture: String?`, the file's absolute path, which 
 - [A user's check on mobile data now also fetches pictures] → only for channels whose picture changed or isn't saved, a few kilobytes each. The cards would load the same pictures as they show.
 - [A check takes longer by one image request per new picture] → the request has a 30-second limit, most answers come in well under a second, and after the first check few channels need one.
 - [The schema changes while other branches may change it too] → the database stays at version 1, and the branch that merges second rebases and lets the build write the schema file again.
+- [The Downloads screen's space total counts saved thumbnails but not saved channel pictures, and #63's storage limit measures with that total] → the pictures aren't downloads, and the folder holds one picture per subscribed channel, a few kilobytes each, so even hundreds of channels add well under the rounding of the total.
 - [The user makes the display size larger after a save] → the picture was picked for twice the default font size, which leaves room, and it still fills its circle.
 
 ## Migration Plan

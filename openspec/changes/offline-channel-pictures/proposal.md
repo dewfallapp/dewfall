@@ -41,3 +41,7 @@ None.
 - `:feature:inbox-logic`, `:feature:inbox-ui`, `:feature:channels-ui`: pass the saved picture to the emblem.
 - No new dependency.
 - Docs: ADR 0011 note, docs/architecture.md, PRIVACY.md, docs/testing.md, AGENTS.md (what the fake image calls answer), docs/roadmap.md.
+
+## The maintainer's answers
+
+Answered by the coordinating session under the maintainer's delegation of December 1, 2026, given on December 2, 2026, in a cross-session message: "#297 (OpenSpec change offline-channel-pictures, commit d81bb5c1): approve?" Answer: "Approved." This is the approval that AGENTS.md's "Spec first" asks for. Its note that saved channel pictures don't count in the Downloads screen's space total is in design.md's Risks.
