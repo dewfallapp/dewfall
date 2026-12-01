@@ -230,9 +230,8 @@ class DownloadsScreenTest {
         // What a screen reader reads: the heading and the amount against the default limit, in
         // words, in one node, whose description says them, with no message, because the space is
         // below the limit.
-        waitFor(
-            hasText(storage) and hasText(shown) and hasContentDescription(spoken, substring = true),
-        )
+        val card = context.getString(DownloadsR.string.downloads_storage_card, storage, spoken)
+        waitFor(hasText(storage) and hasText(shown) and hasContentDescription(card))
         compose.onNode(hasText(raiseLimit)).assertDoesNotExist()
     }
 
@@ -242,6 +241,19 @@ class DownloadsScreenTest {
         keep(TestVideo.summary, DownloadState.DOWNLOADED, recordedBytes = 10_000_000_000)
         openDownloads()
         waitFor(hasText(limitReached, substring = true))
+        // What a screen reader reads at the limit: the heading, the amount in words and the
+        // message, as the card's one description, and "Raise limit" as a control of its own.
+        val amount = context.getString(CoreUiR.string.core_ui_size_gb, numberText(10))
+        val spoken = context.getString(DownloadsR.string.downloads_storage_spoken, amount, amount)
+        val card =
+            context.getString(
+                DownloadsR.string.downloads_storage_card_full,
+                storage,
+                spoken,
+                limitReached,
+            )
+        waitFor(hasContentDescription(card))
+        compose.onNode(hasText(raiseLimit) and hasClickAction()).assert(!hasText(storage))
 
         compose.onNode(hasText(raiseLimit) and hasClickAction()).performClick()
 
