@@ -62,7 +62,11 @@ The third plan check found two things that the approved answers don't match:
 
 The scenario "Between two files of a download" now has the user lower the limit meanwhile, because downloads run one at a time, so no download of the user's can grow during it.
 
-## Questions after approval
+## Answers after approval
 
-6. The scenario "A file whose size YouTube doesn't give" becomes: "WHEN a download that the app started by itself has a file whose size YouTube didn't give, and the space left under the limit is 25 MB, THEN it writes that file in parts of at most about 10 MB while the next part still fits, keeps what it wrote, and waits for space before a part that could take the space past the limit." Approve? Recommended: yes.
-7. Until #310 lands, a download of the app's own that waits for space while the space is still below the limit, because its rest doesn't fit, goes untold: the card speaks only at or above the limit. That bends ADR 0005's "never fails silently" for that time, and ADR 0005's note says so. Accept it, with #310 in Phase 7 before release? Recommended: yes, and #60 may merge before #310.
+Answered by the coordinating session under the maintainer's delegation of December 1, 2026, on December 2, 2026, in a cross-session message, about this change at 9af8ef62.
+
+6. Question: "The scenario "A file whose size YouTube doesn't give" becomes: "WHEN a download that the app started by itself has a file whose size YouTube didn't give, and the space left under the limit is 25 MB, THEN it writes that file in parts of at most about 10 MB while the next part still fits, keeps what it wrote, and waits for space before a part that could take the space past the limit." Approve? Recommended: yes." Answer: "Yes, approve: a file of unknown size is written in parts of at most about 10 MB while the next part fits, and waits before a part that could pass the limit."
+7. Question: "Until #310 lands, a download of the app's own that waits for space while the space is still below the limit, because its rest doesn't fit, goes untold: the card speaks only at or above the limit. That bends ADR 0005's "never fails silently" for that time, and ADR 0005's note says so. Accept it, with #310 in Phase 7 before release? Recommended: yes, and #60 may merge before #310." Answer: "Yes, accept as a stopgap: until #310, a download waiting for space below the limit goes untold, ADR 0005's note says so, #310 stays in Phase 7 and must merge before any release, and #60 may merge before #310."
+
+The coordinating session added that the "Between two files" rewording needs no approval, and that #310 now also tells the user when a download of the app's own waits for space below the limit.
