@@ -128,6 +128,7 @@ class DataStoreStorageLimitRepositoryTest {
 
         assertEquals(StorageLimit.DEFAULT, repository.limit.first())
         assertEquals(null, repository.limitForDownloads.first())
+        assertTrue(lines.isNotEmpty())
         assertTrue(lines.all { it.startsWith("Settings unreadable, storage limit read again") })
     }
 

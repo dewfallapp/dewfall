@@ -157,19 +157,32 @@ internal class StorageLimitRunTest : RunnerFixture() {
     }
 
     @Test
-    fun `a wait keeps the bytes and the tries`() = runTest {
+    fun `a wait keeps the download's tries`() = runTest {
+        queue.add(FakeRow(FIRST, FIRST.value + "-folder", youtubeTries = 2, byApp = true))
+        room = whole - 1
+
+        run()
+
+        assertEquals(QueueState.WAITING, queue.row(FIRST).state)
+        assertEquals(2, queue.row(FIRST).youtubeTries)
+    }
+
+    @Test
+    fun `the next run goes on from the part a wait kept`() = runTest {
+        val media = FakeMedia(video)
+        routed = media(1, video = media)
         room = whole
         waiting(FIRST, byApp = true)
         runner().run { progress ->
             reports += progress
             if (progress.downloadedBytes >= RANGE) room = 0
         }
-        val kept = videoPart().length()
+        assertEquals(RANGE, videoPart().length())
 
         room = whole
         assertEquals(RunOutcome.DONE, run())
 
         assertEquals(QueueState.DOWNLOADED, queue.row(FIRST).state)
-        assertTrue(kept >= RANGE)
+        assertEquals("bytes=$RANGE-${2 * RANGE - 1}", media.ranges[1])
     }
 }

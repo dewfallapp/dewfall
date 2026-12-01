@@ -23,7 +23,7 @@ Left for other changes:
 
 ### New Capabilities
 
-- `settings`: the Settings screen, what it shows and how the user changes a setting there. Today its "Overnight downloads" card and the storage limit. The roadmap's list of spec areas has no settings area, because it lists areas of behavior, not screens. The Settings screen gathers settings from several areas, and its own behavior, the card, the rows and the dialog, fits none of them, as list-images, also outside the list, doesn't. Each setting's effect stays in its own area's spec, such as the limit's in downloads.
+- `settings`: the Settings screen, what it shows and how the user changes a setting there. Today its "Overnight downloads" card and the storage limit. The roadmap's list of spec areas had no settings area. The Settings screen gathers settings from several areas, and its own behavior, the card, the rows and the dialog, fits none of them, so it gets an area of its own, which this change adds to the roadmap's list. Each setting's effect stays in its own area's spec, such as the limit's in downloads.
 
 ### Modified Capabilities
 
