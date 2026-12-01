@@ -80,6 +80,11 @@ include(":feature:player-logic")
 
 include(":feature:player-ui")
 
+// The Settings screen, the navigation bar's fourth destination. See the settings spec in openspec/.
+include(":feature:settings-logic")
+
+include(":feature:settings-ui")
+
 include(":feature:takeout-import-logic")
 
 include(":feature:takeout-import-ui")
