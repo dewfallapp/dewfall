@@ -57,3 +57,11 @@ Answered by the coordinating session under the maintainer's delegation of Decemb
 > - Your message says the worktree is 281-swipe-background-worker-77d916. That's the folder of the archived #299 session. Make sure you're working in your own worktree, and don't delete that folder without telling me.
 
 This is the approval that AGENTS.md's "Spec first" asks for. Its first note is in design.md's Risks. Its second was answered in a cross-session reply: the folder is the one the app gave this session, on its own branch, and the coordinating session answered "stay where you are".
+
+The maintainer subagent's plan check then asked for two spec text changes. Answered by the coordinating session under the maintainer's delegation of December 1, 2026, given on December 2, 2026, in a cross-session message, to the question "#297 (offline-channel-pictures, commit dea95d43): approve two spec text changes from the maintainer subagent's plan check? 1. New subscriptions requirement "A check stops asking for pictures when the image host can't be reached" ... 2. "The inbox keeps videos private": same meaning, split into shorter sentences". Its answer, word for word:
+
+> #297: both spec text changes at dea95d43 are approved. Answered by the coordinating session under the maintainer's delegation of December 2, 2026... correction: under the maintainer's delegation of December 1, 2026 (that is the marking to quote).
+>
+> Quote: Q "#297 (offline-channel-pictures, commit dea95d43): approve two spec text changes from the maintainer subagent's plan check? 1. "A check stops asking for pictures when the image host can't be reached" 2. "The inbox keeps videos private" split into shorter sentences" A "Approved." December 2, 2026, cross-session message from the coordinating session.
+>
+> I read the diff. Item 1 only sends fewer requests. Item 2 has the same meaning. Moving the picture request after the progress save is fine as a design change.
