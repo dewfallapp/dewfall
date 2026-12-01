@@ -120,4 +120,26 @@ internal class DownloadRunState @Inject constructor() {
      * hand-back. See ADR 0010's note of November 28, 2026.
      */
     @Volatile var backupRun = false
+
+    /**
+     * Whether a run of the download job service is registered, from its start until after its
+     * `finished` has armed or cancelled the check alarm, which is later than the phase's end.
+     * JobRuns sets it on the main thread, and DownloadCheckReceiver reads it, so a check that goes
+     * off in between doesn't replace the run's own check. See ADR 0010's note on #299.
+     */
+    @Volatile var jobRunRegistered = false
+
+    /** Held for every change of the check alarm, with the two fields below. */
+    val checkLock = Any()
+
+    /**
+     * Moves with every arm and cancel of the check alarm in this process, and each arm puts it in
+     * the alarm's extras, so a change never undoes a newer one. Every compare and change happens
+     * under [checkLock]; a run reads it without the lock as it starts. It starts from the clock, so
+     * another process's generations don't meet this one's. See ADR 0010's note on #299.
+     */
+    @Volatile var checkGeneration = System.nanoTime()
+
+    /** Whether this process has armed or cancelled the check alarm, under [checkLock]. */
+    var checkArmedHere = false
 }

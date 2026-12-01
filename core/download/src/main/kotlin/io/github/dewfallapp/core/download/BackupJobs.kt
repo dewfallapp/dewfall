@@ -1,17 +1,22 @@
 package io.github.dewfallapp.core.download
 
+import android.app.AlarmManager
+import android.app.PendingIntent
 import android.app.job.JobInfo
 import android.app.job.JobParameters
 import android.app.job.JobScheduler
 import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
 import android.os.Build
+import android.os.SystemClock
 import androidx.annotation.RequiresApi
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
@@ -40,23 +45,59 @@ internal val BACKUP_DELAY: Duration = BACKOFF_SECONDS.seconds
 internal val BACKUP_REARM: Duration = 10.seconds
 
 /**
- * The check job, which a run that asks to run again schedules so that JobScheduler sets the delay
- * alarm it skips for the rescheduled job, on Android 14 and later. It does nothing when it starts.
- * It sits below WorkManager's range of job IDs too. See ADR 0010's note on #284.
+ * The nudge job, which the check alarm's receiver schedules with a delay and cancels at once, on
+ * Android 14 and later. The cancel makes JobScheduler look at every job that waits on a delay and
+ * start the ones whose delay has passed. It sits below WorkManager's range of job IDs too. See ADR
+ * 0010's notes on #284 and #299.
  */
-internal const val CHECK_JOB_ID = 57
+internal const val NUDGE_JOB_ID = 57
 
 /**
- * How long after its arm the check job may start: long enough that JobScheduler has rescheduled the
- * job that asked to run again by the time its alarm goes off, and shorter than the first backoff.
+ * The nudge job's delay. Any delay makes JobScheduler track the job until the cancel; a short one
+ * means that a nudge whose cancel failed starts soon, does nothing, and its alarm makes
+ * JobScheduler look again, as #284's check job did.
  */
-internal val CHECK_DELAY: Duration = 5.seconds
+internal val NUDGE_DELAY: Duration = BACKOFF_SECONDS.seconds
+
+/** How long after a backoff of JobScheduler's would end the check alarm goes off. */
+internal val CHECK_MARGIN: Duration = 5.seconds
+
+/** The longest wait between checks: JobScheduler's longest backoff. */
+internal val MAX_CHECK_DELAY: Duration = JobInfo.MAX_BACKOFF_DELAY_MILLIS.milliseconds
+
+/** The check alarm's PendingIntent request code. Only the app's own receiver gets it. */
+internal const val CHECK_REQUEST_CODE = 57
+
+/** The check alarm's extra that says which check in a row it is, from 0. */
+internal const val CHECK_STEP = "step"
+
+/** The check alarm's extra with the generation of the arm that set it. See DownloadRunState. */
+internal const val CHECK_GENERATION = "generation"
+
+/** Past this many doublings the delay is far beyond [MAX_CHECK_DELAY], with no overflow. */
+private const val MAX_CHECK_DOUBLINGS = 20
+
+/**
+ * How long after its arm check [step] goes off. Check 0, which a run that asks to run again arms,
+ * comes [CHECK_MARGIN] after JobScheduler's first backoff of 30 seconds, and each next check comes
+ * after the next backoff's length, which doubles, up to [MAX_CHECK_DELAY]. So after a run's end the
+ * checks come 35 s, 65 s, 125 s and so on later, each just after a backoff that JobScheduler may
+ * have chosen. See ADR 0010's note on #299.
+ */
+internal fun checkDelay(step: Int): Duration {
+    if (step <= 0) return BACKOFF_SECONDS.seconds + CHECK_MARGIN
+    val doublings = (step - 1).coerceAtMost(MAX_CHECK_DOUBLINGS)
+    return (BACKOFF_SECONDS shl doublings).seconds.coerceAtMost(MAX_CHECK_DELAY)
+}
 
 /** The backup that a run of the job with [jobId] keeps armed. */
 internal fun backupFor(jobId: Int): Int =
     if (jobId == FIRST_BACKUP_JOB_ID) SECOND_BACKUP_JOB_ID else FIRST_BACKUP_JOB_ID
 
-/** The backup jobs, the check job, and the queue's own job when a backup run finished its work. */
+/**
+ * The backup jobs, the check alarm and its nudge, and the queue's own job when a backup run
+ * finished its work.
+ */
 internal interface BackupJobs {
     /** Whether backup jobs exist here, on Android 14 and later. */
     val available: Boolean
@@ -68,10 +109,20 @@ internal interface BackupJobs {
     fun arm(id: Int): Boolean
 
     /**
-     * Schedules the check job to start [CHECK_DELAY] from now, replacing one that waits, and says
-     * whether JobScheduler accepted it. It never throws.
+     * Sets the check alarm to go off [checkDelay] of [step] from now, as check [step] of
+     * [generation], replacing the one that waits, and says whether AlarmManager took it. It never
+     * throws. Call it through CheckAlarm.kt's functions, which hold the check lock.
      */
-    fun armCheck(): Boolean
+    fun armCheck(step: Int, generation: Long): Boolean
+
+    /** Cancels the check alarm, if one waits. It never throws. */
+    fun cancelCheck()
+
+    /**
+     * Schedules the nudge job and cancels it at once, which makes JobScheduler start every job
+     * whose delay has passed, and says whether both worked. It never throws.
+     */
+    fun nudge(): Boolean
 
     /** Cancels backup [id], and stops it if it runs. */
     fun disarm(id: Int)
@@ -100,6 +151,7 @@ internal class JobSchedulerBackups
 @Inject
 constructor(@ApplicationContext private val context: Context) : BackupJobs {
     private val scheduler = context.getSystemService(JobScheduler::class.java)
+    private val alarms = context.getSystemService(AlarmManager::class.java)
 
     override val available = true
 
@@ -118,25 +170,88 @@ constructor(@ApplicationContext private val context: Context) : BackupJobs {
     }
 
     /**
-     * A plain job with only its delay, so that it is ready but for its delay even while the phone
-     * is offline, and JobScheduler sets an alarm for it. PRIORITY_HIGH, as the backups have.
+     * An inexact, non-wakeup alarm, which needs no permission, so it goes off only while the phone
+     * is awake and AlarmManager may deliver it late: AOSP's AlarmManagerService allows up to 75% of
+     * its delay, and Android's docs promise only within an hour on Android 12 and later, with no
+     * bound under battery saver or in Doze. FLAG_UPDATE_CURRENT makes a new arm replace the step
+     * and the generation in the PendingIntent's extras, which two arms that differ only in their
+     * extras share; the generation's check depends on it.
      */
     @Suppress("TooGenericExceptionCaught")
-    override fun armCheck(): Boolean {
-        val job =
-            JobInfo.Builder(CHECK_JOB_ID, ComponentName(context, DownloadJobService::class.java))
-                .setMinimumLatency(CHECK_DELAY.inWholeMilliseconds)
-                .setPriority(JobInfo.PRIORITY_HIGH)
-                .build()
-        return try {
-            scheduler.schedule(job) == JobScheduler.RESULT_SUCCESS
+    override fun armCheck(step: Int, generation: Long): Boolean =
+        try {
+            val intent =
+                checkNotNull(
+                    PendingIntent.getBroadcast(
+                        context,
+                        CHECK_REQUEST_CODE,
+                        checkIntent()
+                            .putExtra(CHECK_STEP, step)
+                            .putExtra(CHECK_GENERATION, generation),
+                        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                    ),
+                )
+            alarms.set(
+                AlarmManager.ELAPSED_REALTIME,
+                SystemClock.elapsedRealtime() + checkDelay(step).inWholeMilliseconds,
+                intent,
+            )
+            true
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
-            // Such as IllegalStateException at the app's limit of scheduled jobs.
+            // Such as IllegalStateException at the app's limit of alarms.
             false
         }
+
+    /**
+     * Cancels the alarm and then its PendingIntent, because neither AlarmManager's cancel nor a
+     * delivered alarm ends the token.
+     */
+    @Suppress("TooGenericExceptionCaught")
+    override fun cancelCheck() {
+        try {
+            val intent =
+                PendingIntent.getBroadcast(
+                    context,
+                    CHECK_REQUEST_CODE,
+                    checkIntent(),
+                    PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE,
+                ) ?: return
+            alarms.cancel(intent)
+            intent.cancel()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // The alarm goes off, finds nothing waiting and arms no other.
+        }
     }
+
+    /**
+     * A plain job with only a delay, which JobScheduler tracks until the cancel, whose stop of the
+     * tracking makes it scan every job that waits on a delay. PRIORITY_HIGH, as the backups have.
+     */
+    @Suppress("TooGenericExceptionCaught")
+    override fun nudge(): Boolean =
+        try {
+            val job =
+                JobInfo.Builder(
+                        NUDGE_JOB_ID,
+                        ComponentName(context, DownloadJobService::class.java),
+                    )
+                    .setMinimumLatency(NUDGE_DELAY.inWholeMilliseconds)
+                    .setPriority(JobInfo.PRIORITY_HIGH)
+                    .build()
+            val scheduled = scheduler.schedule(job) == JobScheduler.RESULT_SUCCESS
+            if (scheduled) scheduler.cancel(NUDGE_JOB_ID)
+            scheduled
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            false
+        }
+
+    private fun checkIntent() = Intent(context, DownloadCheckReceiver::class.java)
 
     override fun disarm(id: Int) {
         scheduler.cancel(id)
@@ -159,7 +274,11 @@ internal object NoBackups : BackupJobs {
 
     override fun arm(id: Int) = false
 
-    override fun armCheck() = false
+    override fun armCheck(step: Int, generation: Long) = false
+
+    override fun cancelCheck() = Unit
+
+    override fun nudge() = false
 
     override fun disarm(id: Int) = Unit
 
@@ -234,6 +353,7 @@ internal class JobRuns(
      */
     fun startQueueJob() {
         registered += QUEUE_JOB_ID
+        runState.jobRunRegistered = true
         runState.backupRun = false
     }
 
@@ -276,6 +396,7 @@ internal class JobRuns(
     fun startBackup(jobId: Int): Boolean {
         if (registered.isNotEmpty()) return false
         registered += jobId
+        runState.jobRunRegistered = true
         runState.backupRun = true
         return true
     }
@@ -309,25 +430,33 @@ internal class JobRuns(
 
     /**
      * Finishes a run with [finish], which calls jobFinished, asking to run again after [outcome]
-     * RETRY. Before that, after RETRY, it arms the check job on [dispatcher], so a stop of the
-     * service that jobFinished may bring can't cancel the arm. The arm isn't cancellable, so a stop
-     * that cancels the run between its end and the arm, after which JobScheduler reschedules the
-     * job too, still arms it, and then ends without calling [finish], because onStopJob has already
-     * answered for the job. It says false only when JobScheduler refused the check job or its
-     * schedule failed. JobScheduler reschedules a job that asks to run again without setting an
-     * alarm for its backoff's delay, and a fresh schedule with a delay gets one, whose going off
-     * makes JobScheduler look at every delayed job again, the rescheduled one included. The check
-     * job reaches JobScheduler before the reschedule, which jobFinished only posts: its delay,
-     * [CHECK_DELAY], is what makes the reschedule exist by the time its alarm goes off. See ADR
-     * 0010's note on #284.
+     * RETRY. Before that, on [dispatcher], it arms the check alarm's first check after RETRY, and
+     * after DONE cancels the check alarm, unless it changed since [seen], the generation the run
+     * read as it started, so a stop of the service that jobFinished may bring can't cancel either.
+     * Neither is cancellable, so a stop that cancels the run between its end and the arm, after
+     * which JobScheduler reschedules the job too, still arms it, and then ends without calling
+     * [finish], because onStopJob has already answered for the job. It says false only when
+     * AlarmManager refused the alarm. JobScheduler reschedules a job that asks to run again without
+     * setting an alarm for its backoff's delay, and on Android 17 another app's job can replace an
+     * alarm that it did set, so the check alarm, which is the app's own, makes JobScheduler start
+     * the job once its backoff has passed. See ADR 0010's notes on #284 and #299.
      */
     suspend fun finished(
         outcome: RunOutcome,
         dispatcher: CoroutineDispatcher,
+        seen: Long,
         finish: (retry: Boolean) -> Unit,
     ): Boolean {
         val retry = outcome == RunOutcome.RETRY
-        val armed = !retry || withContext(dispatcher + NonCancellable) { backups.armCheck() }
+        val armed =
+            withContext(dispatcher + NonCancellable) {
+                if (retry) {
+                    armCheckAfterRun(backups, runState)
+                } else {
+                    cancelCheckAfterRun(backups, runState, seen)
+                    true
+                }
+            }
         finish(retry)
         return armed
     }
@@ -335,6 +464,7 @@ internal class JobRuns(
     /** Ends the run of [jobId]. */
     fun end(jobId: Int) {
         registered -= jobId
+        runState.jobRunRegistered = registered.isNotEmpty()
         if (jobId != QUEUE_JOB_ID) runState.backupRun = false
     }
 
