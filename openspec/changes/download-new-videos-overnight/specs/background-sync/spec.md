@@ -43,18 +43,22 @@ The app SHALL NOT queue a video by itself when the video had a download in Dewfa
 - **THEN** it stays paused, and the app doesn't start it again by itself
 
 ### Requirement: The user's downloads go first
-A download that the user asked for, including one that goes on by itself after the user asked for it, SHALL run before any download that the app queued by itself. When the user's download needs to run while one of the app's runs, the app's download SHALL stop within a few seconds, keep its bytes and wait, and the app's downloads SHALL go on after the user's are done, while the conditions still hold. While the user's download waits for its own next try, such as after a dropped connection, the app's downloads MAY run until that try starts.
+A download the user asked for SHALL run before any that the app queued, also when it goes on by itself. When the user's download starts while one of the app's runs, the app's SHALL stop within a few seconds, keep its bytes and wait until the user's are done. While the user's download waits for its own next try, the app's MAY run until that try starts.
 
 #### Scenario: A tap at night
 - **WHEN** the app downloads one of its videos at 30 percent, and the user taps "Download" on another video
 - **THEN** the user's video downloads next, within a few seconds, and the app's video then goes on from about 30 percent
+
+#### Scenario: The user's download waits for its next try
+- **WHEN** the user's download waits for its next try after a dropped connection, while the phone charges on Wi-Fi at night
+- **THEN** the app's downloads may run until that try starts, then stop within a few seconds for it
 
 #### Scenario: The user's download runs when the app's work starts
 - **WHEN** a video the user asked for still downloads when the app's overnight work starts
 - **THEN** the app's downloads wait until it is done
 
 ### Requirement: The app's downloads stop when the conditions end
-When the phone is unplugged or leaves the unmetered network while one of the app's downloads runs, the download SHALL stop and keep its bytes. When Android stopped the app's work first, the app's downloads SHALL go on from their bytes the next time the phone charges on an unmetered network, without the app checking for new videos again until its next check is due. When the download saw its connection drop first, as it can when the phone leaves a network, the app's downloads SHALL go on after the app's next check, 12 hours or more later, as "A download of the app's that can't go on waits for the next night" says.
+When the phone is unplugged or leaves the unmetered network during one of the app's downloads, it SHALL stop and keep its bytes. When Android stopped the app's work first, the app's downloads SHALL go on the next time the phone charges on an unmetered network, with no new check. When the download saw its connection drop first, they SHALL go on after the app's next check, as "A download of the app's that can't go on waits for the next night" says.
 
 #### Scenario: Unplugged in the morning
 - **WHEN** the app's download is at 40 percent and the user unplugs the phone
