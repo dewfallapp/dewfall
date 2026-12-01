@@ -19,7 +19,9 @@
 **Non-Goals:**
 
 - WorkManager's jobless race, which can leave the overnight work running with no JobScheduler job after its process restarts, so that a second end of the process leaves the app's downloads until the next start of the process. It is #288's, which this change narrows to that race: the swipe it also names stops pausing anything here, see "A stop by the user doesn't pause the app's downloads".
-- Retries (#61), a notification (#62), the storage limit (#63), the "Queued for tonight" and "Missed last night" row states and the morning's offer (#67), WorkManager's test helpers (#69).
+- Retries (#61): the 12-hour wait after a download of the app's sees its connection drop first, and after YouTube blocks it, is the case #61's retries should fix.
+- Three more screens with the interim inbox words, #311.
+- A notification (#62), the storage limit (#63), the "Queued for tonight" and "Missed last night" row states and the morning's offer (#67), WorkManager's test helpers (#69).
 - A per-channel setting for overnight downloads. Nothing in the roadmap or the design asks for one.
 
 ## Decisions
