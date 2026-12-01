@@ -51,4 +51,18 @@ Answered by the coordinating session under the maintainer's delegation of Decemb
 4. Question: "A download the app started that doesn't fit goes back to WAITING with its bytes, that night's run downloads none of the app's own downloads after it, and the next overnight run tries it again (agreed with #60). Accept? Recommended: yes." Answer: "Yes, accept."
 5. Question: "Approve the change as a whole: Settings as the 4th destination with only the "Overnight downloads" card (Wi-Fi row + Storage limit row, dialog 5/10/20/50 GB, default 10 GB, in the settings DataStore); Downloads card "3.6 GB / 10 GB" with a bar; app downloads stop before a file that would cross the limit; tapped ones run (own requirement); nothing deleted. Recommended: approve." Answer: "Approved."
 
-With the approval, the coordinating session added a note for the build that needs no new approval: ADR 0005's note also says that the Downloads card is where the user is told until #310 lands. The plan check then found that this doesn't fully keep "always tells the user", because the card speaks only at or above the limit, so the note says that a download of the app's own that waits below the limit goes untold until #310. It also found that "the app's own downloads still never pass it" has one exception in the approved spec, a file whose size YouTube didn't give, so the note names it. Neither changes the approved specs.
+With the approval, the coordinating session added a note for the build that needs no new approval: ADR 0005's note also says that the Downloads card is where the user is told until #310 lands.
+
+## Changes since approval
+
+The third plan check found two things that the approved answers don't match:
+
+- Answer 1 says "the app's own downloads still never pass it", but the approved spec let a file whose size YouTube didn't give pass the limit by its own size. The engine now writes such a file in parts while the next part fits, and waits for space before one that could pass, so the promise holds. The scenario "A file whose size YouTube doesn't give" changes, which question 6 asks to approve.
+- The card speaks only at or above the limit, so a download of the app's own that waits while the space is still below the limit goes untold until #310. Question 7 names that gap.
+
+The scenario "Between two files of a download" now has the user lower the limit meanwhile, because downloads run one at a time, so no download of the user's can grow during it.
+
+## Questions after approval
+
+6. The scenario "A file whose size YouTube doesn't give" becomes: "WHEN a download that the app started by itself has a file whose size YouTube didn't give, and the space left under the limit is 25 MB, THEN it writes that file in parts of at most about 10 MB while the next part still fits, keeps what it wrote, and waits for space before a part that could take the space past the limit." Approve? Recommended: yes.
+7. Until #310 lands, a download of the app's own that waits for space while the space is still below the limit, because its rest doesn't fit, goes untold: the card speaks only at or above the limit. That bends ADR 0005's "never fails silently" for that time, and ADR 0005's note says so. Accept it, with #310 in Phase 7 before release? Recommended: yes, and #60 may merge before #310.

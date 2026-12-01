@@ -62,12 +62,12 @@ A download that the app starts by itself SHALL NOT write a file while the space 
 - **THEN** every download stays on the phone, and the app's own downloads wait for space
 
 #### Scenario: Between two files of a download
-- **WHEN** a download that the app started by itself has written its video file, and its audio file would now take the space past the limit, because the user's own download grew meanwhile
+- **WHEN** a download that the app started by itself has written its video file, and the user lowered the limit meanwhile, so its audio file would now take the space past the limit
 - **THEN** it doesn't start the audio file, and keeps its video file
 
 #### Scenario: A file whose size YouTube doesn't give
-- **WHEN** a download that the app started by itself has a file whose size YouTube didn't give
-- **THEN** the check counts the files whose sizes it knows, and that file may take the space past the limit by its own size
+- **WHEN** a download that the app started by itself has a file whose size YouTube didn't give, and the space left under the limit is 25 MB
+- **THEN** it writes that file in parts of at most about 10 MB while the next part still fits, keeps what it wrote, and waits for space before a part that could take the space past the limit
 
 ### Requirement: A tapped download ignores the limit but counts toward it
 A download that the user taps SHALL run whatever the storage limit, even when it takes the space past the limit, because the user asked for it then and there. Its bytes SHALL count in the space, so the app's own downloads wait for space sooner.
