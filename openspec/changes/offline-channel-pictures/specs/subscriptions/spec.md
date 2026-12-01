@@ -1,0 +1,82 @@
+## ADDED Requirements
+
+### Requirement: A check keeps each subscribed channel's picture
+When a check saves a subscribed channel's uploads, it SHALL then save one size of the channel's picture on the phone, from the channel's saved details, unless the picture already saved for the channel came from the same link. The size SHALL be the one that the inbox card's emblem asks for at twice the default font size on this phone, picked as the list-images spec's "An image asks for the size it fills" picks. A channel with no picture link SHALL get none.
+
+#### Scenario: The first check after an import
+- **WHEN** the user imports channels from a Takeout file, and a check then saves their uploads, which bring their pictures
+- **THEN** each of those channels has its picture saved on the phone
+
+#### Scenario: The same picture
+- **WHEN** a channel's picture was saved by an earlier check, and a check saves its uploads with the same picture links
+- **THEN** no request goes out for its picture, and the saved picture stays
+
+#### Scenario: A new picture
+- **WHEN** a channel changed its picture on YouTube, and a check saves its uploads with the new links
+- **THEN** the new picture is saved, and the old one is deleted from the phone
+
+#### Scenario: Subscribing
+- **WHEN** the user subscribes to a channel from Search YouTube or its channel page
+- **THEN** no request goes out for its picture until a check saves the channel's uploads
+
+#### Scenario: A channel the check skipped
+- **WHEN** a check can't read the answer for a channel and skips it
+- **THEN** no request goes out for that channel's picture in that check
+
+### Requirement: A channel's picture is requested like the lists' images
+A check SHALL request a channel's picture under the list-images spec's "Images load only from YouTube's image hosts" rules, only from yt3.ggpht.com or yt3.googleusercontent.com, on the check's connection, and keep only a 200 image answer of at most 1 MiB. A picture that can't be saved SHALL NOT stop, fail or delay the check beyond its request, and SHALL count toward none of its failures. A cancelled check SHALL cancel its picture request.
+
+#### Scenario: The image host can't be reached
+- **WHEN** a check saves a channel's uploads, and the request for its picture fails
+- **THEN** the check goes on with the next channel, ends as it would have, and the channel's card loads its picture from the links while it can
+
+#### Scenario: An answer that isn't kept
+- **WHEN** the request for a channel's picture answers with a status other than 200, with something that isn't an image, or with more than 1 MiB
+- **THEN** nothing is saved for that picture, and the check goes on
+
+#### Scenario: A link to another host
+- **WHEN** a channel's saved picture links point to a host other than yt3.ggpht.com and yt3.googleusercontent.com
+- **THEN** no request goes out for its picture
+
+#### Scenario: Unplugged during a picture request
+- **WHEN** the app's own check is cancelled because the phone was unplugged while a picture's request is on its way
+- **THEN** the request is cancelled, nothing is saved for that picture, and no request follows it
+
+### Requirement: A saved channel picture goes with its subscription
+A saved channel picture SHALL be kept in the app's own storage, which Android neither backs up nor transfers, under a name that holds no channel ID. Unsubscribing SHALL delete the channel's saved picture. When a check moves a subscription to another ID, the old ID's picture SHALL be deleted. Each check SHALL first delete every saved picture that no subscribed channel names.
+
+#### Scenario: Unsubscribing
+- **WHEN** the user unsubscribes from a channel whose picture is saved
+- **THEN** the picture is deleted from the phone
+
+#### Scenario: A moved channel
+- **WHEN** a check moves a subscription to the ID that YouTube now answers for
+- **THEN** the picture saved under the old ID is deleted, and the check saves the picture for the new ID
+
+#### Scenario: A file left behind
+- **WHEN** the app's process ended between saving a picture and recording it
+- **THEN** the next check deletes that file
+
+## MODIFIED Requirements
+
+### Requirement: Unsubscribing removes only the subscription
+Unsubscribing SHALL remove the channel from the subscribed channels, and delete its saved picture, as "A saved channel picture goes with its subscription" says. It SHALL keep the channel's saved videos, and what the user watched of them, on the phone. Unsubscribing from a channel that isn't subscribed SHALL change nothing.
+
+#### Scenario: Unsubscribing
+- **WHEN** the user unsubscribes from a subscribed channel
+- **THEN** the channel no longer counts as subscribed, and the list of subscribed channels doesn't hold it
+
+#### Scenario: Watched videos stay
+- **WHEN** the user unsubscribes from a channel whose saved videos include one they half watched and one they marked watched
+- **THEN** both videos are still saved, the first keeps its position and the second stays marked watched
+
+#### Scenario: Subscribing again later
+- **WHEN** the user unsubscribes from a channel and later subscribes to it again
+- **THEN** the time of subscribing is the new one
+
+### Requirement: The Channels screen keeps channels private
+The Channels screen SHALL never log a channel's ID or name, and SHALL send nothing to any server, apart from the requests for the channel pictures it shows that aren't saved on the phone, as the list-images spec says. Showing it SHALL send no other request to YouTube.
+
+#### Scenario: Opening the Channels screen offline
+- **WHEN** the phone has no connection and the user opens the Channels screen
+- **THEN** it lists the subscribed channels as the phone keeps them, and no request leaves the phone
