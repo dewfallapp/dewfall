@@ -1,5 +1,6 @@
 package io.github.dewfallapp.core.download
 
+import io.github.dewfallapp.core.data.download.SpaceBudget
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
@@ -52,6 +53,13 @@ internal class LinkRefused : IOException("The media link was refused")
  */
 internal class UnexpectedAnswer(val status: Int) : IOException("Unexpected media answer")
 
+/**
+ * The next range could take the space past the storage limit's budget, so the write stopped before
+ * asking for it, keeping the bytes it wrote. It isn't an IOException, so no handler of a lost
+ * connection or of a full storage takes it for one. Its message is constant text.
+ */
+internal class BudgetReached : Exception("The storage limit's budget is reached")
+
 /** How far one file's write got: its [bytes] so far, and whether a range just [ended]. */
 internal fun interface WriteProgress {
     suspend fun onBytes(bytes: Long, rangeEnded: Boolean)
@@ -78,15 +86,19 @@ internal class FormatWriter(
     /**
      * Writes the format at [url] into [part] until it has [knownLength] bytes, or, when YouTube
      * gave no length, as many as an answer's Content-Range says, or until a 416 after the last
-     * byte, and returns the file's length once its bytes are synced to the disk. Throws
-     * [LinkRefused] for 403 or 410, [UnexpectedAnswer] for an answer that doesn't fit, any
-     * IOException that [calls] or the file throws, and CancellationException.
+     * byte, and returns the file's length once its bytes are synced to the disk. With a [budget],
+     * for a download the app started by itself, it checks before each range that the bytes this
+     * call wrote plus the range it asks for stay within the budget's bytes left, and otherwise
+     * throws [BudgetReached] before it sends the request. Throws [LinkRefused] for 403 or 410,
+     * [UnexpectedAnswer] for an answer that doesn't fit, any IOException that [calls] or the file
+     * throws, and CancellationException.
      */
     suspend fun write(
         url: String,
         part: File,
         knownLength: Long?,
         calls: Call.Factory,
+        budget: SpaceBudget? = null,
         progress: WriteProgress,
     ): Long =
         withContext(dispatcher) {
@@ -98,8 +110,13 @@ internal class FormatWriter(
                 part.delete()
                 offset = 0
             }
+            val first = offset
             FileOutputStream(part, true).use { out ->
                 while (total == null || offset < total) {
+                    if (budget != null) {
+                        val asked = rangeEnd(offset, total) - offset + 1
+                        if (offset - first + asked > budget.left()) throw BudgetReached()
+                    }
                     val range = nextRange(url, offset, total, calls, out, progress)
                     offset = range.reached
                     total = range.total

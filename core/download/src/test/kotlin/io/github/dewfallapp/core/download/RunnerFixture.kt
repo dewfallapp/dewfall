@@ -2,6 +2,8 @@ package io.github.dewfallapp.core.download
 
 import io.github.dewfallapp.core.data.download.DownloadFileKind
 import io.github.dewfallapp.core.data.download.DownloadFiles
+import io.github.dewfallapp.core.data.download.DownloadSpace
+import io.github.dewfallapp.core.data.download.SpaceBudget
 import io.github.dewfallapp.core.data.playback.StreamLinksRepository
 import io.github.dewfallapp.core.logging.LogLevel
 import io.github.dewfallapp.core.logging.LogWriter
@@ -77,6 +79,26 @@ internal abstract class RunnerFixture {
     protected var free = Long.MAX_VALUE
     protected val clock = TestTimeSource()
 
+    /**
+     * The room that the storage limit leaves beside the other downloads, read at each check, so a
+     * test can lower it during a download, as a user who lowers the limit does.
+     */
+    protected var room = Long.MAX_VALUE
+
+    /** The reserves that each budget was asked with, in order. */
+    protected val reserves = mutableListOf<Long>()
+
+    private val space =
+        object : DownloadSpace {
+            override suspend fun budgetFor(videoId: VideoId, reserve: Long): SpaceBudget {
+                reserves += reserve
+                return SpaceBudget { room - reserve }
+            }
+        }
+
+    /** Whether YouTube gives the formats' sizes. */
+    protected var sizesKnown = true
+
     /** Each video's links, version 1 by default, as YouTube gives them now. */
     protected var version = 1
     protected var videoItags = listOf(136, 137)
@@ -89,7 +111,8 @@ internal abstract class RunnerFixture {
             audioFormats = listOf(audioFormat(251, audio.size.toLong(), version)),
             videoFormats =
                 videoItags.map {
-                    videoFormat(it, if (it == 137) 1080 else 720, video.size.toLong(), version)
+                    val size = video.size.toLong().takeIf { sizesKnown }
+                    videoFormat(it, if (it == 137) 1080 else 720, size, version)
                 },
             hlsManifestUrl = null,
             expiresAt = null,
@@ -139,6 +162,7 @@ internal abstract class RunnerFixture {
                 outcomes = DownloadOutcomes(queue, files, logger),
                 thumbnails =
                     ThumbnailSaver(files, images.calls, { 2.625f }, Dispatchers.IO, logger),
+                space = space,
                 logger = logger,
                 time = clock,
             )
@@ -164,7 +188,8 @@ internal abstract class RunnerFixture {
         id: VideoId,
         folder: String = id.value + "-folder",
         thumbnails: List<Thumbnail> = emptyList(),
-    ) = queue.add(FakeRow(id, folder, thumbnails = thumbnails))
+        byApp: Boolean = false,
+    ) = queue.add(FakeRow(id, folder, thumbnails = thumbnails, byApp = byApp))
 
     protected fun thumbnail(id: VideoId) = files.thumbnail(id.value + "-folder")
 

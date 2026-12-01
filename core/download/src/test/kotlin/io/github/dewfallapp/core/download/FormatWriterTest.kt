@@ -1,5 +1,6 @@
 package io.github.dewfallapp.core.download
 
+import io.github.dewfallapp.core.data.download.SpaceBudget
 import java.io.File
 import java.nio.file.Files
 import kotlin.test.Test
@@ -30,7 +31,7 @@ class FormatWriterTest {
         media: FakeMedia,
         knownLength: Long?,
         progress: WriteProgress = WriteProgress { _, _ -> },
-    ) = writer.write(LINK, part, knownLength, media.calls, progress)
+    ) = writer.write(LINK, part, knownLength, media.calls, progress = progress)
 
     @Test
     fun `a new file comes in ranges`() = runTest {
@@ -288,6 +289,31 @@ class FormatWriterTest {
         part.writeBytes(fileOf(2_000))
 
         write(FakeMedia(bytes), knownLength = 1_000)
+
+        assertContentEquals(bytes, part.readBytes())
+    }
+
+    @Test
+    fun `a budget stops the write before the range that could pass it, sending nothing more`() =
+        runTest {
+            val bytes = fileOf(250 * 1024)
+            val media = FakeMedia(bytes)
+
+            assertFailsWith<BudgetReached> {
+                writer.write(LINK, part, null, media.calls, SpaceBudget { RANGE + 1 }) { _, _ -> }
+            }
+
+            assertEquals(listOf<String?>("bytes=0-102399"), media.ranges)
+            assertEquals(RANGE, part.length())
+        }
+
+    @Test
+    fun `a known file within its budget writes whole`() = runTest {
+        val bytes = fileOf(250 * 1024)
+        val media = FakeMedia(bytes)
+        val length = bytes.size.toLong()
+
+        writer.write(LINK, part, length, media.calls, SpaceBudget { length }) { _, _ -> }
 
         assertContentEquals(bytes, part.readBytes())
     }

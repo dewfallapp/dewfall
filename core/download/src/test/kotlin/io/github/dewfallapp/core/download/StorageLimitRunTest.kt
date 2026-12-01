@@ -1,0 +1,175 @@
+package io.github.dewfallapp.core.download
+
+import io.github.dewfallapp.core.data.download.ChosenFormat
+import io.github.dewfallapp.core.data.download.ChosenFormats
+import io.github.dewfallapp.core.data.download.DownloadFileKind
+import io.github.dewfallapp.core.data.download.QueueState
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+import kotlinx.coroutines.test.runTest
+
+/** The range a runner test writes in, as RunnerFixture's writer has it. */
+private const val RANGE = 100L * 1024
+
+/**
+ * How the storage limit stops the downloads the app starts by itself, and never the user's, as the
+ * downloads spec's "The storage limit stops the app's own downloads" and "A tapped download ignores
+ * the limit but counts toward it" say.
+ */
+internal class StorageLimitRunTest : RunnerFixture() {
+    private val videoBytes
+        get() = video.size.toLong()
+
+    private val audioBytes
+        get() = audio.size.toLong()
+
+    /** The room a download needs, its files and the thumbnail that finish may save. */
+    private val whole
+        get() = videoBytes + audioBytes + MAX_THUMBNAIL_BYTES
+
+    private fun videoPart() = part(FIRST, DownloadFileKind.VIDEO)
+
+    private fun videoFile() = complete(FIRST, DownloadFileKind.VIDEO, "video/mp4")
+
+    private fun audioFile() = complete(FIRST, DownloadFileKind.AUDIO, "audio/webm")
+
+    @Test
+    fun `the app's own download that fits downloads`() = runTest {
+        room = whole
+        waiting(FIRST, byApp = true)
+
+        assertEquals(RunOutcome.DONE, run())
+
+        assertEquals(QueueState.DOWNLOADED, queue.row(FIRST).state)
+    }
+
+    @Test
+    fun `the app's own download that doesn't fit writes nothing, waits, and ends the run`() =
+        runTest {
+            room = whole - 1
+            waiting(FIRST, byApp = true)
+            waiting(SECOND, byApp = true)
+
+            assertEquals(RunOutcome.DONE, run())
+
+            assertEquals(QueueState.WAITING, queue.row(FIRST).state)
+            assertEquals(0, queue.row(FIRST).youtubeTries)
+            assertFalse(videoPart().exists())
+            // The run ended at the first that waits, so the next wasn't asked for its links.
+            assertEquals(QueueState.WAITING, queue.row(SECOND).state)
+            assertEquals(1, linkCalls)
+            assertTrue("Download waits for space" in lines)
+        }
+
+    @Test
+    fun `a tapped download runs past the limit and never asks for a budget`() = runTest {
+        room = 0
+        waiting(FIRST)
+
+        assertEquals(RunOutcome.DONE, run())
+
+        assertEquals(QueueState.DOWNLOADED, queue.row(FIRST).state)
+        assertEquals(emptyList(), reserves)
+    }
+
+    @Test
+    fun `the thumbnail's cap is reserved`() = runTest {
+        room = videoBytes + audioBytes + MAX_THUMBNAIL_BYTES - 1
+        waiting(FIRST, byApp = true)
+
+        run()
+
+        assertEquals(QueueState.WAITING, queue.row(FIRST).state)
+        assertEquals(listOf(audioBytes + MAX_THUMBNAIL_BYTES), reserves)
+    }
+
+    @Test
+    fun `a limit lowered after the video file stops the audio file`() = runTest {
+        room = whole
+        waiting(FIRST, byApp = true)
+
+        runner().run { progress ->
+            reports += progress
+            if (progress.downloadedBytes >= videoBytes) room = videoBytes
+        }
+
+        assertEquals(QueueState.WAITING, queue.row(FIRST).state)
+        assertTrue(videoFile().exists())
+        assertFalse(audioFile().exists())
+        assertFalse(part(FIRST, DownloadFileKind.AUDIO).exists())
+    }
+
+    @Test
+    fun `a limit lowered during a file stops it before its next range, keeping the part`() =
+        runTest {
+            room = whole
+            waiting(FIRST, byApp = true)
+
+            runner().run { progress ->
+                reports += progress
+                if (progress.downloadedBytes >= RANGE) room = 0
+            }
+
+            assertEquals(QueueState.WAITING, queue.row(FIRST).state)
+            assertEquals(RANGE, videoPart().length())
+        }
+
+    @Test
+    fun `a file of unknown size stops before a range that could pass the limit`() = runTest {
+        sizesKnown = false
+        // Room for the audio, the thumbnail and one and a half ranges of the video.
+        room = audioBytes + MAX_THUMBNAIL_BYTES + RANGE + RANGE / 2
+        waiting(FIRST, byApp = true)
+
+        run()
+
+        assertEquals(QueueState.WAITING, queue.row(FIRST).state)
+        assertEquals(RANGE, videoPart().length())
+        assertTrue("Download waits for space" in lines)
+    }
+
+    @Test
+    fun `a resumed download is counted by its files on the phone, not its last record`() = runTest {
+        val chosen =
+            ChosenFormats(
+                ChosenFormat(136, "video/mp4", videoBytes),
+                ChosenFormat(251, "audio/webm", audioBytes),
+            )
+        queue.add(
+            FakeRow(
+                FIRST,
+                FIRST.value + "-folder",
+                chosen = chosen,
+                downloadedBytes = RANGE / 2,
+                byApp = true,
+            ),
+        )
+        videoPart().parentFile?.mkdirs()
+        videoPart().writeBytes(video.copyOf(RANGE.toInt()))
+        room = whole
+
+        run()
+
+        assertEquals(RANGE + audioBytes + MAX_THUMBNAIL_BYTES, reserves.first())
+        assertEquals(QueueState.DOWNLOADED, queue.row(FIRST).state)
+    }
+
+    @Test
+    fun `a wait keeps the bytes and the tries`() = runTest {
+        room = whole
+        waiting(FIRST, byApp = true)
+        runner().run { progress ->
+            reports += progress
+            if (progress.downloadedBytes >= RANGE) room = 0
+        }
+        val kept = videoPart().length()
+
+        room = whole
+        assertEquals(RunOutcome.DONE, run())
+
+        assertEquals(QueueState.DOWNLOADED, queue.row(FIRST).state)
+        assertTrue(kept >= RANGE)
+    }
+}

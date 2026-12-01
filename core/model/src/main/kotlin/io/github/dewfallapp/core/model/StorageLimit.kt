@@ -9,6 +9,8 @@ private const val BYTES_PER_GIGABYTE = 1_000_000_000L
  * specs in openspec/ and ADR 0005. The user picked it, so it is user data under ADR 0007: never log
  * it.
  */
+// The choices are the numbers the user reads in the dialog, so naming them adds nothing.
+@Suppress("MagicNumber")
 enum class StorageLimit(val gigabytes: Int) {
     GB_5(5),
     GB_10(10),

@@ -5,7 +5,9 @@ import io.github.dewfallapp.core.data.download.ChosenFormats
 import io.github.dewfallapp.core.data.download.DownloadFileKind
 import io.github.dewfallapp.core.data.download.DownloadFiles
 import io.github.dewfallapp.core.data.download.DownloadQueue
+import io.github.dewfallapp.core.data.download.DownloadSpace
 import io.github.dewfallapp.core.data.download.QueuedDownload
+import io.github.dewfallapp.core.data.download.SpaceBudget
 import io.github.dewfallapp.core.data.media.ProgressiveMediaCalls
 import io.github.dewfallapp.core.data.playback.StreamLinksRepository
 import io.github.dewfallapp.core.logging.LogField
@@ -46,7 +48,9 @@ internal data class PlannedFile(
  * the chosen ones, writes each file with [FormatWriter] through the YouTube layer's media requests,
  * fetches new links when one expires, handles every failure of the architecture's table through
  * [DownloadOutcomes], and saves the thumbnail with [ThumbnailSaver] before the download finishes.
- * See docs/architecture.md#downloads-and-cleanup.
+ * For a download the app started by itself, it stops before a file or a range that could take the
+ * space past the storage limit, through [DownloadSpace]. See
+ * docs/architecture.md#downloads-and-cleanup.
  */
 internal class VideoDownloader
 @Inject
@@ -60,6 +64,7 @@ constructor(
     private val writer: FormatWriter,
     private val outcomes: DownloadOutcomes,
     private val thumbnails: ThumbnailSaver,
+    private val space: DownloadSpace,
     logger: Logger,
     private val time: TimeSource,
 ) {
@@ -154,12 +159,14 @@ constructor(
         var refreshedAt: Long? = null
         var step: Step? = null
         while (step == null && index < plan.size) {
-            if (outOfSpace(item, plan.drop(index))) {
-                step = outcomes.failed(item, DownloadFailure.NO_SPACE, keepBytes = true)
-            } else {
+            val budget = if (item.byApp) budgetFor(item, plan, index) else null
+            step = stepBeforeFile(item, plan, index, budget, bytes)
+            if (step == null) {
                 try {
-                    write(item, plan, plan[index], bytes, report)
+                    write(item, plan, plan[index], bytes, report, budget)
                     index++
+                } catch (_: BudgetReached) {
+                    step = outcomes.waitForSpace(bytes.of(item))
                 } catch (_: LinkRefused) {
                     val onDisk = files.bytesOnDisk(item.folder, plan)
                     if (refreshedAt == onDisk) {
@@ -206,13 +213,17 @@ constructor(
             }
         }
 
-    /** Writes [file] to its part, then renames it, unless it is already complete. */
+    /**
+     * Writes [file] to its part, then renames it, unless it is already complete. With a [budget],
+     * the writer stops before a range that could pass it.
+     */
     private suspend fun write(
         item: QueuedDownload,
         plan: List<PlannedFile>,
         file: PlannedFile,
         bytes: NewBytes,
         report: RunReport,
+        budget: SpaceBudget?,
     ) {
         val complete = files.complete(item.folder, file.kind, file.format.mimeType)
         if (complete.exists()) return
@@ -221,7 +232,9 @@ constructor(
         val total = totalOf(plan)
         val start = if (part.exists()) part.length() else 0L
         var lastWrite = time.markNow()
-        writer.write(file.url, part, file.format.bytes, mediaCalls.get()) { written, rangeEnded ->
+        writer.write(file.url, part, file.format.bytes, mediaCalls.get(), budget) {
+            written,
+            rangeEnded ->
             if (written > start) bytes.arrived = true
             if (rangeEnded || lastWrite.elapsedNow() >= PROGRESS_EVERY) {
                 lastWrite = time.markNow()
@@ -255,6 +268,42 @@ constructor(
         chooseDownloadFormats(links, decoding::videoDecoding, decoding::audioDecodes).toChosen()
 
     /**
+     * What ends the download before the file at [index] of [plan]: a storage that can't hold the
+     * rest of its files, or, with a [budget], a file whose known rest the budget can't hold. Null
+     * when the file may start.
+     */
+    private suspend fun stepBeforeFile(
+        item: QueuedDownload,
+        plan: List<PlannedFile>,
+        index: Int,
+        budget: SpaceBudget?,
+        bytes: NewBytes,
+    ): Step? =
+        when {
+            outOfSpace(item, plan.drop(index)) ->
+                outcomes.failed(item, DownloadFailure.NO_SPACE, keepBytes = true)
+            budget != null && budget.left() < files.knownRest(item.folder, plan[index]) ->
+                outcomes.waitForSpace(bytes.of(item))
+            else -> null
+        }
+
+    /**
+     * The budget under the storage limit for the file at [index] of [plan], for a download the app
+     * started by itself: it reserves the download's files on the phone, as they are, not as last
+     * recorded, the known rest of the later files and the thumbnail that finish saves, so the
+     * budget left is what the file at [index] may still take.
+     */
+    private suspend fun budgetFor(
+        item: QueuedDownload,
+        plan: List<PlannedFile>,
+        index: Int,
+    ): SpaceBudget {
+        val later = plan.drop(index + 1).sumOf { files.knownRest(item.folder, it) }
+        val reserve = files.bytesOnDisk(item.folder, plan) + later + MAX_THUMBNAIL_BYTES
+        return space.budgetFor(item.videoId, reserve)
+    }
+
+    /**
      * Whether the storage can't hold what is still to come of [plan], even after Android cleared
      * the cache it may clear for the app.
      */
@@ -270,6 +319,13 @@ private fun DownloadFiles.needed(folder: String, plan: List<PlannedFile>): Long 
     }
     return maxOf(remaining, MIN_FREE_BYTES)
 }
+
+/**
+ * The bytes still to come of [file] for the download in [folder], or 0 when YouTube didn't give its
+ * size, for the storage limit's checks, which a file of unknown size meets range by range instead.
+ */
+private fun DownloadFiles.knownRest(folder: String, file: PlannedFile): Long =
+    file.format.bytes?.let { (it - bytesOf(folder, file)).coerceAtLeast(0) } ?: 0
 
 /** The bytes of [plan]'s files on the phone, complete or not. */
 private fun DownloadFiles.bytesOnDisk(folder: String, plan: List<PlannedFile>): Long = plan.sumOf {

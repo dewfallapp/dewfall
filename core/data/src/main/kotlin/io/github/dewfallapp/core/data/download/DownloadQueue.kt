@@ -33,8 +33,10 @@ data class ChosenFormats(val video: ChosenFormat, val audio: ChosenFormat?)
 /**
  * A download that the job took from the queue. [folder] is its folder's name, [chosen] its formats
  * once chosen, [downloadedBytes] the bytes on the phone, [youtubeTries] the tries in a row that
- * YouTube blocked or broke, and [thumbnails] the thumbnail links saved with it, which the job saves
- * one size of before the download finishes. The ID, folder and links are user data, so never log
+ * YouTube blocked or broke, [thumbnails] the thumbnail links saved with it, which the job saves one
+ * size of before the download finishes, and [byApp] whether the app started it by itself, which the
+ * storage limit stops, unlike one the user tapped. #60's queue sets [byApp] from its own column;
+ * until then every download is the user's. The ID, folder and links are user data, so never log
  * them.
  */
 data class QueuedDownload(
@@ -44,6 +46,7 @@ data class QueuedDownload(
     val downloadedBytes: Long,
     val youtubeTries: Int,
     val thumbnails: List<Thumbnail> = emptyList(),
+    val byApp: Boolean = false,
 )
 
 /**
