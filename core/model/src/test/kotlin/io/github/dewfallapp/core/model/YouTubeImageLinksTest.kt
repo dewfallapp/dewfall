@@ -56,4 +56,15 @@ class YouTubeImageLinksTest {
         assertFalse(isYouTubeImageLink("https://i.ytimg.com:8443/a.jpg"))
         assertFalse(isYouTubeImageLink("https://i.ytimg.com:80/a.jpg"))
     }
+
+    @Test
+    fun `only i_ytimg_com links are thumbnail links`() {
+        assertTrue(isYouTubeThumbnailLink("https://i.ytimg.com/vi/aaaaaaaaaaa/hqdefault.jpg"))
+        assertTrue(isYouTubeThumbnailLink("https://I.YTIMG.COM/vi/aaaaaaaaaaa/hqdefault.jpg"))
+        assertFalse(isYouTubeThumbnailLink("https://yt3.ggpht.com/aaaaaaaaaaa=s88"))
+        assertFalse(isYouTubeThumbnailLink("https://yt3.googleusercontent.com/aaaaaaaaaaa=s88"))
+        assertFalse(isYouTubeThumbnailLink("http://i.ytimg.com/vi/aaaaaaaaaaa/hqdefault.jpg"))
+        assertFalse(isYouTubeThumbnailLink("https://i.ytimg.com.example.invalid/hqdefault.jpg"))
+        assertFalse(isYouTubeThumbnailLink("not a link"))
+    }
 }

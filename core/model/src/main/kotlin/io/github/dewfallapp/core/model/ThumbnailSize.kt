@@ -1,5 +1,37 @@
 package io.github.dewfallapp.core.model
 
+import kotlin.math.ceil
+
+/**
+ * The width of a video row's thumbnail box at the default font size, in dp, as in the design
+ * system's VideoRow. The box grows with the font size. `:core:ui` draws it, and the download job
+ * saves a thumbnail for it.
+ */
+const val VIDEO_ROW_THUMBNAIL_WIDTH_DP = 72f
+
+/**
+ * The largest font scale that Android offers: "Starting in Android 14, the system supports font
+ * scaling up to 200%" (developer.android.com/about/versions/14/features#non-linear-font-scaling).
+ */
+const val MAX_FONT_SCALE = 2f
+
+/**
+ * The width in pixels of a space [widthDp] wide at the default font size, which grows with
+ * [fontScale] but never shrinks below it, as the rows' boxes and emblems do, on a screen of
+ * [density] pixels per dp. Rounded up, so the image is never narrower than its space.
+ */
+fun imageWidthPx(widthDp: Float, fontScale: Float, density: Float): Int =
+    ceil(widthDp * fontScale.coerceAtLeast(1f) * density).toInt()
+
+/**
+ * The width in pixels that a download's saved thumbnail is picked for, on a screen of [density]
+ * pixels per dp: a video row's box at the largest font scale, so no font size stretches it when
+ * YouTube gives a size that wide. A larger display size later still can. See
+ * openspec/specs/downloads/spec.md.
+ */
+fun savedThumbnailWidthPx(density: Float): Int =
+    imageWidthPx(VIDEO_ROW_THUMBNAIL_WIDTH_DP, MAX_FONT_SCALE, density)
+
 /**
  * The size of an image to load into a space [widthPx] pixels wide: the smallest size with a width
  * that is at least [widthPx] wide, or the widest when none is. Sizes whose width YouTube didn't

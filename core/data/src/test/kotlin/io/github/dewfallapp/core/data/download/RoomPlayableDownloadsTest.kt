@@ -83,6 +83,14 @@ class RoomPlayableDownloadsTest {
     }
 
     @Test
+    fun `a saved thumbnail next to the files doesn't stop them playing`() = runTest {
+        writeBoth()
+        write(files.thumbnail("folder-1"), 3_000)
+
+        assertEquals(PlayableDownload.Separate(videoFile(), audioFile()), playable(separate()))
+    }
+
+    @Test
     fun `a finished download's one combined file plays`() = runTest {
         val media = write(files.complete("folder-1", DownloadFileKind.MEDIA, "video/mp4"), 12)
         val row =

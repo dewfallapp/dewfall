@@ -1,6 +1,10 @@
 package io.github.dewfallapp.core.ui
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
@@ -8,36 +12,62 @@ import androidx.compose.ui.unit.Dp
 import coil3.compose.AsyncImage
 import io.github.dewfallapp.core.model.Thumbnail
 import io.github.dewfallapp.core.model.forWidth
-import kotlin.math.ceil
-
-/**
- * The width in pixels of a space [widthDp] wide at the default font size, which grows with
- * [fontScale] but never shrinks below it, as the rows' boxes and emblems do, on a screen of
- * [density] pixels per dp. Rounded up, so the image is never narrower than its space.
- */
-internal fun imageWidthPx(widthDp: Float, fontScale: Float, density: Float): Int =
-    ceil(widthDp * fontScale.coerceAtLeast(1f) * density).toInt()
+import io.github.dewfallapp.core.model.imageWidthPx
+import java.io.File
 
 /** The link of the size of [thumbnails] to load into a space [widthPx] wide, or null for none. */
 internal fun imageLink(thumbnails: List<Thumbnail>, widthPx: Int): String? =
     thumbnails.forWidth(widthPx)?.url
 
 /**
- * The size of [thumbnails] that fits a space [width] wide at the default font size, drawn to fill
- * the space and cut to it, over whatever placeholder lies under it. While it loads, and when it
- * can't, it draws nothing, so the placeholder shows. It asks for nothing when [thumbnails] is
- * empty. It is hidden from screen readers: the row's text says what it shows.
+ * What to load: the [savedThumbnail]'s file while it hasn't [savedFailed], else the link of the
+ * size of [thumbnails] that fits a space [widthPx] wide, or null for neither. See
+ * openspec/specs/list-images/spec.md.
+ */
+internal fun imageModel(
+    savedThumbnail: String?,
+    savedFailed: Boolean,
+    thumbnails: List<Thumbnail>,
+    widthPx: Int,
+): Any? =
+    if (savedThumbnail != null && !savedFailed) {
+        File(savedThumbnail)
+    } else {
+        imageLink(thumbnails, widthPx)
+    }
+
+/**
+ * A download's [savedThumbnail], when there is one, or else the size of [thumbnails] that fits a
+ * space [width] wide at the default font size, drawn to fill the space and cut to it, over whatever
+ * placeholder lies under it. While it loads, and when it can't, it draws nothing, so the
+ * placeholder shows. A saved thumbnail that fails, such as a file whose save failed, gives way to
+ * the links. The failure is remembered only while the image stays composed, so a row that scrolls
+ * back into view tries the file once more. It asks for nothing when there is neither. It is hidden
+ * from screen readers: the row's text says what it shows.
  */
 @Composable
-internal fun RemoteImage(thumbnails: List<Thumbnail>, width: Dp, modifier: Modifier = Modifier) {
+internal fun RemoteImage(
+    thumbnails: List<Thumbnail>,
+    width: Dp,
+    modifier: Modifier = Modifier,
+    savedThumbnail: String? = null,
+) {
     val density = LocalDensity.current
-    val link = imageLink(thumbnails, imageWidthPx(width.value, density.fontScale, density.density))
-    if (link != null) {
+    var savedFailed by remember(savedThumbnail) { mutableStateOf(false) }
+    val model =
+        imageModel(
+            savedThumbnail,
+            savedFailed,
+            thumbnails,
+            imageWidthPx(width.value, density.fontScale, density.density),
+        )
+    if (model != null) {
         AsyncImage(
-            model = link,
+            model = model,
             contentDescription = null,
             modifier = modifier,
             contentScale = ContentScale.Crop,
+            onError = if (model is File) { _ -> savedFailed = true } else null,
         )
     }
 }

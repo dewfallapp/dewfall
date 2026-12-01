@@ -31,9 +31,16 @@ internal object BritishEnglish : Interceptor {
 }
 
 /**
- * The HTTP client of the image loader, apart from the YouTube layer's: [ImageHostRule] first, then
- * [BritishEnglish], no redirects, so no request reaches a host that the rule didn't check, no
- * cookies, which OkHttp keeps none of by default, and no cache of its own, because Coil keeps one.
+ * The one image client of the app, which the image loader's network fetcher and the download job's
+ * thumbnail saver share, so both keep the same rules. See [imageClient] and ADR 0011.
+ */
+internal val sharedImageClient: OkHttpClient by lazy { imageClient() }
+
+/**
+ * The HTTP client of the image loader and the thumbnail saver, apart from the YouTube layer's:
+ * [ImageHostRule] first, then [BritishEnglish], no redirects, so no request reaches a host that the
+ * rule didn't check, no cookies, which OkHttp keeps none of by default, and no cache of its own,
+ * because Coil keeps one.
  */
 internal fun imageClient(): OkHttpClient =
     OkHttpClient.Builder()

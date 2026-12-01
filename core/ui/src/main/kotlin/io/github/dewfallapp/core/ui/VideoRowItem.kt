@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import io.github.dewfallapp.core.designsystem.theme.DewfallSpacing
 import io.github.dewfallapp.core.model.PublishedTime
 import io.github.dewfallapp.core.model.Thumbnail
+import io.github.dewfallapp.core.model.VIDEO_ROW_THUMBNAIL_WIDTH_DP
 import io.github.dewfallapp.core.model.VideoKind
 import io.github.dewfallapp.core.model.lengthLabel
 import io.github.dewfallapp.core.model.timeAgo
@@ -39,7 +40,7 @@ import kotlin.time.Instant
  * The thumbnail box's width at the default font size, as in the design system's VideoRow. It grows
  * with the font size, so the length tag inside it is never cut off.
  */
-private val ThumbnailWidth = 72.dp
+private val ThumbnailWidth = VIDEO_ROW_THUMBNAIL_WIDTH_DP.dp
 
 /** A thumbnail's shape, 16:9, as YouTube's thumbnails are. */
 private const val THUMBNAIL_ASPECT_RATIO = 16f / 9f
@@ -53,7 +54,9 @@ private const val DURATION_SCRIM_ALPHA = 0.8f
  * far as it needs, and the [channelName], if there is one, and how long ago it was [published],
  * counted from [now] in [zone]. A list of one channel's videos leaves the name out. The box is the
  * design's plain placeholder while the thumbnail loads, when it can't, and when [thumbnails] is
- * empty. Its text reads as one node to a screen reader, and the image adds nothing to it.
+ * empty. A finished download's [savedThumbnail], the path of the thumbnail saved with it, shows
+ * before the links, with or without a connection, and gives way to them when it can't be read. Its
+ * text reads as one node to a screen reader, and the image adds nothing to it.
  *
  * The meta line starts with [badges], when a list gives them, such as KeptBadge, which read with
  * the row's text. It ends with the video's download status, when a list gives one: [statusWords],
@@ -74,6 +77,7 @@ fun VideoRowItem(
     now: Instant,
     zone: ZoneId,
     modifier: Modifier = Modifier,
+    savedThumbnail: String? = null,
     badges: (@Composable () -> Unit)? = null,
     statusWords: (@Composable () -> Unit)? = null,
     statusControl: (@Composable () -> Unit)? = null,
@@ -86,7 +90,7 @@ fun VideoRowItem(
             ) {},
         horizontalArrangement = Arrangement.spacedBy(DewfallSpacing.md),
     ) {
-        ThumbnailBox(duration, kind, thumbnails)
+        ThumbnailBox(duration, kind, thumbnails, savedThumbnail)
         Column(modifier = Modifier.weight(1f)) {
             Text(text = title, style = MaterialTheme.typography.titleMedium)
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -112,6 +116,7 @@ private fun ThumbnailBox(
     duration: Duration?,
     kind: VideoKind,
     thumbnails: List<Thumbnail>,
+    savedThumbnail: String?,
     modifier: Modifier = Modifier,
 ) {
     val fontScale = LocalDensity.current.fontScale.coerceAtLeast(1f)
@@ -128,6 +133,7 @@ private fun ThumbnailBox(
             thumbnails = thumbnails,
             width = ThumbnailWidth,
             modifier = Modifier.matchParentSize(),
+            savedThumbnail = savedThumbnail,
         )
         val label = lengthLabel(duration, kind)
         if (label != null) {

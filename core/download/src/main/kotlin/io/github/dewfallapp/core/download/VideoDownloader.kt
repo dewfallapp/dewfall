@@ -44,8 +44,9 @@ internal data class PlannedFile(
 /**
  * Downloads one video that the runner claimed: it fetches the links, chooses the formats or keeps
  * the chosen ones, writes each file with [FormatWriter] through the YouTube layer's media requests,
- * fetches new links when one expires, and handles every failure of the architecture's table through
- * [DownloadOutcomes]. See docs/architecture.md#downloads-and-cleanup.
+ * fetches new links when one expires, handles every failure of the architecture's table through
+ * [DownloadOutcomes], and saves the thumbnail with [ThumbnailSaver] before the download finishes.
+ * See docs/architecture.md#downloads-and-cleanup.
  */
 internal class VideoDownloader
 @Inject
@@ -58,6 +59,7 @@ constructor(
     private val freeSpace: FreeSpace,
     private val writer: FormatWriter,
     private val outcomes: DownloadOutcomes,
+    private val thumbnails: ThumbnailSaver,
     logger: Logger,
     private val time: TimeSource,
 ) {
@@ -231,11 +233,17 @@ constructor(
         if (!part.renameTo(complete)) throw IOException("A download's file couldn't be renamed")
     }
 
+    /**
+     * Saves the thumbnail, then marks the download done with its media files' bytes only, because
+     * RoomPlayableDownloads checks that those files add up to the recorded bytes. A thumbnail that
+     * can't be saved doesn't hold the download back.
+     */
     private suspend fun finish(
         item: QueuedDownload,
         plan: List<PlannedFile>,
         report: RunReport,
     ): Step {
+        thumbnails.save(item)
         val bytes = files.bytesOnDisk(item.folder, plan)
         queue.finish(item.videoId, bytes)
         report.progress(DownloadProgress(bytes, bytes))

@@ -100,6 +100,7 @@ private fun DownloadEntity.toQueued(): QueuedDownload {
         chosen = videoFormat?.let { ChosenFormats(it, audioFormat) },
         downloadedBytes = downloadedBytes,
         youtubeTries = youtubeTries,
+        thumbnails = thumbnails,
     )
 }
 

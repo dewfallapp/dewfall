@@ -7,7 +7,6 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
-import java.io.File
 import javax.inject.Qualifier
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineDispatcher
@@ -18,9 +17,6 @@ import kotlinx.coroutines.Dispatchers
  * PlayableDownloads checks a finished download's files on, because both block. Tests replace it.
  */
 @Qualifier @Retention(AnnotationRetention.BINARY) internal annotation class DownloadFilesDispatcher
-
-/** The name of the folder under noBackupFilesDir that holds every download's folder. */
-private const val DOWNLOADS_FOLDER = "downloads"
 
 /**
  * Binds the downloads' repository, queue, folders and playable files' lookup, and provides where
@@ -48,6 +44,6 @@ internal interface DownloadModule {
         @Provides
         @Singleton
         fun provideDownloadFiles(@ApplicationContext context: Context): DownloadFiles =
-            DownloadFiles(File(context.noBackupFilesDir, DOWNLOADS_FOLDER))
+            downloadFiles(context)
     }
 }

@@ -24,8 +24,9 @@ interface DownloadsRepository {
 
     /**
      * The bytes that downloads keep on the phone: the files of finished downloads, and the parts
-     * that waiting, running, paused and failed downloads keep. While a download runs, it follows
-     * the download's progress, which the download job writes about once a second.
+     * that waiting, running, paused and failed downloads keep, as the download job recorded them,
+     * plus the saved thumbnails of finished downloads, by their files' sizes. While a download
+     * runs, it follows the download's progress, which the download job writes about once a second.
      */
     fun bytesInUse(): Flow<Long>
 

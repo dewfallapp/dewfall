@@ -77,6 +77,20 @@ internal class StorageFreeSpace @Inject constructor(@ApplicationContext context:
     override fun usableBytes(folder: File): Long = folder.usableSpace
 }
 
+/** The screen's density, which picks the size of a download's saved thumbnail. */
+internal fun interface ScreenDensity {
+    /** Pixels per dp. */
+    fun density(): Float
+}
+
+/** The density of the phone's screen, from its display metrics. */
+internal class DisplayScreenDensity @Inject constructor(@ApplicationContext context: Context) :
+    ScreenDensity {
+    private val resources = context.resources
+
+    override fun density(): Float = resources.displayMetrics.density
+}
+
 /** Where the queue's run stands in this process. */
 internal enum class RunPhase {
     /** No run is scheduled or running, so a start schedules one. */

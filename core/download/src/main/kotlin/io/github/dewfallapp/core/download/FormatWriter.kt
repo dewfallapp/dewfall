@@ -232,7 +232,7 @@ private fun checkAnswer(response: Response, offset: Long, total: Long?): RangeAn
  * cancelled meanwhile, also while a read of the answer blocks, so a pause never waits for a server
  * that stalls. A read that the cancellation broke ends as the cancellation.
  */
-private suspend fun <T> Call.cancelledWithCaller(block: suspend () -> T): T = coroutineScope {
+internal suspend fun <T> Call.cancelledWithCaller(block: suspend () -> T): T = coroutineScope {
     val call = this@cancelledWithCaller
     val done = AtomicBoolean(false)
     val watch =
@@ -258,7 +258,7 @@ private suspend fun <T> Call.cancelledWithCaller(block: suspend () -> T): T = co
  * Sends the call on OkHttp's own threads and waits for its answer. Cancelling the caller before the
  * answer comes cancels the call.
  */
-private suspend fun Call.await(): Response = suspendCancellableCoroutine { continuation ->
+internal suspend fun Call.await(): Response = suspendCancellableCoroutine { continuation ->
     continuation.invokeOnCancellation { cancel() }
     enqueue(
         object : Callback {

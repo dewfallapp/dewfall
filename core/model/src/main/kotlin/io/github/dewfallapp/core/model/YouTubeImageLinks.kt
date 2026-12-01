@@ -36,3 +36,17 @@ fun isYouTubeImageLink(link: String): Boolean {
         (uri.port == -1 || uri.port == HTTPS_PORT) &&
         host.lowercase() in YouTubeImageHosts
 }
+
+/**
+ * The host that YouTube serves video thumbnails from, the only one a download's thumbnail is saved
+ * from.
+ */
+const val YOUTUBE_THUMBNAIL_HOST = "i.ytimg.com"
+
+/**
+ * Whether [link] is a YouTube image link, as [isYouTubeImageLink] says, on
+ * [YOUTUBE_THUMBNAIL_HOST], the only host that the download job saves a thumbnail from. See
+ * openspec/specs/downloads/spec.md.
+ */
+fun isYouTubeThumbnailLink(link: String): Boolean =
+    isYouTubeImageLink(link) && URI(link).host.equals(YOUTUBE_THUMBNAIL_HOST, ignoreCase = true)

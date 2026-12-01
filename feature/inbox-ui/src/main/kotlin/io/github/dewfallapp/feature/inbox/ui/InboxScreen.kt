@@ -47,6 +47,7 @@ import io.github.dewfallapp.core.designsystem.R as DesignR
 import io.github.dewfallapp.core.designsystem.theme.DewfallSpacing
 import io.github.dewfallapp.core.designsystem.theme.ReadableWidth
 import io.github.dewfallapp.core.model.ChannelId
+import io.github.dewfallapp.core.model.DownloadStatus
 import io.github.dewfallapp.core.model.UploadsCheckFailure
 import io.github.dewfallapp.core.model.VideoId
 import io.github.dewfallapp.core.ui.ChannelAvatar
@@ -332,6 +333,7 @@ private fun Card(
                     Modifier.clip(MaterialTheme.shapes.medium).clickable(onClickLabel = openVideo) {
                         onOpenVideo(video.id)
                     },
+                savedThumbnail = (status as? DownloadStatus.Downloaded)?.savedThumbnail,
                 statusWords = status?.let { { DownloadStatusWords(it) } },
                 statusControl =
                     status?.let {

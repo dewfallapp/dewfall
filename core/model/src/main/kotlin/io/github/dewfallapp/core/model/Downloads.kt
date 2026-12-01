@@ -58,8 +58,14 @@ sealed interface DownloadStatus {
     /** The download stopped for [reason], and goes on only when the user tries again. */
     data class Failed(val reason: DownloadFailure) : DownloadStatus
 
-    /** Every file is on the phone, [bytes] in all. */
-    data class Downloaded(val bytes: Long) : DownloadStatus
+    /**
+     * Every file is on the phone: the video and audio files take [bytes]. [savedThumbnail] is the
+     * absolute path of the thumbnail saved with the download, which the rows show before the links,
+     * or null when there is none to try. The file may be missing, such as when its save failed, so
+     * a row falls back to the links. A path, not a File, so Compose treats it as stable. Paths are
+     * user data, so never log it.
+     */
+    data class Downloaded(val bytes: Long, val savedThumbnail: String? = null) : DownloadStatus
 }
 
 /**

@@ -10,6 +10,7 @@ import io.github.dewfallapp.core.model.AudioFormat
 import io.github.dewfallapp.core.model.Decoding
 import io.github.dewfallapp.core.model.DownloadProgress
 import io.github.dewfallapp.core.model.StreamLinks
+import io.github.dewfallapp.core.model.Thumbnail
 import io.github.dewfallapp.core.model.VideoFormat
 import io.github.dewfallapp.core.model.VideoId
 import io.github.dewfallapp.core.model.YouTubeResult
@@ -115,6 +116,9 @@ internal abstract class RunnerFixture {
 
     protected var routed = media(1)
 
+    /** The image host, which answers the thumbnail saver's requests. */
+    protected var images = FakeImages()
+
     /** The run record that every runner from [runner] writes. */
     protected val record = FakeRunRecord()
 
@@ -133,6 +137,8 @@ internal abstract class RunnerFixture {
                 freeSpace = SpaceOf { free },
                 writer = FormatWriter(Dispatchers.IO, rangeBytes = 100L * 1024),
                 outcomes = DownloadOutcomes(queue, files, logger),
+                thumbnails =
+                    ThumbnailSaver(files, images.calls, { 2.625f }, Dispatchers.IO, logger),
                 logger = logger,
                 time = clock,
             )
@@ -154,8 +160,13 @@ internal abstract class RunnerFixture {
     protected suspend fun run(stopCheck: StopCheck = StopCheck {}) =
         runner(stopCheck).run { reports += it }
 
-    protected fun waiting(id: VideoId, folder: String = id.value + "-folder") =
-        queue.add(FakeRow(id, folder))
+    protected fun waiting(
+        id: VideoId,
+        folder: String = id.value + "-folder",
+        thumbnails: List<Thumbnail> = emptyList(),
+    ) = queue.add(FakeRow(id, folder, thumbnails = thumbnails))
+
+    protected fun thumbnail(id: VideoId) = files.thumbnail(id.value + "-folder")
 
     protected fun complete(id: VideoId, kind: DownloadFileKind, mime: String) =
         files.complete(id.value + "-folder", kind, mime)

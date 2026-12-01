@@ -47,4 +47,25 @@ class ThumbnailSizeTest {
     fun `an empty list has no size`() {
         assertNull(emptyList<Thumbnail>().forWidth(189))
     }
+
+    @Test
+    fun `the width grows with the font size and the density, rounded up`() {
+        assertEquals(72, imageWidthPx(widthDp = 72f, fontScale = 1f, density = 1f))
+        assertEquals(189, imageWidthPx(widthDp = 72f, fontScale = 1f, density = 2.625f))
+        assertEquals(432, imageWidthPx(widthDp = 72f, fontScale = 2f, density = 3f))
+        assertEquals(109, imageWidthPx(widthDp = 72f, fontScale = 1.5f, density = 1.005f))
+    }
+
+    @Test
+    fun `a font scale below 1 counts as 1, as the boxes never shrink`() {
+        assertEquals(144, imageWidthPx(widthDp = 72f, fontScale = 0.85f, density = 2f))
+    }
+
+    @Test
+    fun `a saved thumbnail is picked for the row's box at twice the font size`() {
+        assertEquals(378, savedThumbnailWidthPx(density = 2.625f))
+        assertEquals(144, savedThumbnailWidthPx(density = 1f))
+        assertEquals(290, savedThumbnailWidthPx(density = 2.01f))
+        assertEquals(large, listOf(small, medium, large).forWidth(savedThumbnailWidthPx(2.625f)))
+    }
 }
