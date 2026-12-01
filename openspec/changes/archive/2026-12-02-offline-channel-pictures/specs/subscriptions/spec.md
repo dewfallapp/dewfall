@@ -4,20 +4,20 @@
 When a check saves a subscribed channel's uploads, it SHALL then save one size of the channel's picture on the phone, from the channel's saved details, unless the picture already saved for the channel came from the same link. The size SHALL be the one that the inbox card's emblem asks for at twice the default font size on this phone, picked as the list-images spec's "An image asks for the size it fills" picks. A channel with no picture link SHALL get none.
 
 #### Scenario: The first check after an import
-- **WHEN** the user imports channels from a Takeout file, and a check then saves their uploads, which bring their pictures
+- **WHEN** the user imports channels from a Takeout file, a check then saves their uploads, which bring their picture links on yt3.ggpht.com or yt3.googleusercontent.com, and each picture's request answers with a 200 image of at most 1 MiB
 - **THEN** each of those channels has its picture saved on the phone
 
 #### Scenario: The same picture
-- **WHEN** a channel's picture was saved by an earlier check, and a check saves its uploads with the same picture links
+- **WHEN** a channel's picture was saved by an earlier check, its file is still on the phone, and a check saves its uploads with the same picture links
 - **THEN** no request goes out for its picture, and the saved picture stays
 
 #### Scenario: A new picture
-- **WHEN** a channel changed its picture on YouTube, and a check saves its uploads with the new links
+- **WHEN** a channel changed its picture on YouTube, a check saves its uploads with the new links, and the new picture's request answers with a 200 image of at most 1 MiB
 - **THEN** the new picture is saved, and the old one is deleted from the phone
 
 #### Scenario: Subscribing
 - **WHEN** the user subscribes to a channel from Search YouTube or its channel page
-- **THEN** no request goes out for its picture until a check saves the channel's uploads
+- **THEN** subscribing sends no request for its picture, and no picture is saved until a check saves the channel's uploads
 
 #### Scenario: A channel the check skipped
 - **WHEN** a check can't read the answer for a channel and skips it
@@ -46,7 +46,7 @@ A check SHALL request a channel's picture under the list-images spec's "Images l
 When a picture's request in a check can't reach the image host, or gets no whole answer within 30 seconds, the check SHALL send no more picture requests until it ends. It SHALL go on asking YouTube for the channels' uploads as before, and the next check SHALL ask for the pictures again.
 
 #### Scenario: A network that blocks the image hosts
-- **WHEN** a check runs on a network that lets YouTube's answers through but blocks yt3.ggpht.com and yt3.googleusercontent.com, and the user subscribes to 10 channels with no saved picture
+- **WHEN** a check runs on a network that lets YouTube's answers through but blocks yt3.ggpht.com and yt3.googleusercontent.com, and the user subscribes to 10 channels with no saved picture, each with a picture link on those hosts
 - **THEN** the check sends one picture request, which fails, saves all 10 channels' uploads, and sends no other picture request
 
 #### Scenario: A picture that isn't there
@@ -62,7 +62,7 @@ A saved channel picture SHALL be kept in the app's own storage, which Android ne
 
 #### Scenario: A moved channel
 - **WHEN** a check moves a subscription to the ID that YouTube now answers for
-- **THEN** the picture saved under the old ID is deleted, and the check saves the picture for the new ID
+- **THEN** the picture saved under the old ID is deleted, and the check asks for the picture of the new ID, unless an earlier picture request in that check couldn't reach the image host
 
 #### Scenario: A file left behind
 - **WHEN** the app's process ended between saving a picture and recording it

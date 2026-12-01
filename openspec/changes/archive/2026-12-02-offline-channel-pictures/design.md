@@ -79,4 +79,4 @@ SubscribedChannel gets `savedPicture: String?`, the file's absolute path, which 
 
 ## Migration Plan
 
-No migration: the database stays at version 1, as AGENTS.md allows before the first public release. Rows saved before this change have no picture, and the next check saves them.
+No migration: the database stays at version 1, as AGENTS.md allows before the first public release. A phone that ran an older build can't open the database after installing this one, because Room finds a different schema under the same version number, so clear the app's data after installing it, as docs/architecture.md's "Schema changes" says. No public release exists, so no user has such a database. On a fresh install, every subscription starts with no picture, and the first check saves them.

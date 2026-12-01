@@ -85,3 +85,64 @@ The reviewer and the plan check then asked for two more spec text changes. Answe
 Its answer, word for word:
 
 > #297: both spec text changes at ae85f9df are approved. Answered by the coordinating session under the maintainer's delegation of December 1, 2026. December 2, 2026, cross-session message from the coordinating session. Quote: "Yes to both: "What Dewfall keeps stays on the phone" names the check's picture requests, and its scenario says no request leaves the phone because of the save or the read; the blocked-network scenario names both yt3 hosts." The two code-only changes you listed need no approval.
+
+The branch was then rebased onto main, which changed the hashes of the commits named above, not their text: d81bb5c1 is now the commit "docs: propose the offline-channel-pictures OpenSpec change", dea95d43 is "docs: fix offline-channel-pictures after the plan check", and ae85f9df is "docs: answer the reviewer on offline-channel-pictures".
+
+CodeRabbit then found that the scenario "The Channels screen offline" contradicted "Loaded images stay in the app's cache" for a channel whose picture is still cached. Answered by the coordinating session under the maintainer's delegation of December 1, 2026, given on December 2, 2026, in a cross-session message, to this question, word for word:
+
+> #297 (PR #313): approve one spec wording fix from CodeRabbit? In list-images "A subscribed channel shows its saved picture", scenario "The Channels screen offline", the WHEN becomes "the user opens the Channels screen without a connection, and the image cache holds no channel picture" (was: "...without a connection"). THEN unchanged. Without it, the scenario contradicts "Loaded images stay in the app's cache" for a channel whose picture is still cached. No behavior change. Living spec and archived delta both; it will go into the archive commit (now bcc3a173) with your answer.
+
+Its answer, word for word:
+
+> #297: approved. Answered by the coordinating session under the maintainer's delegation of December 1, 2026. December 2, 2026, cross-session message from the coordinating session. Quote: "Yes: "The Channels screen offline" WHEN adds "and the image cache holds no channel picture"." Put it in the archive commit, as you planned.
+
+The question was asked about the archive commit bcc3a173, before this paragraph was added to it.
+
+CodeRabbit's second review then found four scenarios in list-images that didn't agree with their requirement's fallback text. Answered by the coordinating session under the maintainer's delegation of December 1, 2026, given on December 2, 2026, in a cross-session message, to this question, word for word:
+
+> #297 (PR #313): approve four scenario wording fixes from CodeRabbit's second review, in list-images, living spec and archived delta? No behavior change; each makes a scenario agree with its requirement's fallback text.
+> 1. "Offline after the cache was cleared" WHEN ends "...a card of a channel whose picture a check saved, and whose saved file is still on the phone and can be read".
+> 2. "The Channels screen offline" THEN: "every channel whose picture a check saved, with its file still on the phone and readable, shows it in its row, and the others show the emblem with the initial".
+> 3. "No saved picture yet" THEN: "its card and its row ask for the picture from its links, as before, and show it once it loads" (was "load the picture from its links, as before").
+> 4. "An image asks for the size it fills", scenario "A saved channel picture" WHEN: "a check saved a channel's picture, its file is still on the phone and can be read, and the channel's card shows in the inbox".
+> They go into the archive commit (now c1d05536) with your answer.
+
+Its answer, word for word:
+
+> #297: all four are approved. Answered by the coordinating session under the maintainer's delegation of December 1, 2026. December 2, 2026, cross-session message from the coordinating session. Quote: "Yes to all four: the scenarios name a saved file that is still on the phone and readable, and "No saved picture yet" asks for the picture from its links and shows it once it loads." Before you push, read the scenarios once more for any other gap of this kind, so CodeRabbit's next pass doesn't find more.
+
+The sweep it asked for found six more. Answered by the coordinating session under the maintainer's delegation of December 1, 2026, given on December 2, 2026, in a cross-session message, to this question, word for word:
+
+> #297 (PR #313): the sweep you asked for found six more scenario gaps of the same kind. Approve? No behavior change; living specs and archived deltas.
+> Subscriptions:
+> 1. "The first check after an import" WHEN: "the user imports channels from a Takeout file, a check then saves their uploads, which bring their picture links on yt3.ggpht.com or yt3.googleusercontent.com, and each picture's request answers with a 200 image of at most 1 MiB".
+> 2. "The same picture" WHEN: "a channel's picture was saved by an earlier check, its file is still on the phone, and a check saves its uploads with the same picture links".
+> 3. "A new picture" WHEN: "a channel changed its picture on YouTube, a check saves its uploads with the new links, and the new picture's request answers with a 200 image of at most 1 MiB".
+> 4. "A network that blocks the image hosts" WHEN ends "...10 channels with no saved picture, each with a picture link on those hosts".
+> 5. "A moved channel" THEN: "the picture saved under the old ID is deleted, and the check asks for the picture of the new ID" (was "saves the picture for the new ID").
+> Inbox:
+> 6. "Checking for new videos" THEN: "...for the pictures that aren't saved yet or that changed, ..." (was "...that aren't saved yet").
+> They go into the archive commit with your answer and the previous one.
+
+Its answer, word for word:
+
+> #297: all six are approved. Answered by the coordinating session under the maintainer's delegation of December 1, 2026. December 2, 2026, cross-session message from the coordinating session. Quote: "Yes to all six: the scenarios name the picture links' hosts, the 200 image of at most 1 MiB, the saved file still on the phone, that a moved channel's check asks for the new picture, and that the inbox check asks for changed pictures too." Thanks for the sweep.
+
+Both questions were asked about the archive commit c1d05536, before these paragraphs were added to it.
+
+CodeRabbit's third review then found four more scenario gaps. Answered by the coordinating session under the maintainer's delegation of December 1, 2026, given on December 2, 2026, in a cross-session message, to this question, word for word:
+
+> #297 (PR #313): CodeRabbit's third pass found four more scenario gaps. Approve? No behavior change; living specs and archived deltas.
+> 1. Subscriptions "Subscribing" THEN: "subscribing sends no request for its picture, and no picture is saved until a check saves the channel's uploads" (was "no request goes out for its picture until a check saves the channel's uploads", which the Channels row's fallback to the links contradicts).
+> 2. Subscriptions "A moved channel" THEN adds "..., unless an earlier picture request in that check couldn't reach the image host".
+> 3. List-images "No saved picture yet" WHEN: "a channel subscribed from Search YouTube has picture links and no saved picture yet, and the phone has a connection".
+> 4. Inbox "Checking for new videos" THEN: "the check's requests go to YouTube, for the subscribed channels' uploads, and, for the channel pictures that the subscriptions spec's "A check keeps each subscribed channel's picture" asks for, to yt3.ggpht.com or yt3.googleusercontent.com, YouTube's image hosts for channel pictures, no request leaves the phone for anywhere but YouTube, ..." (so it follows the stop rule and the unchanged-picture rule instead of restating them).
+> A fifth comment, that the saved response uploads-nasa/02-browse.json is absent, is wrong: it is in the repo (430,934 bytes), and the hand check measured 16,871 bytes; I'll answer it on the PR without a change. Further CodeRabbit nitpicks of this sort I plan to answer on the PR rather than loop, unless they show a real contradiction.
+
+Its answer, word for word:
+
+> #297: all four are approved. Answered by the coordinating session under the maintainer's delegation of December 1, 2026. December 2, 2026, cross-session message from the coordinating session. Quote: "Yes to all four: subscribing sends no picture request and saves nothing until a check; a moved channel's new picture is asked for unless the check already stopped asking; "No saved picture yet" names its picture links; the inbox check's picture requests follow the subscriptions spec instead of restating it."
+>
+> Your plan is fine. Answer the wrong saved-response comment on the PR. From now on, fix only CodeRabbit comments that show a real contradiction or a bug. Answer pure wording preferences on the PR, and list each one under "CodeRabbit" with your reason, as the merge rule asks.
+
+The question was asked about the archive commit c483bc86, before this paragraph was added to it.

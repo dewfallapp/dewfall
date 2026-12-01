@@ -4,16 +4,16 @@
 The inbox's cards and the Channels screen's rows SHALL show a subscribed channel's saved picture, with or without a connection, in place of loading the picture's links. When the saved picture is missing or can't be read, they SHALL load the links as any other channel row does, and keep the emblem with the initial while they can't.
 
 #### Scenario: Offline after the cache was cleared
-- **WHEN** the phone has no connection, the image cache holds no channel picture, and the inbox shows a card of a channel whose picture a check saved
+- **WHEN** the phone has no connection, the image cache holds no channel picture, and the inbox shows a card of a channel whose picture a check saved, and whose saved file is still on the phone and can be read
 - **THEN** the card shows the channel's picture
 
 #### Scenario: The Channels screen offline
-- **WHEN** the user opens the Channels screen without a connection
-- **THEN** every channel whose picture a check saved shows it in its row, and the others show the emblem with the initial
+- **WHEN** the user opens the Channels screen without a connection, and the image cache holds no channel picture
+- **THEN** every channel whose picture a check saved, with its file still on the phone and readable, shows it in its row, and the others show the emblem with the initial
 
 #### Scenario: No saved picture yet
-- **WHEN** a channel subscribed from Search YouTube has no saved picture yet, and the phone has a connection
-- **THEN** its card and its row load the picture from its links, as before
+- **WHEN** a channel subscribed from Search YouTube has picture links and no saved picture yet, and the phone has a connection
+- **THEN** its card and its row ask for the picture from its links, as before, and show it once it loads
 
 ## MODIFIED Requirements
 
@@ -33,7 +33,7 @@ For each image that a screen loads from its links, the app SHALL ask for the sma
 - **THEN** the row shows the saved image, scaled to fill its box, and asks for no size from the links
 
 #### Scenario: A saved channel picture
-- **WHEN** a check saved a channel's picture, and the channel's card shows in the inbox
+- **WHEN** a check saved a channel's picture, its file is still on the phone and can be read, and the channel's card shows in the inbox
 - **THEN** the card shows the saved picture, scaled to fill its circle, and asks for no size from the links
 
 ### Requirement: Images load only from YouTube's image hosts
