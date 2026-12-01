@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import io.github.dewfallapp.core.designsystem.R as DesignR
 import io.github.dewfallapp.core.designsystem.theme.DewfallSpacing
 import io.github.dewfallapp.core.designsystem.theme.ReadableWidth
+import io.github.dewfallapp.core.model.CHANNEL_CARD_EMBLEM_DP
 import io.github.dewfallapp.core.model.ChannelId
 import io.github.dewfallapp.core.model.DownloadStatus
 import io.github.dewfallapp.core.model.UploadsCheckFailure
@@ -61,7 +62,7 @@ import java.time.ZoneId
 import kotlin.time.Instant
 
 /** The channel emblem's width on a card, at the default font size, as in the "Inbox" frame. */
-private val EmblemSize = 40.dp
+private val EmblemSize = CHANNEL_CARD_EMBLEM_DP.dp
 
 /** The round badge behind an empty state's glyph, as in the inbox's empty state frames. */
 private val MessageBadgeSize = 64.dp
@@ -370,7 +371,12 @@ private fun ChannelRow(
         horizontalArrangement = Arrangement.spacedBy(DewfallSpacing.md),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        ChannelAvatar(name = group.channelName, avatars = group.channelAvatars, size = EmblemSize)
+        ChannelAvatar(
+            name = group.channelName,
+            avatars = group.channelAvatars,
+            size = EmblemSize,
+            savedPicture = group.channelSavedPicture,
+        )
         Column(modifier = Modifier.weight(1f)) {
             Text(text = group.channelName, style = MaterialTheme.typography.titleSmall)
             Text(

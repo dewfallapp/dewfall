@@ -18,11 +18,13 @@ import io.github.dewfallapp.core.model.Thumbnail
 import io.github.dewfallapp.core.model.initialOf
 
 /**
- * A channel's picture, from [avatars], in the design system's ChannelEmblem: the emblem with the
- * initial of [name] shows while the picture loads, when it can't, and when [avatars] is empty, and
- * the picture covers it once it has loaded, with the emblem's ring on top. It is [size] wide at the
- * default font size and grows with the font size, as the emblem does. It is hidden from screen
- * readers, which read the channel's name next to it.
+ * A channel's picture, from [savedPicture], the path of the picture a check saved for a subscribed
+ * channel, or else from [avatars], in the design system's ChannelEmblem: the emblem with the
+ * initial of [name] shows while the picture loads, when it can't, and when there is neither, and
+ * the picture covers it once it has loaded, with the emblem's ring on top. A saved picture that
+ * fails gives way to [avatars]. It is [size] wide at the default font size and grows with the font
+ * size, as the emblem does. It is hidden from screen readers, which read the channel's name next to
+ * it.
  */
 @Composable
 fun ChannelAvatar(
@@ -31,6 +33,7 @@ fun ChannelAvatar(
     size: Dp,
     modifier: Modifier = Modifier,
     textStyle: TextStyle = MaterialTheme.typography.titleSmall,
+    savedPicture: String? = null,
 ) {
     val scaledSize = size * LocalDensity.current.fontScale.coerceAtLeast(1f)
     Box(modifier = modifier.size(scaledSize).clearAndSetSemantics {}) {
@@ -40,6 +43,7 @@ fun ChannelAvatar(
         RemoteImage(
             thumbnails = avatars,
             width = size,
+            savedImage = savedPicture,
             modifier =
                 Modifier.matchParentSize()
                     .clip(CircleShape)

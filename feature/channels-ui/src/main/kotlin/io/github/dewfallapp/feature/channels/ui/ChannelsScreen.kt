@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import io.github.dewfallapp.core.designsystem.R as DesignR
 import io.github.dewfallapp.core.designsystem.theme.DewfallSpacing
 import io.github.dewfallapp.core.designsystem.theme.ReadableWidth
+import io.github.dewfallapp.core.model.CHANNEL_CARD_EMBLEM_DP
 import io.github.dewfallapp.core.model.ChannelId
 import io.github.dewfallapp.core.model.ChannelOverview
 import io.github.dewfallapp.core.model.timeAgo
@@ -56,7 +57,7 @@ import java.time.ZoneId
 import kotlin.time.Instant
 
 /** The channel emblem's width in a row, at the default font size, as in the "Channels" frame. */
-private val EmblemSize = 40.dp
+private val EmblemSize = CHANNEL_CARD_EMBLEM_DP.dp
 
 /** The round badge behind the empty state's glyph, as in the "Channels, no channels yet" frame. */
 private val MessageBadgeSize = 64.dp
@@ -192,9 +193,10 @@ private fun ChannelList(
 }
 
 /**
- * One channel: its emblem, name, last upload line if it has one, and a chevron, which reads as one
- * node and opens the channel. The emblem and the chevron are hidden from screen readers, which read
- * the name and the line and hear that a tap opens the channel.
+ * One channel: its emblem, with the picture a check saved or else its avatar links, name, last
+ * upload line if it has one, and a chevron, which reads as one node and opens the channel. The
+ * emblem and the chevron are hidden from screen readers, which read the name and the line and hear
+ * that a tap opens the channel.
  */
 @Composable
 private fun ChannelRow(
@@ -218,7 +220,12 @@ private fun ChannelRow(
         horizontalArrangement = Arrangement.spacedBy(DewfallSpacing.md),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        ChannelAvatar(name = channel.name, avatars = channel.avatars, size = EmblemSize)
+        ChannelAvatar(
+            name = channel.name,
+            avatars = channel.avatars,
+            size = EmblemSize,
+            savedPicture = overview.subscription.savedPicture,
+        )
         Column(modifier = Modifier.weight(1f)) {
             Text(text = channel.name, style = MaterialTheme.typography.titleMedium)
             if (lastUpload != null) {
