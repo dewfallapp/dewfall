@@ -46,3 +46,9 @@ Answered by the coordinating session under the maintainer's delegation of Decemb
 4. "Channel page card: (a) restore the design's words now; the unsubscribe dialog keeps its inbox words until cleanup (#64); (b) leave both as they are." Answer: "(a) restore the design's words now; the unsubscribe dialog keeps its inbox words until #64".
 
 The approval of the OpenSpec change that AGENTS.md's "Spec first" asks for, in the same message: "Approved."
+
+After the maintainer subagent's first plan check, the change at commit 476dab2c kept the app's own downloads out of the stop check, and queued only in a run whose check ran and ended. The coordinating session approved both under the same delegation, in a cross-session message on December 2, 2026:
+
+5. "Stops (new background-sync requirement "A stop by the user leaves the app's downloads for later", and the downloads spec's Stop sentence) ... the app's own downloads stay out of the stop check altogether. A swipe, Force stop or any end of the process during them never pauses them ... A Task Manager Stop or Force stop during the user's download pauses only the user's downloads, and the app's waiting ones stay "Waiting to download"." Answer: "Yes. The app's own downloads stay out of the stop check: a swipe, Force stop or any end of the process never pauses them, and they go on from their bytes the next time the phone charges on an unmetered network after Android lets the app run. A Stop pauses only the user's downloads."
+6. "When the app queues: only in a run whose own check ran and ended. A later run that only goes on with the downloads ... queues nothing new." Answer: "Yes. The app queues only in a run whose own check ran and ended. A run that only goes on with downloads queues nothing new."
+

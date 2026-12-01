@@ -53,7 +53,7 @@ So the app's downloads stay out of the stop check altogether, as the background-
 - `runForApp` writes no run record, and `hasDownloading()` reads only the user's rows, so an exit during an app's run never pauses.
 - `pauseQueued` pauses only the user's rows, so a Stop during a user's run leaves the app's waiting rows for the next night.
 - `runForApp` takes no `stoppedByUser`: a stop by the user ends its run like any stop, with the row back to WAITING and its bytes.
-- Force stop still stops the app's downloads: Android cancels every job of a force-stopped app, WorkManager's included, and runs none until the user opens the app; WorkManager then schedules its work again (ForceStopRunnable, ADR 0010's note for #281), and the app's downloads go on the next time the conditions hold. The Task Manager doesn't list a plain job, so its Stop can't reach an app's run.
+- Force stop still stops the app's downloads: Android cancels every job of a force-stopped app, WorkManager's included, and runs none until the user opens the app; WorkManager then schedules its work again (ForceStopRunnable, ADR 0010's note for #281), and the app's downloads go on the next time the conditions hold. The app's downloads run in a plain job with no notification, so Android's Task Manager doesn't list them and its Stop can't target them.
 - Not chosen: telling a swipe from a Stop for the app's run, by an exit description on Android 14 and later or a marker plus a job check, as #288 lists. The description isn't promised stable, and WorkManager cancels and schedules its jobs again after any REASON_USER_REQUESTED exit, so a job check races it. Pausing the app's rows on a Stop buys nothing the user needs: the app's downloads already wait for the charger and an unmetered network.
 
 ### The app's run yields to the user's
@@ -72,7 +72,7 @@ DownloadRunner gains `runForApp()`. It shares the stop check, the run lock, `dow
 OvernightWorker's run becomes:
 
 1. Unless its own check and queueing ended less than 12 hours ago, run the check as today. A check stopped midway resumes from its progress file, as ADR 0012 says.
-2. Only in a run whose check ran and ended, however it ended, except by a stop: queue the inbox's videos that never had a download, in one transaction, log the count, and write the time into `overnight-check-ended` in noBackupFilesDir. Both run under NonCancellable, so a stop can't fall between them. A run that skipped the check queues nothing, so a video that the user's daytime check found waits for the app's next check, as the spec's "A morning charge after a stopped night" says.
+2. Only in a run whose check ran and ended, however it ended, except by a stop, including a run whose `runInBackground()` waited for a check the user started, which the background-sync spec counts as the app's own: queue the inbox's videos that never had a download, in one transaction, log the count, and write the time into `overnight-check-ended` in noBackupFilesDir. Both run under NonCancellable, so a stop can't fall between them. A run that skipped the check queues nothing, so a video that the user's daytime check found waits for the app's next check, as the spec's "A morning charge after a stopped night" says.
 3. `runForApp()`.
 4. Return success, whatever the outcome, so the next period starts 12 hours later. A cancel is thrown on, so WorkManager runs the work again when the conditions hold, and the next run skips to step 3.
 
