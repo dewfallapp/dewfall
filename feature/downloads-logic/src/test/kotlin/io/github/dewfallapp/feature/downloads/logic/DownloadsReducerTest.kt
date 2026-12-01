@@ -5,12 +5,15 @@ import io.github.dewfallapp.core.model.Download
 import io.github.dewfallapp.core.model.DownloadFailure
 import io.github.dewfallapp.core.model.DownloadProgress
 import io.github.dewfallapp.core.model.DownloadStatus
+import io.github.dewfallapp.core.model.StorageLimit
 import io.github.dewfallapp.core.model.VideoId
 import io.github.dewfallapp.core.model.VideoKind
 import io.github.dewfallapp.core.model.VideoSummary
 import io.github.dewfallapp.core.mvi.Next
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Instant
 
@@ -252,5 +255,49 @@ class DownloadsReducerTest {
         assertEquals(kept, reduce(state, DownloadsIntent.DownloadsRead(emptyList())).state.kept)
         assertEquals(kept, reduce(state, DownloadsIntent.ReadFailed).state.kept)
         assertEquals(kept, reduce(state, DownloadsIntent.BytesInUseRead(1)).state.kept)
+    }
+
+    @Test
+    fun `a read limit changes nothing else`() {
+        val state = DownloadsState(DownloadsList.NoDownloads, BytesInUse.Read(3_600))
+
+        assertEquals(
+            Next(state.copy(limit = StorageLimit.GB_20)),
+            reduce(state, DownloadsIntent.LimitRead(StorageLimit.GB_20)),
+        )
+    }
+
+    @Test
+    fun `reads of the space and the list keep the limit`() {
+        val state = DownloadsState(limit = StorageLimit.GB_5)
+
+        assertEquals(
+            StorageLimit.GB_5,
+            reduce(state, DownloadsIntent.BytesInUseRead(1)).state.limit,
+        )
+        assertEquals(StorageLimit.GB_5, reduce(state, DownloadsIntent.ReadFailed).state.limit)
+        assertEquals(
+            StorageLimit.GB_5,
+            reduce(state, DownloadsIntent.BytesInUseUnreadable).state.limit,
+        )
+    }
+
+    @Test
+    fun `the limit is reached at and above it, and not below or while unknown`() {
+        val limit = StorageLimit.GB_10
+        assertTrue(
+            DownloadsState(bytesInUse = BytesInUse.Read(limit.bytes), limit = limit).limitReached,
+        )
+        assertTrue(
+            DownloadsState(bytesInUse = BytesInUse.Read(limit.bytes + 1), limit = limit)
+                .limitReached,
+        )
+        assertFalse(
+            DownloadsState(bytesInUse = BytesInUse.Read(limit.bytes - 1), limit = limit)
+                .limitReached,
+        )
+        assertFalse(DownloadsState(bytesInUse = BytesInUse.Read(limit.bytes)).limitReached)
+        assertFalse(DownloadsState(bytesInUse = BytesInUse.Unreadable, limit = limit).limitReached)
+        assertFalse(DownloadsState(bytesInUse = BytesInUse.Reading, limit = limit).limitReached)
     }
 }

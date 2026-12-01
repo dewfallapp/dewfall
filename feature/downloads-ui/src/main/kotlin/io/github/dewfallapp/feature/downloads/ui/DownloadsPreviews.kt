@@ -9,6 +9,7 @@ import io.github.dewfallapp.core.model.Download
 import io.github.dewfallapp.core.model.DownloadFailure
 import io.github.dewfallapp.core.model.DownloadProgress
 import io.github.dewfallapp.core.model.DownloadStatus
+import io.github.dewfallapp.core.model.StorageLimit
 import io.github.dewfallapp.core.model.VideoId
 import io.github.dewfallapp.core.model.VideoKind
 import io.github.dewfallapp.core.model.VideoSummary
@@ -140,11 +141,14 @@ private fun read(
     val listed =
         DownloadsReducer.reduce(DownloadsState(), DownloadsIntent.DownloadsRead(downloads)).state
     val measured = DownloadsReducer.reduce(listed, DownloadsIntent.BytesInUseRead(bytesInUse)).state
-    return DownloadsReducer.reduce(measured, DownloadsIntent.KeptRead(kept)).state
+    val limited =
+        DownloadsReducer.reduce(measured, DownloadsIntent.LimitRead(StorageLimit.DEFAULT)).state
+    return DownloadsReducer.reduce(limited, DownloadsIntent.KeptRead(kept)).state
 }
 
 /** The list can't be read, and neither can the space, as with a damaged database. */
-private val unreadable = DownloadsState(DownloadsList.Unreadable, BytesInUse.Unreadable)
+private val unreadable =
+    DownloadsState(DownloadsList.Unreadable, BytesInUse.Unreadable, limit = StorageLimit.DEFAULT)
 
 @Composable
 private fun Preview(state: DownloadsState, dynamicColor: Boolean = false) {
@@ -153,7 +157,13 @@ private fun Preview(state: DownloadsState, dynamicColor: Boolean = false) {
             DownloadsScreen(
                 state = state,
                 snackbarHostState = remember { SnackbarHostState() },
-                actions = DownloadsActions(onOpenVideo = {}, onOpenSearch = {}, onIntent = {}),
+                actions =
+                    DownloadsActions(
+                        onOpenVideo = {},
+                        onOpenSearch = {},
+                        onOpenSettings = {},
+                        onIntent = {},
+                    ),
             )
         }
     }

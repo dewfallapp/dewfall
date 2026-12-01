@@ -4,6 +4,7 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.dewfallapp.core.data.download.DownloadsRepository
 import io.github.dewfallapp.core.data.keep.KeptVideosRepository
+import io.github.dewfallapp.core.data.storage.StorageLimitRepository
 import io.github.dewfallapp.core.mvi.MviViewModel
 import io.github.dewfallapp.feature.downloads.logic.BytesInUse
 import io.github.dewfallapp.feature.downloads.logic.DownloadsEffect
@@ -36,11 +37,11 @@ private const val STOP_TIMEOUT_MS = 5_000L
 /**
  * Reads every download from the phone, and dispatches each answer as
  * [DownloadsIntent.DownloadsRead], the space they take, as [DownloadsIntent.BytesInUseRead], and
- * which videos are kept, for the rows' badges, as [DownloadsIntent.KeptRead]. It reads only while
- * the screen collects its state, and for [STOP_TIMEOUT_MS] after, so the queries don't run for
- * every progress write while another screen covers a hidden Downloads screen. A read that fails
- * shows that the downloads or the space can't be shown, and the next time the screen shows, it
- * reads again.
+ * which videos are kept, for the rows' badges, as [DownloadsIntent.KeptRead], and the storage
+ * limit, for the storage card, as [DownloadsIntent.LimitRead]. It reads only while the screen
+ * collects its state, and for [STOP_TIMEOUT_MS] after, so the queries don't run for every progress
+ * write while another screen covers a hidden Downloads screen. A read that fails shows that the
+ * downloads or the space can't be shown, and the next time the screen shows, it reads again.
  *
  * It pauses, resumes, cancels and removes downloads through the repository. A write that throws
  * leaves the row as it was, so it shows what the phone holds, and a finished download's removal
@@ -55,6 +56,7 @@ internal class DownloadsViewModel
 constructor(
     private val downloads: DownloadsRepository,
     private val keptVideos: KeptVideosRepository,
+    private val limits: StorageLimitRepository,
 ) :
     MviViewModel<DownloadsState, DownloadsIntent, DownloadsEffect>(
         DownloadsState(),
@@ -108,7 +110,11 @@ constructor(
                     .filter { shown -> shown && aReadFailed() }
             merge(command, returnAfterFailure)
                 .flatMapLatest { read ->
-                    if (read) merge(downloadsRead(), bytesInUseRead(), keptRead()) else emptyFlow()
+                    if (read) {
+                        merge(downloadsRead(), bytesInUseRead(), keptRead(), limitRead())
+                    } else {
+                        emptyFlow()
+                    }
                 }
                 .collect(::dispatch)
         }
@@ -128,6 +134,10 @@ constructor(
             .map<_, DownloadsIntent> { DownloadsIntent.BytesInUseRead(it) }
             // A read that throws must not crash the app, so the card shows no amount.
             .catch { emit(DownloadsIntent.BytesInUseUnreadable) }
+
+    // The repository's Flow never throws: it gives the default while the settings can't be read.
+    private fun limitRead(): Flow<DownloadsIntent> =
+        limits.limit.map<_, DownloadsIntent> { DownloadsIntent.LimitRead(it) }
 
     private fun keptRead(): Flow<DownloadsIntent> =
         keptVideos
