@@ -135,3 +135,9 @@ When the user stops Dewfall, such as with Force stop in Android's settings, or s
 - **WHEN** the app downloads one of its videos at night and the user force-stops Dewfall
 - **THEN** no more of it downloads that night, none of the app's downloads says "Paused", and they go on from their bytes on a night after the user opens the app again
 
+### Requirement: A second end of the process can hold the app's downloads until #288
+After WorkManager's race at a new process's start, which #288 fixes, a second end of the app's process during that run MAY leave the app's downloads until the app's process next starts. Once the app's process starts again, they SHALL go on from their bytes the next time the phone charges on an unmetered network.
+
+#### Scenario: Two ends of the process in one night
+- **WHEN** the app's process ends during one of its downloads, a new process goes on with it, and that process ends too
+- **THEN** the app's downloads may wait until the app is opened or the phone restarts, and then go on from their bytes the next time the conditions hold
