@@ -18,7 +18,7 @@
 
 **Non-Goals:**
 
-- A swipe from the recent apps during an app's download on Android 14 and later pauses the whole queue, as a swipe during any plain job's run does today, and WorkManager's jobless race can leave the overnight work without a job. Both are #288's. This change writes the run record for the app's runs as for any run, so a Stop still pauses them, and #288 decides how a swipe is told apart.
+- WorkManager's jobless race, which can leave the overnight work running with no JobScheduler job after its process restarts, so that a second end of the process leaves the app's downloads until the next start of the process. It is #288's, which this change narrows to that race: the swipe it also names stops pausing anything here, see "A stop by the user doesn't pause the app's downloads".
 - Retries (#61), a notification (#62), the storage limit (#63), the "Queued for tonight" and "Missed last night" row states and the morning's offer (#67), WorkManager's test helpers (#69).
 - A per-channel setting for overnight downloads. Nothing in the roadmap or the design asks for one.
 
@@ -39,17 +39,29 @@ The app queues exactly what the inbox shows, by the same SQL as `inboxVideos(VID
 - The user's queries read only `by_app = 0`: the claim of a user's run, `queuedStates()` behind `hasQueued()` (startNow, resumeAfterBoot, the check alarm). So no scheduler of the user's ever starts for, or claims, an app's row.
 - The app's run claims only `by_app = 1` rows.
 - `requeue`, the write behind going on with a paused download and trying a failed one again, sets `by_app = 0`, so the row becomes the user's, as the spec says.
-- `pauseQueued` and `pause` don't look at it, so a Stop and a pause cover both kinds.
+- `pause`, the user's pause of one row, covers both kinds. `pauseQueued`, a Stop's pause, reads only `by_app = 0`, as the next section says.
 - QueueScheduler's reset outside the run lock, in `scheduleWaiting`, resets only the user's rows while an app's run is active in the process, so it never takes the app's running row; otherwise it resets both, so an app's row that an ended process left DOWNLOADING doesn't say "Downloading" until the next night. The runner's own reset, under the run lock, resets both, as no other run can hold the lock then.
-- DownloadsAfterStop's `hasDownloading()` reads both kinds, so a Stop during an app's run pauses, as the downloads spec says.
+- DownloadsAfterStop's `hasDownloading()` is built on `queuedStates()`, so it reads only the user's rows too, which the next section needs. DownloadQueueTest and the DAO tests cover both.
 - Not chosen: a separate table for the app's queue, which would need its own progress, folder and thumbnail handling and a second Downloads screen source.
+
+### A stop by the user doesn't pause the app's downloads
+
+DownloadsAfterStop pauses the queue at a process's start when the last exit was REASON_USER_REQUESTED and a download of the user's was running, from a DOWNLOADING row or the run record. On Android 14 and later it can't tell a swipe of a plain job's process from Force stop (ADR 0010's notes for #269 and #281, and #288). The app's run is such a plain job on every version, so a swipe at night would pause, and every waiting row of the app's would then stay paused for good, because the app never restarts a paused row.
+
+So the app's downloads stay out of the stop check altogether, as the background-sync spec says:
+
+- `runForApp` writes no run record, and `hasDownloading()` reads only the user's rows, so an exit during an app's run never pauses.
+- `pauseQueued` pauses only the user's rows, so a Stop during a user's run leaves the app's waiting rows for the next night.
+- `runForApp` takes no `stoppedByUser`: a stop by the user ends its run like any stop, with the row back to WAITING and its bytes.
+- Force stop still stops the app's downloads: Android cancels every job of a force-stopped app, WorkManager's included, and runs none until the user opens the app; WorkManager then schedules its work again (ForceStopRunnable, ADR 0010's note for #281), and the app's downloads go on the next time the conditions hold. The Task Manager doesn't list a plain job, so its Stop can't reach an app's run.
+- Not chosen: telling a swipe from a Stop for the app's run, by an exit description on Android 14 and later or a marker plus a job check, as #288 lists. The description isn't promised stable, and WorkManager cancels and schedules its jobs again after any REASON_USER_REQUESTED exit, so a job check races it. Pausing the app's rows on a Stop buys nothing the user needs: the app's downloads already wait for the charger and an unmetered network.
 
 ### The app's run yields to the user's
 
-DownloadRunner gains `runForApp(stoppedByUser)`. It shares the stop check, the run lock, the run record, `downloadOne`, the folder cleanup and the reset with `run()`, but not RunPhase: phase and `askedDuringRun` stay the user's, so QueueScheduler's logic for the user's runs doesn't change.
+DownloadRunner gains `runForApp()`. It shares the stop check, the run lock, `downloadOne`, the folder cleanup and the reset with `run()`, but not RunPhase or the run record: phase and `askedDuringRun` stay the user's, so QueueScheduler's logic for the user's runs doesn't change.
 
 - DownloadRunState gains `userRunsWaiting`, a StateFlow of how many of the user's runs wait for the run lock or hold it. `run()` raises it before it takes the lock and lowers it once its run ends, also when it is cancelled while it waits.
-- `runForApp` takes the lock only while no user's run waits; before each claim it checks again; and while a download runs, it watches `userRunsWaiting > 0` beside the pause and folder watches. When a user's run comes, the app's attempt is cancelled, its row goes back to WAITING with its bytes and tries, and the app's run gives up the lock and waits for `userRunsWaiting == 0` before it takes it again. kotlinx's Mutex is fair, so the waiting user's run gets the lock first anyway.
+- `runForApp` takes the lock only while no user's run waits; before each claim it checks again; and while a download runs, it watches `userRunsWaiting > 0` beside the pause and folder watches. When a user's run comes, the app's attempt is cancelled, its row goes back to WAITING with its bytes and tries, and the app's run gives up the lock and waits for `userRunsWaiting == 0` before it takes it again. kotlinx's Mutex is fair: its `lock` says "suspended callers are resumed in first-in-first-out order" ([Mutex.lock](https://kotlinlang.org/api/kotlinx.coroutines/kotlinx-coroutines-core/kotlinx.coroutines.sync/-mutex/lock.html), checked on December 2, 2026), so the waiting user's run gets the lock first anyway.
 - So a tap at night starts job 54 or the worker as today: QueueScheduler sees phase IDLE, schedules the run, and the run takes the lock within one buffer of the app's download.
 - A user's run that is cancelled while it waits for the lock waits again for it, under NonCancellable, only when the stop was the user's, so its pause can't cross a later claim; otherwise it leaves at once. Today it always waits, which an app's run holding the lock for hours would turn into a stuck SCHEDULED phase.
 - `runForApp` returns DONE when no app's row waits, RETRY when its download waits for a connection or for YouTube. It sets `appRunActive` in DownloadRunState under its mutex while it holds the lock, for the reset above.
@@ -59,13 +71,14 @@ DownloadRunner gains `runForApp(stoppedByUser)`. It shares the stop check, the r
 
 OvernightWorker's run becomes:
 
-1. Unless its own check ended less than 12 hours ago, run the check as today. A check that ends, however it ended, except by a stop, writes the time into `overnight-check-ended` in noBackupFilesDir. A check stopped midway resumes from its progress file, as ADR 0012 says.
-2. Queue the inbox's videos that never had a download, in one transaction, and log the count.
-3. `runForApp`, with `stoppedByUser` read from the worker's stop reason, as DownloadWorker does.
-4. Return success, whatever the outcome, so the next period starts 12 hours later. A cancel is thrown on, so WorkManager runs the work again when the conditions hold, and the next run goes to step 2 at once.
+1. Unless its own check and queueing ended less than 12 hours ago, run the check as today. A check stopped midway resumes from its progress file, as ADR 0012 says.
+2. Only in a run whose check ran and ended, however it ended, except by a stop: queue the inbox's videos that never had a download, in one transaction, log the count, and write the time into `overnight-check-ended` in noBackupFilesDir. Both run under NonCancellable, so a stop can't fall between them. A run that skipped the check queues nothing, so a video that the user's daytime check found waits for the app's next check, as the spec's "A morning charge after a stopped night" says.
+3. `runForApp()`.
+4. Return success, whatever the outcome, so the next period starts 12 hours later. A cancel is thrown on, so WorkManager runs the work again when the conditions hold, and the next run skips to step 3.
 
-- **Why the file.** JobScheduler ends a plain job after 10 minutes, or 30 while charging, and WorkManager runs it again at once with the same period. A check of several hundred channels can take 10 minutes, so without the file each run would spend its time on the check. 12 hours is the period: a new period starts 12 hours or more after a successful run, which came after its check, so a check that ended less than 12 hours ago belongs to this period. A time in the future, after a clock change, counts as no check. A read or write that fails counts as no check, and costs one more check.
-- **Why after any outcome.** A failed check waits for the next period, as the spec says, but queued rows from an earlier night may still download. A download that can't reach YouTube ends the run as RETRY at once.
+- **Why the file.** JobScheduler gives a plain job "a general execution time of 10 minutes" ([JobInfo.PRIORITY_DEFAULT](https://developer.android.com/reference/android/app/job/JobInfo#PRIORITY_DEFAULT)), and from Android 12 jobs "may continue running longer than 10 minutes" when the system isn't busy ([JobScheduler](https://developer.android.com/reference/android/app/job/JobScheduler), both checked on December 2, 2026). When it stops the job, WorkManager runs it again at once in the same period. A check of several hundred channels can take 10 minutes, so without the file each run would spend its time on the check. 12 hours is the period: a new period starts 12 hours or more after a successful run, which came after its check, so a check that ended less than 12 hours ago belongs to this period. A time in the future, after a clock change, counts as no check. A read or write that fails counts as no check, and costs one more check and queueing, which adds no video twice.
+- **Why after any outcome.** A failed check waits for the next period, as the spec says, but what it saved is in the inbox, and rows from an earlier night may still download. A download that can't reach YouTube ends the run as RETRY at once.
+- **When a run after a stop starts.** WorkManager adds its backoff to the work's last enqueue time, `min(30 s * 2^(attempts - 1), 5 h)` (WorkSpec.calculateNextRunTime in [WorkSpec.kt](https://github.com/androidx/androidx/blob/androidx-main/work/work-runtime/src/main/java/androidx/work/impl/model/WorkSpec.kt)). In a later period that time is 12 hours or more ago, so each run after a stop starts at once. In the first period after the work was enqueued, it is the enqueue time, so after about 10 stopped runs soon after install a run can wait an hour or more.
 - The request doesn't change, so the schedule stays KEEP, with no UPDATE.
 - DownloadWorkerFactory passes the runner, the queue and the check file to OvernightWorker.
 
@@ -75,11 +88,11 @@ OvernightWorker's run becomes:
 
 ## Risks / Trade-offs
 
-- [A swipe during an app's download on Android 14 and later pauses every download at the next start, and pauses the app's queued rows too] → #288 is open for it, in Phase 7. ADR 0012's note records it.
-- [A plain job ends after 10 to 30 minutes, so a night of many long videos takes many runs, each with a restart of a 10 MiB range] → The run goes straight to its downloads after the first, and the writer loses at most one range.
+- [A Stop or Force stop no longer pauses the app's downloads, unlike the user's] → The spec says so; Force stop still stops them until the app is opened, because Android runs no job of a force-stopped app.
+- [A plain job can end after about 10 minutes, so a night of many long videos takes many runs, each with a restart of a 10 MiB range] → The run goes straight to its downloads after the first, and the writer loses at most one range.
 - [An import queues 2 videos for every channel, which can be many gigabytes] → The storage limit, #63, stops downloading at the limit; until then, the phone's own free space check fails the download with "Not enough space on this phone".
-- [`download_history` grows by one row per download, never pruned] → A few bytes per video; #64 or #68 can prune it.
-- [The user can't start one of the app's waiting downloads at once from the inbox, which shows no button for a waiting video] → Pausing and going on from the Downloads screen does it today; #67 adds the design's "Download now".
+- [`download_history` grows by one row per download, never pruned] → A few bytes per video; #68 decides whether the export carries it.
+- [The user can't start one of the app's waiting downloads at once from the inbox or the video screen, whose chip says "Waiting to download" and isn't clickable] → Pausing and going on from the Downloads screen does it today; #67 adds the design's "Download now".
 - [WorkManager's jobless race after a process ends] → The overnight work then runs again only at the next start of the process, as ADR 0012 says; #288.
 
 ## Migration Plan

@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: The app downloads the inbox's videos by itself while charging on an unmetered network
-After each check that the app runs by itself, the app SHALL queue every video that the inbox shows and that never had a download in Dewfall, and SHALL download them, one at a time, newest first, only while the phone charges on an unmetered network, without the app being open. Each SHALL keep what a download the user asks for keeps. The app SHALL NOT queue a video by itself at any other time.
+When a check that the app runs by itself ends, the app SHALL queue every video that the inbox shows and that never had a download in Dewfall, and SHALL download them, one at a time, newest first, only while the phone charges on an unmetered network, without the app being open. Each SHALL keep what a download the user asks for keeps. The app SHALL NOT queue a video by itself at any other time, so not in a later run that only goes on with its downloads.
 
 #### Scenario: Overnight on Wi-Fi
 - **WHEN** the user subscribes to channels, plugs the phone in at night on home Wi-Fi and leaves the app closed
@@ -14,6 +14,10 @@ After each check that the app runs by itself, the app SHALL queue every video th
 #### Scenario: Mobile data
 - **WHEN** the user's check finds new videos during the day on mobile data
 - **THEN** the app downloads none of them by itself until the phone charges on an unmetered network after its next check
+
+#### Scenario: A morning charge after a stopped night
+- **WHEN** the app's downloads stopped at 07:00 when the phone was unplugged, the user's check on mobile data found a new video at 08:00, and the phone charges on office Wi-Fi at 09:00
+- **THEN** the app goes on with the downloads it queued in the night, and doesn't queue the 08:00 video until its next check has ended
 
 #### Scenario: Not in the inbox
 - **WHEN** a subscribed channel's saved uploads hold a video marked watched, a live stream on air, a premiere that hasn't started, a Short, and an old video that isn't new and wasn't started
@@ -84,3 +88,15 @@ The app's downloads SHALL show no notification and make no sound. They SHALL sen
 #### Scenario: What the log keeps
 - **WHEN** the app queues and downloads its videos
 - **THEN** the log says how many it queued and that its downloads started and ended, and names no video or channel
+
+### Requirement: A stop by the user leaves the app's downloads for later
+When the user stops Dewfall, such as with Force stop in Android's settings, or swipes it away from the recent apps, or Android ends the app's process, while one of the app's downloads runs or waits, the app's downloads SHALL NOT count as paused. The app's download that ran SHALL keep its bytes, and the app's downloads SHALL go on the next time the phone charges on an unmetered network, once Android lets the app run again; after Force stop, Android lets it run again only once the user opens it.
+
+#### Scenario: Swiped away at night
+- **WHEN** the app downloads one of its videos at 40 percent at night, and the user swipes Dewfall away from the recent apps
+- **THEN** none of the app's downloads says "Paused", and the download goes on from about 40 percent the next time the app's overnight work runs
+
+#### Scenario: Force stop at night
+- **WHEN** the app downloads one of its videos at night and the user force-stops Dewfall
+- **THEN** no more of it downloads that night, none of the app's downloads says "Paused", and they go on from their bytes on a night after the user opens the app again
+
