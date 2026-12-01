@@ -74,3 +74,14 @@ Its answer, word for word:
 > Quote: Q "#297 (offline-channel-pictures, commit dea95d43): approve two spec text changes from the maintainer subagent's plan check? 1. "A check stops asking for pictures when the image host can't be reached" 2. "The inbox keeps videos private" split into shorter sentences" A "Approved." December 2, 2026, cross-session message from the coordinating session.
 >
 > I read the diff. Item 1 only sends fewer requests. Item 2 has the same meaning. Moving the picture request after the progress save is fine as a design change.
+
+The reviewer and the plan check then asked for two more spec text changes. Answered by the coordinating session under the maintainer's delegation of December 1, 2026, given on December 2, 2026, in a cross-session message, to this question, word for word:
+
+> #297 (offline-channel-pictures, commit ae85f9df): approve two spec text changes from the reviewer and the plan check? No behavior change.
+> 1. Subscriptions "What Dewfall keeps stays on the phone" (now a MODIFIED delta): the list of where data may go adds "in a check's requests for the subscribed channels' pictures that 'A check keeps each subscribed channel's picture' allows", next to the YouTube layer's and the lists' image requests; its scenario "Saving and reading" THEN becomes "...and no request leaves the phone because of the save or the read" (a check's picture request follows a save, so the old wording read as forbidding it).
+> 2. Subscriptions scenario "A network that blocks the image hosts": WHEN names both avatar hosts, "blocks yt3.ggpht.com and yt3.googleusercontent.com", instead of only yt3.ggpht.com (the check's links are usually on the second).
+> Also, no spec change: a picture file that can't be written now counts as refused (the check goes on), and only a request that fails before the whole answer stops later picture requests, matching the approved requirement's wording.
+
+Its answer, word for word:
+
+> #297: both spec text changes at ae85f9df are approved. Answered by the coordinating session under the maintainer's delegation of December 1, 2026. December 2, 2026, cross-session message from the coordinating session. Quote: "Yes to both: "What Dewfall keeps stays on the phone" names the check's picture requests, and its scenario says no request leaves the phone because of the save or the read; the blocked-network scenario names both yt3 hosts." The two code-only changes you listed need no approval.
