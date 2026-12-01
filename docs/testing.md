@@ -554,7 +554,7 @@ Record the sets again:
 
 ## Emulator tests
 
-Emulator tests are the [slow tests](#slow-tests). They run the app on an emulator or a phone, and live in app/src/androidTest/. Today there are twenty-four: SearchThenPlayTest (#46), TryAgainOfflineTest (#212), VideoScreenBackgroundTest (#211), FullscreenClearOfBarsTest (#218), ChannelSubscribeTest (#47), ResumeTest (#50), ChannelInitialTest (#213), SearchChannelTest (#222), ListEndAfterVideoTest (#241), InboxFromChannelTest (#49), ChannelsNavigationTest (#115), NavigationBarLargeFontTest (#115), TakeoutImportTest (#51), InboxCheckTest (#52), ImageLoaderTest (#176), DownloadTest (#54), DownloadButtonsTest (#54), WaitingChipTest (#268), DownloadsScreenTest (#55), PlayFromFilesTest (#56), DownloadThenPlayOfflineTest (#58), OnboardingTest (#66), SavedThumbnailTest (#256) and ChannelPictureTest (#297). Onboarding has ended in every test but OnboardingTest, through TestSettingsModule. So the app opens on the inbox, and every test that searches first taps the inbox's search button through `openSearchFromInbox` in OpenSearch.kt, which finds it by its content description, "Search YouTube". ChannelInitialTest and ChannelPictureTest are the ones that start no screen. ChannelInitialTest calls a function of the app in the app's process, on the device's own Android. The database's DAO tests run on an emulator too, from core/database/src/androidTest/, as [Database tests](#database-tests) explains.
+Emulator tests are the [slow tests](#slow-tests). They run the app on an emulator or a phone, and live in app/src/androidTest/. Today there are twenty-five: SearchThenPlayTest (#46), TryAgainOfflineTest (#212), VideoScreenBackgroundTest (#211), FullscreenClearOfBarsTest (#218), ChannelSubscribeTest (#47), ResumeTest (#50), ChannelInitialTest (#213), SearchChannelTest (#222), ListEndAfterVideoTest (#241), InboxFromChannelTest (#49), ChannelsNavigationTest (#115), NavigationBarLargeFontTest (#115), TakeoutImportTest (#51), InboxCheckTest (#52), ImageLoaderTest (#176), DownloadTest (#54), DownloadButtonsTest (#54), WaitingChipTest (#268), DownloadsScreenTest (#55), PlayFromFilesTest (#56), DownloadThenPlayOfflineTest (#58), OnboardingTest (#66), SavedThumbnailTest (#256), ChannelPictureTest (#297) and SettingsTest (#63). Onboarding has ended in every test but OnboardingTest, through TestSettingsModule. So the app opens on the inbox, and every test that searches first taps the inbox's search button through `openSearchFromInbox` in OpenSearch.kt, which finds it by its content description, "Search YouTube". ChannelInitialTest and ChannelPictureTest are the ones that start no screen. ChannelInitialTest calls a function of the app in the app's process, on the device's own Android. The database's DAO tests run on an emulator too, from core/database/src/androidTest/, as [Database tests](#database-tests) explains.
 
 ### What search then play checks
 
@@ -626,7 +626,7 @@ ChannelsNavigationTest subscribes to the test channel through SubscriptionsRepos
 
 The Channels list shows "1 channel" for the one test channel, which the tests use to know it shows, because the inbox shows the channel's name too once the channel page saved its videos.
 
-NavigationBarLargeFontTest sets the device's font scale to 2 through the shell user, the largest that Android 14 and later offer in their settings and the scale the screenshot tests' large font previews use (Android 10's settings stop at 1.3), starts the app, and puts the scale back after. It checks that each label of the navigation bar, Inbox, Channels and Downloads, lies inside its item, has no ellipsis, fits its height, has no line wider than its box, and breaks inside a word only with a hyphen. At this scale on a phone as wide as a Pixel 6, "Downloads" is wider than its item and breaks as "Down-" and "loads", as the maintainer chose on November 28, 2026. A line ending inside a word must be wider than its own letters measured alone, which only a drawn hyphen makes it; without hyphenation the label broke as "Download" and "s", and the test fails on that. It doesn't use TextLayoutResult's `hasVisualOverflow`, because a label laid out in a box wider than it needs reports `didOverflowWidth` although every glyph shows, as the first run found on November 24, 2026. `:app` has no screenshot tests, so this is the bar's check at large font sizes. Its colors and glyphs are hand checks.
+NavigationBarLargeFontTest sets the device's font scale to 2 through the shell user, the largest that Android 14 and later offer in their settings and the scale the screenshot tests' large font previews use (Android 10's settings stop at 1.3), starts the app, and puts the scale back after. It checks that each label of the navigation bar, Inbox, Channels, Downloads and Settings, lies inside its item, has no ellipsis, fits its height, has no line wider than its box, and breaks inside a word only with a hyphen. At this scale on a phone as wide as a Pixel 6, "Downloads" is wider than its item and breaks as "Down-" and "loads", as the maintainer chose on November 28, 2026. A line ending inside a word must be wider than its own letters measured alone, which only a drawn hyphen makes it; without hyphenation the label broke as "Download" and "s", and the test fails on that. It doesn't use TextLayoutResult's `hasVisualOverflow`, because a label laid out in a box wider than it needs reports `didOverflowWidth` although every glyph shows, as the first run found on November 24, 2026. `:app` has no screenshot tests, so this is the bar's check at large font sizes. Its colors and glyphs are hand checks.
 
 ### What inbox check checks
 
@@ -688,10 +688,21 @@ DownloadsScreenTest writes each download to the in-memory database through Downl
 - **A row.** The row's text is one node with a click action that holds the title and the channel name but not the button's word, and "Remove download" is a node of its own. A tap on the row opens the video screen, and the back gesture returns to the Downloads screen, "Downloads" selected.
 - **Search YouTube from Downloads** hides the bar, and its back arrow returns to the Downloads screen with "Downloads" selected.
 - **Kept.** A tap on a finished download's row opens the video screen, where "Keep" becomes "Kept", selected, and writes the mark to the database. Back on the Downloads screen, the row's one node holds "Kept", as a screen reader reads it with the row. "Kept" clears the mark, and the badge goes. It follows the downloads spec's "Kept from the video screen" and "Cleared from the video screen" (#65).
-- **The storage card.** With a finished download of 1,000 bytes and a paused one of 400, "Offline storage" and "1.4 kB" are one node, as a screen reader reads them.
+- **The storage card.** With a finished download of 1,000 bytes and a paused one of 400, "Offline storage" and "1.4 kB / 10 GB" are one node, whose amount a screen reader reads as "1.4 kB of 10 GB used", and no "Raise limit" shows, because the space is below the default limit.
+- **Raise limit.** With a row that says it keeps 10 GB, the default limit, the card says new videos won't download overnight, and "Raise limit" opens the Settings screen, with "Settings" selected.
 - **Saved state.** With a download listed, it saves the activity's state to a Bundle as ChannelsNavigationTest does, checks that it holds the back stacks, by DownloadsKey's name, and that no value holds the video's ID or title.
 
 The deletion of a running download's folder, the sweep and a remove that races a new download of the same video run in DownloadRunner's JVM tests, RunnerRemovesTest, because on an emulator where a running download stands when the tap lands would depend on timing.
+
+### What settings checks
+
+SettingsTest is #63's test. It runs the real StorageLimitRepository on TestSettingsModule's store, which is new for each test, so every test starts at the default limit.
+
+- **Choosing a limit.** "Settings" in the navigation bar opens the Settings screen, whose "Storage limit" row says "10 GB". The row opens the dialog, "20 GB" closes it, the row says "20 GB", the repository holds it, and the Downloads card then says "/ 20 GB".
+- **Cancel.** The dialog marks "10 GB", and "Cancel" closes it with the limit unchanged.
+- **The Wi-Fi row and back.** The Wi-Fi row has no click action, and the back gesture on Settings shows the inbox, with "Inbox" selected.
+
+The engine's side of the limit, which no download of the app's own reaches until #60, runs in the JVM tests StorageLimitRunTest and FormatWriterTest, and the TalkBack reading and a save that fails are checked by hand, as [Checking Settings and the storage limit by hand](#checking-settings-and-the-storage-limit-by-hand) lists.
 
 ### What play from files checks
 
@@ -1014,6 +1025,20 @@ Onboarding's reducer, ViewModel, repository and screenshot tests cover its rules
 - **Process death.** With onboarding ended, the two process-death checks in [Checking the Channels screen by hand](#checking-the-channels-screen-by-hand) and [Checking the inbox by hand](#checking-the-inbox-by-hand): a channel page opened from Channels, and a scrolled inbox, each after `adb shell am kill io.github.dewfallapp`, come back as they were.
 - **Layout.** Light, dark, dynamic color, the largest font size and a tablet-sized window: the text scrolls, the buttons stay in reach, and nothing sits under the system bars or the display cutout.
 - **The log.** `adb logcat` shows "Onboarding ended" once after Finish or Skip, and nothing else from onboarding.
+
+## Checking Settings and the storage limit by hand
+
+The Settings screen's reducer, ViewModel and screenshot tests, the storage limit's repository and DownloadSpace tests, and the engine's StorageLimitRunTest cover the rules, and SettingsTest covers choosing a limit on an emulator. A change to the Settings screen, the storage limit or the Downloads card gets these checks too, on emulators with Android 10 (API 29) and the newest Android:
+
+- **The destination.** "Settings" is the fourth item of the navigation bar, with the `settings` glyph, filled when selected. The back gesture on Settings shows the inbox, and tapping "Settings" again changes nothing.
+- **The card.** "Overnight downloads" with the Wi-Fi row and "Storage limit", "10 GB" on a fresh install. Tapping the Wi-Fi row does nothing.
+- **The dialog.** Tapping "Storage limit" opens the dialog with "10 GB" marked. "20 GB" closes it and the row says "20 GB". "Cancel", the back gesture and a tap outside close it with no change. Rotate a tablet-sized window with the dialog open: it stays open with the same choice marked.
+- **After a restart.** Choose "5 GB", close the app from the recent apps and open it again: the row says "5 GB", and so does the Downloads card's "/ 5 GB".
+- **The Downloads card.** With a download on the phone, the card says the space against the limit with its bar. Choose a limit below the space: the bar is full, and the card says "New videos won't download overnight until there's room." with "Raise limit", which opens Settings with "Settings" selected.
+- **A save that fails.** Make the app's datastore folder unwritable with `adb shell run-as io.github.dewfallapp chmod 500 files/datastore`, choose another limit, and check that the dialog closes and the row keeps the old limit, and that `adb logcat` shows "Storage limit not saved". Put it back with `chmod 700`.
+- **TalkBack.** The Wi-Fi row reads as one item with no action; "Storage limit" as one item with its text and limit that can be activated; the dialog's choices as a radio group with the chosen one selected; the card as "Offline storage" and the space "of" the limit "used", with "Raise limit" its own control.
+- **Layout.** Light, dark, dynamic color, the largest font size, with the dialog open too, because the screenshot tests can't scale a dialog's text, and a tablet-sized window: everything shows and scrolls above the mini player and the navigation bar.
+- **The log.** `adb logcat` shows "Storage limit changed" once for each choice, and never a limit.
 
 ## The pre-push gate
 
