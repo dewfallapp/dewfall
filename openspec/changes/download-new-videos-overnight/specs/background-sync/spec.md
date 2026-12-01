@@ -11,6 +11,10 @@ When a check that the app runs by itself ends, the app SHALL queue every video t
 - **WHEN** the app queues a video published yesterday and one published a week ago
 - **THEN** it downloads yesterday's first
 
+#### Scenario: Newest first across nights
+- **WHEN** an import's videos, published last month, still wait from an earlier night, and tonight's check queues a video published today
+- **THEN** the app downloads today's video before last month's
+
 #### Scenario: Mobile data
 - **WHEN** the user's check finds new videos during the day on mobile data
 - **THEN** the app downloads none of them by itself until the phone charges on an unmetered network after its next check
@@ -39,7 +43,7 @@ The app SHALL NOT queue a video by itself when the video had a download in Dewfa
 - **THEN** it stays paused, and the app doesn't start it again by itself
 
 ### Requirement: The user's downloads go first
-A download that the user asked for, including one that goes on by itself after the user asked for it, SHALL run before any download that the app queued by itself. When the user's download needs to run while one of the app's runs, the app's download SHALL stop within a few seconds, keep its bytes and wait, and the app's downloads SHALL go on after the user's are done, while the conditions still hold.
+A download that the user asked for, including one that goes on by itself after the user asked for it, SHALL run before any download that the app queued by itself. When the user's download needs to run while one of the app's runs, the app's download SHALL stop within a few seconds, keep its bytes and wait, and the app's downloads SHALL go on after the user's are done, while the conditions still hold. While the user's download waits for its own next try, such as after a dropped connection, the app's downloads MAY run until that try starts.
 
 #### Scenario: A tap at night
 - **WHEN** the app downloads one of its videos at 30 percent, and the user taps "Download" on another video
@@ -50,11 +54,15 @@ A download that the user asked for, including one that goes on by itself after t
 - **THEN** the app's downloads wait until it is done
 
 ### Requirement: The app's downloads stop when the conditions end
-When the phone is unplugged or leaves the unmetered network while one of the app's downloads runs, the download SHALL stop, keep its bytes, and go on from them the next time the phone charges on an unmetered network, without the app checking for new videos again until its next check is due.
+When the phone is unplugged or leaves the unmetered network while one of the app's downloads runs, the download SHALL stop and keep its bytes. When Android stopped the app's work first, the app's downloads SHALL go on from their bytes the next time the phone charges on an unmetered network, without the app checking for new videos again until its next check is due. When the download saw its connection drop first, as it can when the phone leaves a network, the app's downloads SHALL go on after the app's next check, 12 hours or more later, as "A download of the app's that can't go on waits for the next night" says.
 
 #### Scenario: Unplugged in the morning
 - **WHEN** the app's download is at 40 percent and the user unplugs the phone
 - **THEN** no more of it downloads, the video says "Waiting to download", and the next time the phone charges on Wi-Fi it goes on from about 40 percent
+
+#### Scenario: Leaving home Wi-Fi
+- **WHEN** the app's download is at 40 percent and the phone, still plugged in, leaves home Wi-Fi
+- **THEN** no more of it downloads, the video says "Waiting to download", and it goes on from about 40 percent the next time the phone charges on an unmetered network, or after the app's next check if the download saw the connection drop before Android stopped the app's work
 
 #### Scenario: Android ends a long run
 - **WHEN** the app has 10 videos to download, and Android ends its background run after 3 of them
@@ -72,7 +80,11 @@ A download that the app queued SHALL say "Waiting to download" while it waits, a
 - **THEN** it downloads at once on any connection
 
 ### Requirement: A download of the app's that can't go on waits for the next night
-When one of the app's downloads waits for a connection or for YouTube, the app SHALL stop downloading by itself until its next check is due, 12 hours or more later. A download of the app's that fails, such as one whose formats the phone can't decode, SHALL say why, as the downloads spec says, and the app SHALL NOT try it again by itself.
+When one of the app's downloads waits for a connection or for YouTube, or fails because the phone has no room for it, the app SHALL stop downloading by itself until its next check is due, 12 hours or more later. A download of the app's that fails, such as one whose formats the phone can't decode, SHALL say why, as the downloads spec says, and the app SHALL NOT try it again by itself.
+
+#### Scenario: No room on the phone
+- **WHEN** one of the app's downloads fails with "Not enough space on this phone" and 5 more of the app's wait
+- **THEN** the app stops downloading by itself that night, and the 5 still say "Waiting to download"
 
 #### Scenario: YouTube blocks a download at night
 - **WHEN** YouTube blocks one of the app's downloads at night
