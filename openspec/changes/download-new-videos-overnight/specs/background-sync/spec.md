@@ -27,6 +27,21 @@ When a check that the app runs by itself ends, the app SHALL queue every video t
 - **WHEN** a subscribed channel's saved uploads hold a video marked watched, a live stream on air, a premiere that hasn't started, a Short, and an old video that isn't new and wasn't started
 - **THEN** the app queues none of them
 
+### Requirement: A queued video that leaves the inbox isn't downloaded
+Before each download of its own, the app SHALL remove every download it queued by itself that still waits and whose video the inbox no longer shows, such as after the user unsubscribes from its channel or marks it watched, with any bytes it has. The app SHALL NOT queue such a video again. A paused or failed download of the app's SHALL stay as it is.
+
+#### Scenario: Unsubscribed during a backlog
+- **WHEN** an import queued 2 videos for each of 50 channels, 40 still wait, and the user unsubscribes from 5 of the channels before the next night
+- **THEN** that night the app removes the waiting downloads of those 5 channels and downloads none of them
+
+#### Scenario: Watched by streaming
+- **WHEN** one of the app's downloads waits, and the user streams the video to the end, so it is marked watched
+- **THEN** the app removes that waiting download before its next download, and never queues the video again
+
+#### Scenario: Paused
+- **WHEN** the user paused one of the app's downloads, then unsubscribed from its channel
+- **THEN** the paused download stays, with its bytes
+
 ### Requirement: The app never queues a video that had a download
 The app SHALL NOT queue a video by itself when the video had a download in Dewfall at any time before, whether the user asked for it or the app did, and however it ended: finished, cancelled, removed, paused or failed. Dewfall SHALL keep the list of videos that had a download on the phone, and SHALL NOT send it anywhere.
 
