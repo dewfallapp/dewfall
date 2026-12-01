@@ -39,14 +39,25 @@ internal enum class ImageMiss {
     TOO_LARGE,
 
     /**
-     * The request or the file failed, such as a lost connection, a host that can't be reached, the
-     * 30-second limit, or a full storage.
+     * The request failed before the whole answer came, such as a host that can't be reached, a lost
+     * connection or the 30-second limit.
      */
     IO,
+
+    /** The file couldn't be written or renamed, such as on a full storage. */
+    FILE,
 }
 
-/** An answer that the fetch doesn't keep. Its message is constant text. */
-private class RefusedImage(val miss: ImageMiss) : IOException("The image answer was refused")
+/** An image that the fetch doesn't keep, and why. Its message is constant text. */
+private class MissedImage(val miss: ImageMiss) : IOException("An image wasn't saved")
+
+/** Runs [block], a step on the file, so that its failure counts as [ImageMiss.FILE]. */
+private inline fun <T> fileStep(block: () -> T): T =
+    try {
+        block()
+    } catch (_: IOException) {
+        throw MissedImage(ImageMiss.FILE)
+    }
 
 /**
  * Saves one image from a link into a file, through [calls], the image client that `:app` provides
@@ -74,7 +85,7 @@ internal class ImageFileFetch(
                 throw e
             } catch (e: IOException) {
                 part.delete()
-                (e as? RefusedImage)?.miss ?: ImageMiss.IO
+                (e as? MissedImage)?.miss ?: ImageMiss.IO
             }
         }
 
@@ -83,28 +94,29 @@ internal class ImageFileFetch(
         val call = calls.newCall(Request.Builder().url(link).build())
         call.timeout().timeout(IMAGE_CALL_SECONDS, TimeUnit.SECONDS)
         call.cancelledWithCaller { call.await().use { response -> write(response, part) } }
-        if (!part.renameTo(target)) throw IOException("An image couldn't be renamed")
+        if (!part.renameTo(target)) throw MissedImage(ImageMiss.FILE)
     }
 
     /** Writes [response]'s image into [part], if the fetch keeps it. */
     private suspend fun write(response: Response, part: File) {
-        missOf(response)?.let { throw RefusedImage(it) }
+        missOf(response)?.let { throw MissedImage(it) }
         val buffer = ByteArray(IMAGE_BUFFER_BYTES)
         var written = 0L
-        FileOutputStream(part).use { out ->
-            response.body.byteStream().use { input ->
-                while (true) {
-                    currentCoroutineContext().ensureActive()
-                    val read = input.read(buffer)
-                    if (read < 0) break
-                    written += read
-                    // Counted as it comes, so an answer that gives no length can't grow either.
-                    if (written > MAX_IMAGE_BYTES) throw RefusedImage(ImageMiss.TOO_LARGE)
-                    out.write(buffer, 0, read)
+        fileStep { FileOutputStream(part) }
+            .use { out ->
+                response.body.byteStream().use { input ->
+                    while (true) {
+                        currentCoroutineContext().ensureActive()
+                        val read = input.read(buffer)
+                        if (read < 0) break
+                        written += read
+                        // Counted as it comes, so an answer that gives no length can't grow either.
+                        if (written > MAX_IMAGE_BYTES) throw MissedImage(ImageMiss.TOO_LARGE)
+                        fileStep { out.write(buffer, 0, read) }
+                    }
                 }
+                fileStep { out.fd.sync() }
             }
-            out.fd.sync()
-        }
     }
 }
 

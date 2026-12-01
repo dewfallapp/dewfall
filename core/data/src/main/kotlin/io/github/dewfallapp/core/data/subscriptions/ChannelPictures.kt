@@ -27,10 +27,10 @@ enum class PictureKeep {
     /** Nothing was asked for: the saved picture is the one to keep, or there is none to save. */
     UNCHANGED,
 
-    /** The image host answered with something that isn't kept. */
+    /** The image host answered with something that isn't kept, or the file couldn't be written. */
     REFUSED,
 
-    /** The request failed or timed out, such as when the image host can't be reached. */
+    /** The request failed before the whole answer came, such as when the host can't be reached. */
     UNREACHABLE,
 }
 

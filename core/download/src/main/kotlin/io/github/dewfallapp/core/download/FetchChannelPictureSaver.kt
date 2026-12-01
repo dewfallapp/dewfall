@@ -17,10 +17,11 @@ import okhttp3.Call
 /**
  * Saves a subscribed channel's picture for the check, through [ImageFileFetch] and the image client
  * that the rows load images with: the size for a card's emblem at the largest font scale on this
- * screen, only from yt3.ggpht.com or yt3.googleusercontent.com. A refused answer is REFUSED, and a
- * request or file that fails is UNREACHABLE, which makes the check ask for no more pictures. It
- * logs one warning with the reason's name, never the link or the path. See
- * openspec/specs/subscriptions/spec.md and ADR 0011.
+ * screen, only from yt3.ggpht.com or yt3.googleusercontent.com. A request that fails before the
+ * whole answer came, such as a host that can't be reached or the 30-second limit, is UNREACHABLE,
+ * which makes the check ask for no more pictures. An answer it doesn't keep, or a file it can't
+ * write, is REFUSED, and the check goes on. It logs one warning with the reason's name, never the
+ * link or the path. See openspec/specs/subscriptions/spec.md and ADR 0011.
  */
 internal class FetchChannelPictureSaver
 @Inject

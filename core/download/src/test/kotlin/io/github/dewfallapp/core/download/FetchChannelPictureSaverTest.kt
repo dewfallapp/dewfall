@@ -117,6 +117,21 @@ class FetchChannelPictureSaverTest {
     }
 
     @Test
+    fun `a file that can't be written is refused, so the check goes on`() = runTest {
+        // A plain file where the folder should be, so the part can't be created.
+        val blocked = root.resolve("not-a-folder").apply { writeText("x") }
+        val images = FakeImages()
+
+        assertEquals(
+            PictureSave.REFUSED,
+            saver(images).save(AVATAR_160, blocked.resolve("p.part"), blocked.resolve("p")),
+        )
+
+        assertEquals(listOf(AVATAR_160), images.requests)
+        assertEquals(listOf("Channel picture not saved reason=FILE"), lines)
+    }
+
+    @Test
     fun `a cancellation cancels the request and goes on to the caller`() = runTest {
         val reading = CompletableDeferred<Unit>()
         val cancelled = CompletableDeferred<Boolean>()

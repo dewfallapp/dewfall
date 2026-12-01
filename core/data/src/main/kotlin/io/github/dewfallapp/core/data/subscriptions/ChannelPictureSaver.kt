@@ -10,11 +10,14 @@ enum class PictureSave {
 
     /**
      * The image host answered with something the saver doesn't keep: not 200, not an image, too
-     * large.
+     * large. Or the file couldn't be written.
      */
     REFUSED,
 
-    /** The request failed or timed out, such as when the image host can't be reached. */
+    /**
+     * The request failed before the whole answer came, such as when the image host can't be
+     * reached, the connection drops, or the 30-second limit ends it.
+     */
     UNREACHABLE,
 }
 
