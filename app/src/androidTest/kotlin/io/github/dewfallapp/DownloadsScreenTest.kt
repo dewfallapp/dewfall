@@ -228,8 +228,11 @@ class DownloadsScreenTest {
         openDownloads()
 
         // What a screen reader reads: the heading and the amount against the default limit, in
-        // words, in one node, with no message, because the space is below the limit.
-        waitFor(hasText(storage) and hasText(shown) and hasContentDescription(spoken))
+        // words, in one node, whose description says them, with no message, because the space is
+        // below the limit.
+        waitFor(
+            hasText(storage) and hasText(shown) and hasContentDescription(spoken, substring = true),
+        )
         compose.onNode(hasText(raiseLimit)).assertDoesNotExist()
     }
 

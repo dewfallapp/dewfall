@@ -40,10 +40,11 @@ private val BarHeight = 6.dp
  * download overnight and "Raise limit", which runs [onRaiseLimit].
  *
  * The amount goes under the heading when the two don't fit on one line. A screen reader reads the
- * heading, the amount and the message as one item, the amount as "3.6 GB of 10 GB used" instead of
- * the slash. The bar has no semantics of its own, because the words say more, a departure from the
- * StorageMeter notes' stateDescription that the add-storage-limit change's design explains. "Raise
- * limit" is a control of its own.
+ * card as one item. Once the limit is read, the item's description says the heading, the amount as
+ * "3.6 GB of 10 GB used" instead of the slash, and the message, because TalkBack reads a merged
+ * node's description in place of its text. The bar has no semantics of its own, because the words
+ * say more, a departure from the StorageMeter notes' stateDescription that the add-storage-limit
+ * change's design explains. "Raise limit" is a control of its own.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -62,8 +63,12 @@ internal fun StorageCard(
                 .background(MaterialTheme.colorScheme.surfaceContainerLow)
                 .padding(DewfallSpacing.md),
     ) {
+        val spoken = spokenCard(bytesInUse, limit, limitReached)
         Column(
-            modifier = Modifier.semantics(mergeDescendants = true) {},
+            modifier =
+                Modifier.semantics(mergeDescendants = true) {
+                    if (spoken != null) contentDescription = spoken
+                },
             verticalArrangement = Arrangement.spacedBy(DewfallSpacing.sm),
         ) {
             FlowRow(
@@ -98,24 +103,47 @@ internal fun StorageCard(
     }
 }
 
+/**
+ * What a screen reader says for the card once the space and the [limit] are read: the heading, the
+ * space "of" the limit "used", and the message when [limitReached]. Null before, when the card's
+ * text says it all.
+ */
+@Composable
+private fun spokenCard(
+    bytesInUse: BytesInUse,
+    limit: StorageLimit?,
+    limitReached: Boolean,
+): String? {
+    if (bytesInUse !is BytesInUse.Read || limit == null) return null
+    val heading = stringResource(R.string.downloads_storage)
+    val amount =
+        stringResource(
+            R.string.downloads_storage_spoken,
+            fileSizeText(bytesInUse.bytes),
+            fileSizeText(limit.bytes),
+        )
+    return if (limitReached) {
+        val message = stringResource(R.string.downloads_limit_reached)
+        stringResource(R.string.downloads_storage_card_full, heading, amount, message)
+    } else {
+        stringResource(R.string.downloads_storage_card, heading, amount)
+    }
+}
+
 /** The space that downloads take, against the [limit] once it is read. */
 @Composable
 private fun Amount(bytes: Long, limit: StorageLimit?) {
     val used = fileSizeText(bytes)
-    val style = MaterialTheme.typography.labelLarge
-    val color = MaterialTheme.colorScheme.onSurface
-    if (limit == null) {
-        Text(text = used, style = style, color = color)
-    } else {
-        val of = fileSizeText(limit.bytes)
-        val spoken = stringResource(R.string.downloads_storage_spoken, used, of)
-        Text(
-            text = stringResource(R.string.downloads_storage_of, used, of),
-            style = style,
-            color = color,
-            modifier = Modifier.semantics { contentDescription = spoken },
-        )
-    }
+    Text(
+        text =
+            if (limit == null) {
+                used
+            } else {
+                stringResource(R.string.downloads_storage_of, used, fileSizeText(limit.bytes))
+            },
+        style = MaterialTheme.typography.labelLarge,
+        color = MaterialTheme.colorScheme.onSurface,
+    )
 }
 
 /** The bar of the part of [limit] in use, full at and above it, with no gap and no stop dot. */
