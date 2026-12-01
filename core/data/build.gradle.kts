@@ -16,4 +16,6 @@ dependencies {
     implementation(project(":core:takeout"))
     implementation(project(":core:youtube"))
     implementation(libs.androidx.core.ktx)
+    // The settings store, which remembers whether onboarding ended. See ADR 0013.
+    implementation(libs.androidx.datastore.preferences)
 }

@@ -52,6 +52,9 @@ dependencies {
     implementation(project(":feature:channels-ui"))
     implementation(project(":feature:downloads-ui"))
     implementation(project(":feature:inbox-ui"))
+    // Onboarding stands in front of the navigation until it ends. See
+    // docs/architecture.md#onboarding.
+    implementation(project(":feature:onboarding-ui"))
     implementation(project(":feature:player-ui"))
     implementation(project(":feature:takeout-import-ui"))
     implementation(project(":feature:youtube-search-ui"))
@@ -87,6 +90,9 @@ dependencies {
     // starts with no saved positions, and names the database's types, which :core:data keeps to
     // itself.
     androidTestImplementation(project(":core:database"))
+    // TestSettingsModule replaces SettingsModule with a store in a file of each test's own, and
+    // names DataStore's types, which :core:data keeps to itself.
+    androidTestImplementation(libs.androidx.datastore.preferences)
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
     androidTestImplementation(libs.androidx.test.runner)

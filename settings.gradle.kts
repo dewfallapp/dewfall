@@ -70,6 +70,12 @@ include(":feature:inbox-logic")
 
 include(":feature:inbox-ui")
 
+// The first launch's onboarding, which stands in front of the app until it ends. See
+// docs/architecture.md#onboarding.
+include(":feature:onboarding-logic")
+
+include(":feature:onboarding-ui")
+
 include(":feature:player-logic")
 
 include(":feature:player-ui")

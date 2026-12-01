@@ -4,10 +4,11 @@ Dewfall collects no data about you.
 
 - There are no accounts. You never sign in.
 - There are no analytics, no ads and no tracking.
-- Everything the app stores stays on your device. This includes your channels, watch history, the videos you keep, downloaded videos and saved subtitles.
+- Everything the app stores stays on your device. This includes your channels, watch history, the videos you keep, downloaded videos, saved subtitles and your settings, such as whether you finished the setup the app shows on its first launch.
 - Android's backups to Google Drive and transfers to a new phone leave all of it out.
 - A video you download is kept in the app's own storage, where no other app can read it, with its title, channel, length, publish time and thumbnail links in the app's database. Its folder's name is random, not the video's ID.
 - If you export your data, it goes to a file you pick. The app sends it nowhere else.
+- During that setup, the app asks Android whether it limits Dewfall's battery use, only to show whether overnight downloads can run. It keeps nothing of the answer and sends it nowhere.
 - If you import your channels from a Google Takeout file, the app reads the file you pick once, on your device, and keeps only the channels' IDs and names. It keeps no copy of the file and sends it nowhere.
 
 ## The media notification
