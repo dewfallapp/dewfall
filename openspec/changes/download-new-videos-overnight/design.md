@@ -102,6 +102,8 @@ OvernightWorker's run becomes:
 - [An import queues 2 videos for every channel, which can be many gigabytes] → The storage limit, #63, stops downloading at the limit; until then, the phone's own free space check fails the download with "Not enough space on this phone".
 - [`download_history` grows by one row per download, never pruned] → A few bytes per video; #68 decides whether the export carries it.
 - [The user can't start one of the app's waiting downloads at once from the inbox or the video screen, whose chip says "Waiting to download" and isn't clickable] → Pausing and going on from the Downloads screen does it today; #67 adds the design's "Download now".
+- [Until #63 lands, a full phone fails one of the app's downloads each night with NO_SPACE, and the app never queues a failed row again] → The run ends at that failure, so only one row a night fails; #63's limit stops before the phone is full.
+- [Standby buckets] → Their job limits don't apply while the phone charges, except the restricted bucket: from Android 13, an app the user hasn't opened for 8 days runs its jobs once a day in a 10-minute session, even while charging ([App Standby Buckets](https://developer.android.com/topic/performance/appstandby), checked on December 2, 2026). #66's battery step covers it.
 - [WorkManager's jobless race after a process ends] → The overnight work then runs again only at the next start of the process, as ADR 0012 says; #288.
 
 ## Migration Plan
