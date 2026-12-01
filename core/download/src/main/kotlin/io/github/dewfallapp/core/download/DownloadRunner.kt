@@ -1,5 +1,6 @@
 package io.github.dewfallapp.core.download
 
+import io.github.dewfallapp.core.data.download.AppDownloadQueue
 import io.github.dewfallapp.core.data.download.DownloadFiles
 import io.github.dewfallapp.core.data.download.DownloadFolders
 import io.github.dewfallapp.core.data.download.DownloadQueue
@@ -7,7 +8,9 @@ import io.github.dewfallapp.core.data.download.QueueState
 import io.github.dewfallapp.core.data.download.QueuedDownload
 import io.github.dewfallapp.core.logging.LogField
 import io.github.dewfallapp.core.logging.Logger
+import io.github.dewfallapp.core.model.DownloadFailure
 import io.github.dewfallapp.core.model.DownloadProgress
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
@@ -15,10 +18,14 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.withLock
@@ -57,16 +64,18 @@ internal enum class Step {
 
 /**
  * Runs the download queue: one download at a time, in the order asked, until none waits. Both
- * schedulers run it, the user-initiated data transfer job and the WorkManager worker, and Phase 7's
- * overnight job will too, so nothing in it depends on a screen. [VideoDownloader] downloads each
- * video. The runner follows each download's row, so a pause stops it within one buffer. Its log
- * lines hold no ID, title, link or file name. See docs/architecture.md#downloads-and-cleanup.
+ * schedulers run it, the user-initiated data transfer job and the WorkManager worker, and the
+ * overnight work runs the app's own downloads with [runForApp], so nothing in it depends on a
+ * screen. [VideoDownloader] downloads each video. The runner follows each download's row, so a
+ * pause stops it within one buffer. Its log lines hold no ID, title, link or file name. See
+ * docs/architecture.md#downloads-and-cleanup.
  */
 @Singleton
 class DownloadRunner
 @Inject
 internal constructor(
     private val queue: DownloadQueue,
+    private val appQueue: AppDownloadQueue,
     private val downloader: VideoDownloader,
     private val files: DownloadFiles,
     private val folders: DownloadFolders,
@@ -97,46 +106,141 @@ internal constructor(
     ): RunOutcome =
         withContext(dispatcher) {
             val marks = RunMarks()
+            // Raised until this run is done with the run lock, so the app's own run yields it.
+            runState.userRunsWaiting.update { it + 1 }
             try {
-                // One run at a time in the process: Android may start the job again while a
-                // stopped run still puts its download back, and the new run's reset would take
-                // that row.
-                runState.runLock.withLock {
-                    marks.locked = true
-                    try {
-                        runOnDispatcher(report, stoppedByUser, begin, marks)
-                    } catch (e: CancellationException) {
-                        pauseAfterUserStop(stoppedByUser, marks)
-                        throw e
+                try {
+                    // One run at a time in the process: Android may start the job again while a
+                    // stopped run still puts its download back, and the new run's reset would take
+                    // that row.
+                    runState.runLock.withLock {
+                        marks.locked = true
+                        try {
+                            runOnDispatcher(report, stoppedByUser, begin, marks)
+                        } catch (e: CancellationException) {
+                            pauseAfterUserStop(stoppedByUser, marks)
+                            throw e
+                        }
                     }
-                }
-            } catch (e: CancellationException) {
-                // Stopped while it waited for the run lock, which only a stopped run that puts
-                // its download back holds, because Android runs one job or work at a time: the
-                // pause waits for it, so it never pauses a row that a later run claimed. Two
-                // limits: work that WorkManager kept across an update from Android 13 to 14 can
-                // run beside the job, and Phase 7's overnight job will call run() too. Either can
-                // make this wait last a whole run, so Phase 7 revisits it.
-                if (!marks.locked) {
-                    withContext(NonCancellable) {
-                        runState.runLock.withLock { pauseAfterUserStop(stoppedByUser, marks) }
+                } catch (e: CancellationException) {
+                    // Stopped while it waited for the run lock. Only a stop by the user waits for
+                    // it, so its pause never pauses a row that a later run claimed; any other stop
+                    // leaves at once, so the phase below ends now. The run lock may be held by the
+                    // app's own run, which yields it within a buffer while this run's count is
+                    // raised, or by work that WorkManager kept across an update from Android 13 to
+                    // 14.
+                    if (!marks.locked && stoppedByUser()) {
+                        withContext(NonCancellable) {
+                            runState.runLock.withLock { pauseAfterUserStop(stoppedByUser, marks) }
+                        }
                     }
-                }
-                throw e
-            } finally {
-                // A run stopped before it began, while it waited for the run lock, the stop check
-                // or the phase, ends any SCHEDULED phase, so the next start schedules again. That
-                // may be a later start's, which a run that hasn't begun can't tell apart: at worst
-                // the next start schedules once more, which replaces a job that hasn't begun.
-                if (!marks.began) {
-                    withContext(NonCancellable) {
-                        runState.mutex.withLock {
-                            if (runState.phase == RunPhase.SCHEDULED) runState.phase = RunPhase.IDLE
+                    throw e
+                } finally {
+                    // A run stopped before it began, while it waited for the run lock, the stop
+                    // check or the phase, ends any SCHEDULED phase, so the next start schedules
+                    // again. That may be a later start's, which a run that hasn't begun can't tell
+                    // apart: at worst the next start schedules once more, which replaces a job that
+                    // hasn't begun.
+                    if (!marks.began) {
+                        withContext(NonCancellable) {
+                            runState.mutex.withLock {
+                                if (runState.phase == RunPhase.SCHEDULED) {
+                                    runState.phase = RunPhase.IDLE
+                                }
+                            }
                         }
                     }
                 }
+            } finally {
+                runState.userRunsWaiting.update { it - 1 }
             }
         }
+
+    /**
+     * Runs the app's own downloads, which the overnight work queued, until none waits, and says
+     * whether one waits for the network or for YouTube. It takes the run lock only while no run of
+     * the user's waits for it, and gives it back within one buffer when one comes, with its
+     * download back to waiting and its bytes kept, then waits for its turn again, so the user's
+     * downloads go first. It claims only the app's rows, newest first, and before each claim it
+     * deletes the app's waiting rows whose video left the inbox. It writes no run record and never
+     * pauses, so no stop or end of the process pauses the app's downloads. Cancelling it puts its
+     * download back to waiting. It ends the night at a download that fails for want of room, since
+     * every later one would fail too. See the background-sync spec.
+     */
+    suspend fun runForApp(): RunOutcome =
+        withContext(dispatcher) {
+            stopCheck.await()
+            var outcome: RunOutcome? = null
+            while (outcome == null) {
+                runState.userRunsWaiting.first { it == 0 }
+                outcome = runState.runLock.withLock { appTurn() }
+            }
+            outcome
+        }
+
+    /** One turn of the app's run under the run lock, or null when it yielded to the user. */
+    private suspend fun appTurn(): RunOutcome? {
+        runState.mutex.withLock { runState.appRunActive = true }
+        var outcome: RunOutcome? = null
+        var yielded = false
+        try {
+            // Under the run lock no other run downloads, so a running row is left over.
+            queue.resetDownloading()
+            deleteUnownedFolders()
+            log.info("App downloads run started")
+            outcome = appQueue()
+            yielded = outcome == null
+        } finally {
+            withContext(NonCancellable) {
+                runState.mutex.withLock { runState.appRunActive = false }
+            }
+            log.info(
+                "App downloads run ended",
+                LogField.flag("done", outcome == RunOutcome.DONE),
+                LogField.flag("yielded", yielded),
+            )
+        }
+        return outcome
+    }
+
+    /**
+     * Downloads the app's rows one after another, and returns DONE when none waits, RETRY when one
+     * waits for the network or for YouTube or found no room, or null when a run of the user's came.
+     */
+    private suspend fun appQueue(): RunOutcome? {
+        val yieldWhen = runState.userRunsWaiting.filter { it > 0 }.map {}
+        var outcome: AppStep = AppStep.NEXT
+        while (outcome == AppStep.NEXT) {
+            outcome =
+                if (runState.userRunsWaiting.value > 0) AppStep.YIELD else appDownload(yieldWhen)
+        }
+        return when (outcome) {
+            AppStep.NEXT,
+            AppStep.DONE -> RunOutcome.DONE
+            AppStep.RETRY -> RunOutcome.RETRY
+            AppStep.YIELD -> null
+        }
+    }
+
+    /** Removes the app's rows that left the inbox, then claims and downloads the next one. */
+    private suspend fun appDownload(yieldWhen: Flow<Unit>): AppStep {
+        val removed = withContext(NonCancellable) { appQueue.removeLeftInbox() }
+        if (removed > 0) {
+            log.info("App downloads removed", LogField.count("removed", removed))
+            deleteUnownedFolders()
+        }
+        val next = withContext(NonCancellable) { appQueue.claimNextForApp() } ?: return AppStep.DONE
+        return when (downloadOne(next, NO_REPORT, { false }, RunMarks(), yieldWhen)) {
+            // A full phone would fail every later row too, so the night ends at it.
+            Step.NEXT ->
+                if (appQueue.failure(next.videoId) == DownloadFailure.NO_SPACE) {
+                    AppStep.RETRY
+                } else {
+                    AppStep.NEXT
+                }
+            Step.RETRY -> AppStep.RETRY
+        }
+    }
 
     /**
      * Pauses the queue after a stop by the user that came before the run reached a download, such
@@ -274,13 +378,16 @@ internal constructor(
         report: RunReport,
         stoppedByUser: () -> Boolean,
         marks: RunMarks,
+        yieldWhen: Flow<Unit> = emptyFlow(),
     ): Step = coroutineScope {
         val bytes = NewBytes()
+        val yielded = AtomicBoolean(false)
         val work = async { downloader.attempt(item, report, bytes) }
         val watch = launch {
             merge(
                     queue.state(item.videoId).filter { it == QueueState.PAUSED || it == null },
                     folders.folderOf(item.videoId).filter { it != null && it != item.folder },
+                    yieldWhen.onEach { yielded.set(true) },
                 )
                 .map {}
                 .first()
@@ -310,6 +417,14 @@ internal constructor(
                     }
                     throw e
                 }
+                // The app's run yields to the user's: its download waits again, with its bytes,
+                // once the attempt ended, so no buffer lands after.
+                if (yielded.get()) {
+                    withContext(NonCancellable) {
+                        work.join()
+                        queue.backToWaiting(item.videoId, bytes.of(item).youtubeTries)
+                    }
+                }
                 // Otherwise the user paused or removed it.
                 Step.NEXT
             } finally {
@@ -319,6 +434,24 @@ internal constructor(
         step
     }
 }
+
+/** What the app's own run does after one of its downloads. */
+private enum class AppStep {
+    /** Take the next of the app's rows. */
+    NEXT,
+
+    /** No row of the app's waits. */
+    DONE,
+
+    /** End the night: a download waits, or the phone has no room. */
+    RETRY,
+
+    /** Give the run lock to a run of the user's, and wait for it. */
+    YIELD,
+}
+
+/** The app's own run reports no progress: it shows no notification. */
+private val NO_REPORT = RunReport {}
 
 /** What a run did, which its cleanup reads. */
 private class RunMarks {

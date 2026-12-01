@@ -23,6 +23,45 @@ data class ChannelDetails(
     val avatars: List<Thumbnail>,
 )
 
+/**
+ * The tables behind the inbox's videos, which [VideoDao.inboxVideos] and the app's own downloads in
+ * [AppDownloadDao] share, so the three can't drift apart. It binds `:video`, the kind of video the
+ * inbox shows.
+ *
+ * The subquery `s` works out each channel's facts once. Its `LIMIT -1` sets no limit, but it stops
+ * SQLite from flattening `s` into the outer query, which would run its scalar subqueries again for
+ * every video. See "The inbox's videos" in docs/architecture.md#database-tables.
+ */
+internal const val INBOX_FROM =
+    "FROM videos AS v " +
+        "JOIN (" +
+        "SELECT c.id AS channel_id, c.subscribed_at AS subscribed_at, " +
+        "(SELECT l.id FROM videos AS l WHERE l.channel_id = c.id AND l.kind = :video " +
+        "ORDER BY l.published_at DESC, l.listing_number DESC, l.list_position ASC, l.id ASC " +
+        "LIMIT 1) AS latest, " +
+        "(SELECT l.id FROM videos AS l WHERE l.channel_id = c.id AND l.kind = :video " +
+        "ORDER BY l.published_at DESC, l.listing_number DESC, l.list_position ASC, l.id ASC " +
+        "LIMIT 1 OFFSET 1) AS second, " +
+        "(SELECT MIN(f.first_seen_at) FROM videos AS f WHERE f.channel_id = c.id " +
+        "AND f.listing_number IS NOT NULL AND f.first_seen_at >= c.subscribed_at) " +
+        "AS first_save " +
+        "FROM channels AS c LIMIT -1" +
+        ") AS s ON s.channel_id = v.channel_id " +
+        "LEFT JOIN watch_state AS w ON w.video_id = v.id"
+
+/** Which of [INBOX_FROM]'s videos the inbox shows, as the inbox spec defines them. */
+internal const val INBOX_WHERE =
+    "v.kind = :video AND w.watched_at IS NULL AND (" +
+        "v.published_at >= s.subscribed_at " +
+        "OR (v.listing_number IS NOT NULL AND v.first_seen_at > s.first_save) " +
+        "OR v.id = s.latest OR v.id = s.second " +
+        "OR (w.position_ms > 0 AND w.updated_at >= s.subscribed_at)" +
+        ")"
+
+/** The inbox's order, newest publish time first, as [VideoDao.channelVideos] orders a channel. */
+internal const val INBOX_ORDER =
+    "v.published_at DESC, v.listing_number DESC, v.list_position ASC, v.id ASC"
+
 /** The saved videos. Every function is main-safe: Room runs the queries on its own context. */
 @Dao
 abstract class VideoDao {
@@ -51,35 +90,10 @@ abstract class VideoDao {
      * channel's 2 latest of that kind, watched or not, or were started, resumed or marked unwatched
      * since subscribing, with a position past 0.
      *
-     * The subquery `s` works out each channel's facts once. Its `LIMIT -1` sets no limit, but it
-     * stops SQLite from flattening `s` into the outer query, which would run its scalar subqueries
-     * again for every video. See "The inbox's videos" in docs/architecture.md#database-tables. Room
-     * runs it again whenever `videos`, `channels` or `watch_state` changes.
+     * [INBOX_FROM] explains its subquery. Room runs it again whenever `videos`, `channels` or
+     * `watch_state` changes.
      */
-    @Query(
-        "SELECT v.* FROM videos AS v " +
-            "JOIN (" +
-            "SELECT c.id AS channel_id, c.subscribed_at AS subscribed_at, " +
-            "(SELECT l.id FROM videos AS l WHERE l.channel_id = c.id AND l.kind = :video " +
-            "ORDER BY l.published_at DESC, l.listing_number DESC, l.list_position ASC, l.id ASC " +
-            "LIMIT 1) AS latest, " +
-            "(SELECT l.id FROM videos AS l WHERE l.channel_id = c.id AND l.kind = :video " +
-            "ORDER BY l.published_at DESC, l.listing_number DESC, l.list_position ASC, l.id ASC " +
-            "LIMIT 1 OFFSET 1) AS second, " +
-            "(SELECT MIN(f.first_seen_at) FROM videos AS f WHERE f.channel_id = c.id " +
-            "AND f.listing_number IS NOT NULL AND f.first_seen_at >= c.subscribed_at) " +
-            "AS first_save " +
-            "FROM channels AS c LIMIT -1" +
-            ") AS s ON s.channel_id = v.channel_id " +
-            "LEFT JOIN watch_state AS w ON w.video_id = v.id " +
-            "WHERE v.kind = :video AND w.watched_at IS NULL AND (" +
-            "v.published_at >= s.subscribed_at " +
-            "OR (v.listing_number IS NOT NULL AND v.first_seen_at > s.first_save) " +
-            "OR v.id = s.latest OR v.id = s.second " +
-            "OR (w.position_ms > 0 AND w.updated_at >= s.subscribed_at)" +
-            ") " +
-            "ORDER BY v.published_at DESC, v.listing_number DESC, v.list_position ASC, v.id ASC",
-    )
+    @Query("SELECT v.* " + INBOX_FROM + " WHERE " + INBOX_WHERE + " ORDER BY " + INBOX_ORDER)
     abstract fun inboxVideos(video: VideoKind): Flow<List<VideoEntity>>
 
     /** The highest listing number stored, or null when no save has run. */

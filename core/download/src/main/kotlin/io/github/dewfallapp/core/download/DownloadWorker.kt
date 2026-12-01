@@ -133,6 +133,8 @@ internal constructor(
     private val notifications: DownloadNotifications,
     private val jobCheck: JoblessWorkCheck,
     private val checker: UploadsChecker,
+    private val appDownloads: AppDownloads,
+    private val checkEnded: CheckEnded,
     private val logger: Logger,
 ) : WorkerFactory() {
     override fun createWorker(
@@ -151,7 +153,14 @@ internal constructor(
                     logger,
                 )
             OvernightWorker::class.java.name ->
-                OvernightWorker(appContext, workerParameters, checker, logger)
+                OvernightWorker(
+                    appContext,
+                    workerParameters,
+                    checker,
+                    appDownloads,
+                    checkEnded,
+                    logger,
+                )
             else -> null
         }
 }

@@ -1,12 +1,15 @@
 package io.github.dewfallapp.core.data.download
 
 import io.github.dewfallapp.core.data.database.ApplicationScope
+import io.github.dewfallapp.core.database.AppDownloadDao
 import io.github.dewfallapp.core.database.DownloadDao
 import io.github.dewfallapp.core.database.DownloadEntity
 import io.github.dewfallapp.core.database.DownloadQueueDao
 import io.github.dewfallapp.core.database.DownloadState
+import io.github.dewfallapp.core.database.VideoEntity
 import io.github.dewfallapp.core.model.DownloadFailure
 import io.github.dewfallapp.core.model.VideoId
+import io.github.dewfallapp.core.model.VideoKind
 import javax.inject.Inject
 import kotlin.time.Clock
 import kotlin.time.Instant
@@ -25,18 +28,21 @@ internal class RoomDownloadQueue
 constructor(
     private val queueDao: DownloadQueueDao,
     private val downloadDao: DownloadDao,
+    private val appDao: AppDownloadDao,
     private val clock: Clock,
     @ApplicationScope private val externalScope: CoroutineScope,
 ) : DownloadQueue {
     override suspend fun queuedStates(): List<QueueState> =
         queueDao.queuedStates().map { it.toQueueState() }
 
-    override suspend fun resetDownloading() {
-        externalScope.write(clock) { queueDao.resetDownloading(it) }
+    override suspend fun resetDownloading(appRows: Boolean) {
+        externalScope.write(clock) {
+            if (appRows) queueDao.resetDownloading(it) else appDao.resetUserDownloading(it)
+        }
     }
 
     override suspend fun pauseQueued() {
-        externalScope.write(clock) { downloadDao.pauseQueued(it) }
+        externalScope.write(clock) { appDao.pauseQueued(it) }
     }
 
     override suspend fun claimNext(): QueuedDownload? =
@@ -80,6 +86,40 @@ constructor(
 }
 
 /**
+ * The app's own downloads over the `downloads` table, for the overnight work. Its writes run in the
+ * app-wide scope, so a write that started finishes when the job is cancelled.
+ */
+internal class RoomAppDownloadQueue
+@Inject
+constructor(
+    private val appDao: AppDownloadDao,
+    private val clock: Clock,
+    private val folderNames: FolderNames,
+    @ApplicationScope private val externalScope: CoroutineScope,
+) : AppDownloadQueue {
+    override suspend fun claimNextForApp(): QueuedDownload? =
+        externalScope.async { appDao.claimNextForApp(clock.now()) }.await()?.toQueued()
+
+    override suspend fun queueForApp(): Int =
+        externalScope
+            .async {
+                val now = clock.now()
+                val rows =
+                    appDao.appCandidates(VideoKind.VIDEO).map {
+                        it.toAppRow(folderNames.next(), now)
+                    }
+                if (rows.isEmpty()) 0 else appDao.queueForApp(rows)
+            }
+            .await()
+
+    override suspend fun removeLeftInbox(): Int =
+        externalScope.async { appDao.removeLeftInbox(VideoKind.VIDEO) }.await()
+
+    override suspend fun failure(videoId: VideoId): DownloadFailure? =
+        appDao.failureOf(videoId.value)
+}
+
+/**
  * Runs [update] with [clock]'s time in this scope, the app-wide one, so it finishes when its caller
  * is cancelled, and says whether it changed a row.
  */
@@ -101,8 +141,41 @@ private fun DownloadEntity.toQueued(): QueuedDownload {
         downloadedBytes = downloadedBytes,
         youtubeTries = youtubeTries,
         thumbnails = thumbnails,
+        byApp = byApp,
     )
 }
+
+/**
+ * A waiting row of the app's own for [this] saved video, with a new random [folder], queued [now].
+ * It keeps the video's summary as a user's download does.
+ */
+private fun VideoEntity.toAppRow(folder: String, now: Instant) =
+    DownloadEntity(
+        videoId = id,
+        folder = folder,
+        title = title,
+        channelId = channelId,
+        channelName = channelName,
+        durationMs = durationMs,
+        publishedAt = publishedAt,
+        publishedApproximate = publishedApproximate,
+        kind = kind,
+        thumbnails = thumbnails,
+        state = DownloadState.WAITING,
+        failure = null,
+        requestedAt = now,
+        videoItag = null,
+        videoMime = null,
+        videoBytes = null,
+        audioItag = null,
+        audioMime = null,
+        audioBytes = null,
+        audioTrack = null,
+        downloadedBytes = 0,
+        youtubeTries = 0,
+        updatedAt = now,
+        byApp = true,
+    )
 
 /** A chosen format, or null when its columns are empty. */
 private fun chosenFormat(itag: Int?, mimeType: String?, bytes: Long?): ChosenFormat? =

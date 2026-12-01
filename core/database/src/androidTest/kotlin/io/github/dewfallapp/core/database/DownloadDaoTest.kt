@@ -49,6 +49,7 @@ class DownloadDaoTest {
     private val downloads = database.downloadDao()
     private val queue = database.downloadQueueDao()
     private val folders = database.downloadFolderDao()
+    private val app = database.appDownloadDao()
 
     @AfterTest fun closeDatabase() = database.close()
 
@@ -162,7 +163,7 @@ class DownloadDaoTest {
         queue.claimNext(WEDNESDAY)
         queue.finish(videoId(2), bytes = 10, WEDNESDAY)
 
-        assertEquals(2, downloads.pauseQueued(WEDNESDAY))
+        assertEquals(2, app.pauseQueued(WEDNESDAY))
 
         assertEquals(DownloadState.PAUSED, stateOf(1))
         assertEquals(DownloadState.DOWNLOADED, stateOf(2))
@@ -272,7 +273,7 @@ class DownloadDaoTest {
 
         assertEquals(0, downloads.pause(videoId(1), WEDNESDAY))
         assertFalse(downloads.request(waiting(videoId(1), WEDNESDAY)))
-        assertEquals(0, downloads.pauseQueued(WEDNESDAY))
+        assertEquals(0, app.pauseQueued(WEDNESDAY))
 
         val row = downloads.row(videoId(1))!!
         assertEquals(DownloadState.DOWNLOADED, row.state)

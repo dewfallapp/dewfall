@@ -74,4 +74,20 @@ data class DownloadEntity(
     @ColumnInfo(name = "youtube_tries") val youtubeTries: Int,
     /** The time of the last change. */
     @ColumnInfo(name = "updated_at") val updatedAt: Instant,
+    /**
+     * Whether the app queued it by itself, after its overnight check, rather than the user. Only
+     * the overnight work runs such a row, and the user's runs never claim it, so it downloads only
+     * while the phone charges on an unmetered network. Going on with it after a pause, or trying it
+     * again after a failure, makes it the user's. See the background-sync spec.
+     */
+    @ColumnInfo(name = "by_app", defaultValue = "0") val byApp: Boolean = false,
 )
+
+/**
+ * A video that had a download in Dewfall, whoever asked for it and however it ended. The app never
+ * queues such a video by itself again. Nothing deletes a row before the first release; the data
+ * export decides whether it carries them. The ID is user data, and so is toString, so never log a
+ * row. See the background-sync spec.
+ */
+@Entity(tableName = "download_history")
+data class DownloadHistoryEntity(@PrimaryKey @ColumnInfo(name = "video_id") val videoId: String)

@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 1,
-    "identityHash": "c7b6a938daa6b72cef522925a73ba81c",
+    "identityHash": "d59e004ee2e0fbd2c8ca8c30a31a84a8",
     "entities": [
       {
         "tableName": "channels",
@@ -185,7 +185,7 @@
       },
       {
         "tableName": "downloads",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`video_id` TEXT NOT NULL, `folder` TEXT NOT NULL, `title` TEXT NOT NULL, `channel_id` TEXT NOT NULL, `channel_name` TEXT NOT NULL, `duration_ms` INTEGER, `published_at` INTEGER, `published_approximate` INTEGER NOT NULL, `kind` TEXT NOT NULL, `thumbnails` TEXT NOT NULL, `state` TEXT NOT NULL, `failure` TEXT, `requested_at` INTEGER NOT NULL, `video_itag` INTEGER, `video_mime` TEXT, `video_bytes` INTEGER, `audio_itag` INTEGER, `audio_mime` TEXT, `audio_track` TEXT, `audio_bytes` INTEGER, `downloaded_bytes` INTEGER NOT NULL, `youtube_tries` INTEGER NOT NULL, `updated_at` INTEGER NOT NULL, PRIMARY KEY(`video_id`))",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`video_id` TEXT NOT NULL, `folder` TEXT NOT NULL, `title` TEXT NOT NULL, `channel_id` TEXT NOT NULL, `channel_name` TEXT NOT NULL, `duration_ms` INTEGER, `published_at` INTEGER, `published_approximate` INTEGER NOT NULL, `kind` TEXT NOT NULL, `thumbnails` TEXT NOT NULL, `state` TEXT NOT NULL, `failure` TEXT, `requested_at` INTEGER NOT NULL, `video_itag` INTEGER, `video_mime` TEXT, `video_bytes` INTEGER, `audio_itag` INTEGER, `audio_mime` TEXT, `audio_track` TEXT, `audio_bytes` INTEGER, `downloaded_bytes` INTEGER NOT NULL, `youtube_tries` INTEGER NOT NULL, `updated_at` INTEGER NOT NULL, `by_app` INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(`video_id`))",
         "fields": [
           {
             "fieldPath": "videoId",
@@ -314,6 +314,13 @@
             "columnName": "updated_at",
             "affinity": "INTEGER",
             "notNull": true
+          },
+          {
+            "fieldPath": "byApp",
+            "columnName": "by_app",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
           }
         ],
         "primaryKey": {
@@ -358,11 +365,29 @@
             "video_id"
           ]
         }
+      },
+      {
+        "tableName": "download_history",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`video_id` TEXT NOT NULL, PRIMARY KEY(`video_id`))",
+        "fields": [
+          {
+            "fieldPath": "videoId",
+            "columnName": "video_id",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "video_id"
+          ]
+        }
       }
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'c7b6a938daa6b72cef522925a73ba81c')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'd59e004ee2e0fbd2c8ca8c30a31a84a8')"
     ]
   }
 }

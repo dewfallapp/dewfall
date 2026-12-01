@@ -24,8 +24,14 @@ abstract class DownloadDao {
     @Query("SELECT * FROM downloads WHERE video_id = :videoId")
     abstract fun download(videoId: String): Flow<DownloadEntity?>
 
-    /** Every download, in the queue's order. */
-    @Query("SELECT * FROM downloads ORDER BY requested_at, rowid")
+    /**
+     * Every download: the user's in the order asked, then the app's own newest first, the order the
+     * app's run claims them.
+     */
+    @Query(
+        "SELECT * FROM downloads ORDER BY by_app, " +
+            "CASE WHEN by_app = 1 THEN published_at END DESC, requested_at, rowid",
+    )
     abstract fun downloads(): Flow<List<DownloadEntity>>
 
     /**
@@ -41,9 +47,13 @@ abstract class DownloadDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     abstract suspend fun insertIfAbsent(download: DownloadEntity): Long
 
+    /** Records that the video had a download, unless it is recorded already. */
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    abstract suspend fun insertHistory(history: DownloadHistoryEntity): Long
+
     @Query(
         "UPDATE downloads SET state = 'WAITING', failure = NULL, youtube_tries = 0, " +
-            "requested_at = :now, updated_at = :now " +
+            "requested_at = :now, updated_at = :now, by_app = 0 " +
             "WHERE video_id = :videoId AND state IN ('PAUSED', 'FAILED')",
     )
     abstract suspend fun requeue(videoId: String, now: Instant): Int
@@ -51,13 +61,17 @@ abstract class DownloadDao {
     /**
      * Queues [download], whose state is WAITING, unless the video has a download already. A paused
      * or failed one goes back to the end of the queue, with its files and formats. A waiting,
-     * running or finished one stays as it is. Returns whether the video now waits because of this
-     * call. The repository starts a run either way, so a queue that Android refused to schedule
-     * starts too.
+     * running or finished one stays as it is. A paused or failed one that the app queued becomes
+     * the user's. Returns whether the video now waits because of this call. The repository starts a
+     * run either way, so a queue that Android refused to schedule starts too. It records the video
+     * in `download_history`, so the app never queues it by itself.
      */
     @Transaction
-    open suspend fun request(download: DownloadEntity): Boolean =
-        insertIfAbsent(download) != -1L || requeue(download.videoId, download.requestedAt) > 0
+    open suspend fun request(download: DownloadEntity): Boolean {
+        insertHistory(DownloadHistoryEntity(download.videoId))
+        return insertIfAbsent(download) != -1L ||
+            requeue(download.videoId, download.requestedAt) > 0
+    }
 
     /** Pauses the video's download if it waits or runs. */
     @Query(
@@ -81,13 +95,6 @@ abstract class DownloadDao {
     @Transaction
     open suspend fun remove(videoId: String): DownloadEntity? =
         row(videoId)?.also { delete(it.videoId) }
-
-    /** Pauses every download that waits or runs, after the user stopped the app. */
-    @Query(
-        "UPDATE downloads SET state = 'PAUSED', updated_at = :now " +
-            "WHERE state IN ('WAITING', 'DOWNLOADING')",
-    )
-    abstract suspend fun pauseQueued(now: Instant): Int
 }
 
 /**
@@ -99,18 +106,27 @@ abstract class DownloadDao {
  */
 @Dao
 abstract class DownloadQueueDao {
-    /** The states of the downloads that wait or run. */
-    @Query("SELECT state FROM downloads WHERE state IN ('WAITING', 'DOWNLOADING')")
+    /**
+     * The states of the user's downloads that wait or run. The app's own never count, so no
+     * scheduler of the user's starts for them.
+     */
+    @Query(
+        "SELECT state FROM downloads WHERE state IN ('WAITING', 'DOWNLOADING') AND by_app = 0",
+    )
     abstract suspend fun queuedStates(): List<DownloadState>
 
-    /** Puts back in the queue every download that a process which ended left as running. */
+    /**
+     * Puts back in the queue every download, the user's and the app's, that a process which ended
+     * left as running. Call it only while no run of either kind is active in the process.
+     */
     @Query(
         "UPDATE downloads SET state = 'WAITING', updated_at = :now WHERE state = 'DOWNLOADING'",
     )
     abstract suspend fun resetDownloading(now: Instant): Int
 
     @Query(
-        "SELECT * FROM downloads WHERE state = 'WAITING' ORDER BY requested_at, rowid LIMIT 1",
+        "SELECT * FROM downloads WHERE state = 'WAITING' AND by_app = 0 " +
+            "ORDER BY requested_at, rowid LIMIT 1",
     )
     abstract suspend fun nextWaiting(): DownloadEntity?
 
@@ -120,7 +136,7 @@ abstract class DownloadQueueDao {
     )
     abstract suspend fun markDownloading(videoId: String, now: Instant): Int
 
-    /** The first waiting download, now marked as running, or null when none waits. */
+    /** The user's first waiting download, now marked as running, or null when none waits. */
     @Transaction
     open suspend fun claimNext(now: Instant): DownloadEntity? {
         val next = nextWaiting() ?: return null

@@ -46,6 +46,7 @@ data class QueuedDownload(
     val downloadedBytes: Long,
     val youtubeTries: Int,
     val thumbnails: List<Thumbnail> = emptyList(),
+    /** Whether the app queued it by itself, so only the overnight work runs it. */
     val byApp: Boolean = false,
 )
 
@@ -57,16 +58,22 @@ data class QueuedDownload(
  * See docs/architecture.md#downloads-and-cleanup.
  */
 interface DownloadQueue {
-    /** The states of the downloads that wait or run, WAITING and DOWNLOADING. */
+    /**
+     * The states of the user's downloads that wait or run, WAITING and DOWNLOADING. The app's own
+     * never count, so no scheduler of the user's starts for them.
+     */
     suspend fun queuedStates(): List<QueueState>
 
-    /** Turns every download marked as running back to waiting. */
-    suspend fun resetDownloading()
+    /**
+     * Turns every download marked as running back to waiting, the user's, and the app's own unless
+     * [appRows] is false, as while the app's own run may be downloading one of them.
+     */
+    suspend fun resetDownloading(appRows: Boolean = true)
 
-    /** Pauses every download that waits or runs, after the user stopped the app. */
+    /** Pauses every download of the user's that waits or runs, after the user stopped the app. */
     suspend fun pauseQueued()
 
-    /** The first waiting download, now marked as running, or null when none waits. */
+    /** The user's first waiting download, now marked as running, or null when none waits. */
     suspend fun claimNext(): QueuedDownload?
 
     /** The state of the video's download, or null when it has none. */
@@ -92,8 +99,38 @@ interface DownloadQueue {
     suspend fun finish(videoId: VideoId, bytes: Long): Boolean
 }
 
-/** Whether any download waits or runs. */
+/**
+ * The app's own downloads, which the overnight work queues by itself and only its run claims, as
+ * the download job sees them. Only `:core:download` uses it. See the background-sync spec.
+ */
+interface AppDownloadQueue {
+    /**
+     * The app's own next waiting download, newest publish time first, now marked as running, or
+     * null when none waits.
+     */
+    suspend fun claimNextForApp(): QueuedDownload?
+
+    /**
+     * Queues by itself every video that the inbox shows and that never had a download, newest
+     * first, and records each as having had one. Returns how many it queued.
+     */
+    suspend fun queueForApp(): Int
+
+    /**
+     * Deletes the app's own waiting downloads whose video the inbox no longer shows and that the
+     * user doesn't keep, and returns how many. Their folders stay until the run's next sweep.
+     */
+    suspend fun removeLeftInbox(): Int
+
+    /** Why the video's download failed, or null when it isn't FAILED. */
+    suspend fun failure(videoId: VideoId): DownloadFailure?
+}
+
+/** Whether any download of the user's waits or runs. */
 suspend fun DownloadQueue.hasQueued(): Boolean = queuedStates().isNotEmpty()
 
-/** Whether any download is marked as running, which only an ended process can leave. */
+/**
+ * Whether any download of the user's is marked as running, which only an ended process can leave.
+ * The app's own never count, so the end of a process during one of them never pauses the queue.
+ */
 suspend fun DownloadQueue.hasDownloading(): Boolean = QueueState.DOWNLOADING in queuedStates()

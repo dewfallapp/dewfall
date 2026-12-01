@@ -174,6 +174,7 @@ internal abstract class RunnerFixture {
             )
         return DownloadRunner(
             queue,
+            queue,
             downloader,
             files,
             queue,

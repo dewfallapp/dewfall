@@ -100,6 +100,32 @@ class QueueSchedulerTest {
     }
 
     @Test
+    fun `while the app's run is active, a start resets only the user's rows`() = runTest {
+        queue.add(FakeRow(VIDEO, "f", state = QueueState.DOWNLOADING))
+        val app = VideoId("bbbbbbbbbbb")
+        queue.add(FakeRow(app, "g", state = QueueState.DOWNLOADING, byApp = true))
+        runState.appRunActive = true
+
+        scheduler(backgroundScope).startNow()
+
+        assertEquals(QueueState.WAITING, queue.row(VIDEO).state)
+        assertEquals(QueueState.DOWNLOADING, queue.row(app).state)
+        assertEquals(1, launcher.launches)
+    }
+
+    @Test
+    fun `with no app's run active, a start resets the app's rows too, and schedules none`() =
+        runTest {
+            val app = VideoId("bbbbbbbbbbb")
+            queue.add(FakeRow(app, "g", state = QueueState.DOWNLOADING, byApp = true))
+
+            scheduler(backgroundScope).startNow()
+
+            assertEquals(QueueState.WAITING, queue.row(app).state)
+            assertEquals(0, launcher.launches)
+        }
+
+    @Test
     fun `a refused schedule leaves the row waiting for the next start`() = runTest {
         queue.add(FakeRow(VIDEO, "f"))
         launcher.accepts = false

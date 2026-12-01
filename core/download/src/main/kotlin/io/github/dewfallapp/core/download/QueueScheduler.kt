@@ -258,8 +258,9 @@ constructor(
         launch: suspend () -> Boolean,
         refused: () -> Unit,
     ) {
-        // With no run in the process, a running row can only be left over.
-        queue.resetDownloading()
+        // With no user's run in the process, a running row of the user's can only be left over. The
+        // app's own run may be downloading one of its rows, which only it may reset.
+        queue.resetDownloading(appRows = !runState.appRunActive)
         if (!queue.hasQueued()) return
         if (launch()) runState.phase = RunPhase.SCHEDULED else refused()
     }

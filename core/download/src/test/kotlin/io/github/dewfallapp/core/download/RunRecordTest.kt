@@ -116,4 +116,33 @@ internal class RunRecordTest : RunnerFixture() {
         assertFalse(record.active)
         assertEquals(QueueState.WAITING, queue.row(FIRST).state)
     }
+
+    @Test
+    fun `a Stop that ended an app's download pauses nothing`() = runTest {
+        queue.add(FakeRow(FIRST, "a", state = QueueState.DOWNLOADING, byApp = true))
+        queue.add(FakeRow(SECOND, "b", byApp = true))
+        val afterStop =
+            DownloadsAfterStop(queue, StopHistory(record), backgroundScope, Logger.Silent)
+
+        afterStop.check()
+        afterStop.await()
+
+        assertEquals(QueueState.DOWNLOADING, queue.row(FIRST).state)
+        assertEquals(QueueState.WAITING, queue.row(SECOND).state)
+        assertEquals(0, queue.pauses)
+    }
+
+    @Test
+    fun `a Stop during the user's download pauses only the user's`() = runTest {
+        queue.add(FakeRow(FIRST, "a", state = QueueState.DOWNLOADING))
+        queue.add(FakeRow(SECOND, "b", byApp = true))
+        val afterStop =
+            DownloadsAfterStop(queue, StopHistory(record), backgroundScope, Logger.Silent)
+
+        afterStop.check()
+        afterStop.await()
+
+        assertEquals(QueueState.PAUSED, queue.row(FIRST).state)
+        assertEquals(QueueState.WAITING, queue.row(SECOND).state)
+    }
 }
