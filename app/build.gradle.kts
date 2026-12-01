@@ -56,6 +56,7 @@ dependencies {
     // docs/architecture.md#onboarding.
     implementation(project(":feature:onboarding-ui"))
     implementation(project(":feature:player-ui"))
+    implementation(project(":feature:settings-ui"))
     implementation(project(":feature:takeout-import-ui"))
     implementation(project(":feature:youtube-search-ui"))
 

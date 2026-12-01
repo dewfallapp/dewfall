@@ -20,6 +20,9 @@ import kotlinx.serialization.encoding.Encoder
 /** The Downloads screen, the first screen of the navigation bar's Downloads destination. */
 @Serializable data object DownloadsKey : NavKey
 
+/** The Settings screen, the first screen of the navigation bar's Settings destination. */
+@Serializable data object SettingsKey : NavKey
+
 /**
  * Search YouTube, which opens from the inbox, the Channels screen and the Downloads screen.
  * [entryId] is a random UUID's text, made when the key is created, and the entry's content key, as

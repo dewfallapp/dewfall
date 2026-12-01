@@ -54,6 +54,7 @@ import io.github.dewfallapp.feature.downloads.ui.Downloads
 import io.github.dewfallapp.feature.inbox.ui.Inbox
 import io.github.dewfallapp.feature.player.ui.MiniPlayer
 import io.github.dewfallapp.feature.player.ui.PlayerRoute
+import io.github.dewfallapp.feature.settings.ui.Settings
 import io.github.dewfallapp.feature.takeoutimport.ui.TakeoutImport
 import io.github.dewfallapp.feature.youtubesearch.ui.YouTubeSearch
 
@@ -76,32 +77,33 @@ private const val SHOWS_NAVIGATION_BAR = "io.github.dewfallapp.navigation.showsN
  * death, and each entry keeps its own saved state and ViewModels, which are cleared when it leaves
  * its back stack. See docs/architecture.md#navigation.
  *
- * Each destination of the navigation bar, Inbox, Channels and Downloads, has its own back stack,
- * decorated on its own, so a hidden destination keeps its screens and their state. NavDisplay shows
- * the inbox's entries, then the selected destination's entries when it isn't the inbox, so going
- * back from the Channels or Downloads screen shows the inbox, as Navigation 3's multiple back
- * stacks recipe does.
+ * Each destination of the navigation bar, Inbox, Channels, Downloads and Settings, has its own back
+ * stack, decorated on its own, so a hidden destination keeps its screens and their state.
+ * NavDisplay shows the inbox's entries, then the selected destination's entries when it isn't the
+ * inbox, so going back from the first screen of another destination shows the inbox, as Navigation
+ * 3's multiple back stacks recipe does.
  *
  * The navigation bar and the mini player lie over the bottom of NavDisplay, the mini player just
- * above the bar. The bar shows on the inbox, the Channels and Downloads screens and channel pages,
- * and the mini player while no video screen is on top. The screens end at their top edge: every
- * entry but the video screen's keeps the mini player's height at its bottom, and the bar's too when
- * it is one of the bar's screens, and gives that height up from the window insets, so a screen's
- * own safe drawing padding leaves out the system's navigation bar, and keeps the part of the
- * keyboard that reaches above them. While the video screen is on top, neither is drawn but their
- * last heights stay, so a screen that leaves for the video screen keeps its size, and a list at its
- * end keeps its place (#241). The Box behind them draws the theme's surface color, so the strip a
- * screen keeps for them during a transition matches the screens.
+ * above the bar. The bar shows on the inbox, the Channels, Downloads and Settings screens and
+ * channel pages, and the mini player while no video screen is on top. The screens end at their top
+ * edge: every entry but the video screen's keeps the mini player's height at its bottom, and the
+ * bar's too when it is one of the bar's screens, and gives that height up from the window insets,
+ * so a screen's own safe drawing padding leaves out the system's navigation bar, and keeps the part
+ * of the keyboard that reaches above them. While the video screen is on top, neither is drawn but
+ * their last heights stay, so a screen that leaves for the video screen keeps its size, and a list
+ * at its end keeps its place (#241). The Box behind them draws the theme's surface color, so the
+ * strip a screen keeps for them during a transition matches the screens.
  */
 @Composable
 internal fun DewfallNavigation(modifier: Modifier = Modifier) {
     val inboxStack = rememberNavBackStack(InboxKey)
     val channelsStack = rememberNavBackStack(ChannelsKey)
     val downloadsStack = rememberNavBackStack(DownloadsKey)
+    val settingsStack = rememberNavBackStack(SettingsKey)
     val selection = rememberSaveable { mutableStateOf(Destination.INBOX) }
     val navigation =
-        remember(inboxStack, channelsStack, downloadsStack, selection) {
-            AppNavigation(inboxStack, channelsStack, downloadsStack, selection)
+        remember(inboxStack, channelsStack, downloadsStack, settingsStack, selection) {
+            AppNavigation(inboxStack, channelsStack, downloadsStack, settingsStack, selection)
         }
     // The last measured heights of the mini player's box and of the navigation bar, which the
     // screens keep at their bottom.
@@ -112,10 +114,12 @@ internal fun DewfallNavigation(modifier: Modifier = Modifier) {
     val inboxEntries = rememberDecoratedStack(inboxStack, keepRoom, provider)
     val channelsEntries = rememberDecoratedStack(channelsStack, keepRoom, provider)
     val downloadsEntries = rememberDecoratedStack(downloadsStack, keepRoom, provider)
+    val settingsEntries = rememberDecoratedStack(settingsStack, keepRoom, provider)
     val showsNavigationBar = navigation.showsNavigationBar()
     Box(modifier = modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
         NavDisplay(
-            entries = navigation.shown(inboxEntries, channelsEntries, downloadsEntries),
+            entries =
+                navigation.shown(inboxEntries, channelsEntries, downloadsEntries, settingsEntries),
             onBack = { navigation.goBack() },
             modifier = Modifier.fillMaxSize(),
         )
@@ -257,6 +261,7 @@ private val Destination.label: Int
             Destination.INBOX -> R.string.navigation_inbox
             Destination.CHANNELS -> R.string.navigation_channels
             Destination.DOWNLOADS -> R.string.navigation_downloads
+            Destination.SETTINGS -> R.string.navigation_settings
         }
 
 @get:DrawableRes
@@ -266,6 +271,7 @@ private val Destination.glyph: Int
             Destination.INBOX -> DesignR.drawable.ic_inbox
             Destination.CHANNELS -> DesignR.drawable.ic_subscriptions
             Destination.DOWNLOADS -> DesignR.drawable.ic_download_for_offline
+            Destination.SETTINGS -> DesignR.drawable.ic_settings
         }
 
 @get:DrawableRes
@@ -275,6 +281,7 @@ private val Destination.filledGlyph: Int
             Destination.INBOX -> DesignR.drawable.ic_inbox_filled
             Destination.CHANNELS -> DesignR.drawable.ic_subscriptions_filled
             Destination.DOWNLOADS -> DesignR.drawable.ic_download_for_offline_filled
+            Destination.SETTINGS -> DesignR.drawable.ic_settings_filled
         }
 
 /**
@@ -303,8 +310,10 @@ private fun EntryProviderScope<NavKey>.screens(navigation: AppNavigation) {
         Downloads(
             onOpenVideo = { videoId -> navigation.openVideo(videoId) },
             onOpenSearch = { navigation.openSearch(DownloadsKey) },
+            onOpenSettings = { navigation.select(Destination.SETTINGS) },
         )
     }
+    entry<SettingsKey>(metadata = mapOf(SHOWS_NAVIGATION_BAR to true)) { Settings() }
     entry<SearchKey>(clazzContentKey = { key -> key.entryId }) { key ->
         YouTubeSearch(
             onOpenVideo = { videoId -> navigation.openVideo(videoId) },
