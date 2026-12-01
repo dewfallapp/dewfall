@@ -1,5 +1,13 @@
 package io.github.dewfallapp.core.download
 
+import android.app.job.JobParameters
+import android.os.Build
+import androidx.annotation.RequiresApi
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
+
 // The changes of the check alarm, each under DownloadRunState.checkLock, so that a run's own arm
 // or cancel and a check's next arm never undo a newer one, as ADR 0010's note on #299 explains.
 
@@ -55,4 +63,43 @@ internal fun armNextCheck(
         runState.checkGeneration++
         runState.checkArmedHere = true
         backups.armCheck(step + 1, runState.checkGeneration)
+    }
+
+/**
+ * Whether a stop of a run of the download jobs with [stopReason] arms the check alarm's first
+ * check: every stop but the user's, which paused the queue, and the app's own cancel, after which
+ * JobScheduler doesn't reschedule the job and the app's other run, whose own end arms or cancels
+ * the check, goes on. Any other stop asks JobScheduler to reschedule the job, which sets no alarm
+ * for a backoff, and leaves the backup armed, whose delay alarm Android 17 can lose. Reasons that a
+ * later Android adds arm it too. See ADR 0010's note on #307.
+ */
+@RequiresApi(Build.VERSION_CODES.S)
+internal fun armsCheckAfterStop(stopReason: Int): Boolean =
+    !isStopByUser(stopReason) && stopReason != JobParameters.STOP_REASON_CANCELLED_BY_APP
+
+/**
+ * Runs [run], a run of the download jobs. When a stop cancels it and [armsOnCancel] says so, as
+ * onStopJob decided with [armsCheckAfterStop], it arms the check alarm's first check as a new
+ * generation with [armCheckAfterRun], on [dispatcher] and not cancellable, as JobRuns.finished does
+ * after a run that asks to run again, and calls [notArmed] there when AlarmManager refused it. Then
+ * the cancellation goes on: the return from [dispatcher] to the cancelled run throws, so nothing
+ * runs after it. A run that returns or throws anything else arms nothing here.
+ */
+internal suspend fun <T> armingCheckOnStop(
+    backups: BackupJobs,
+    runState: DownloadRunState,
+    dispatcher: CoroutineDispatcher,
+    armsOnCancel: () -> Boolean,
+    notArmed: () -> Unit,
+    run: suspend () -> T,
+): T =
+    try {
+        run()
+    } catch (e: CancellationException) {
+        if (armsOnCancel()) {
+            withContext(dispatcher + NonCancellable) {
+                if (!armCheckAfterRun(backups, runState)) notArmed()
+            }
+        }
+        throw e
     }

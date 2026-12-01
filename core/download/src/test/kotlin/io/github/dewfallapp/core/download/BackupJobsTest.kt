@@ -452,6 +452,166 @@ class JobRunsTest {
     }
 
     @Test
+    fun `a stop arms the check unless it is the user's or the app's own cancel`() {
+        for (reason in
+            listOf(
+                JobParameters.STOP_REASON_CONSTRAINT_CONNECTIVITY,
+                JobParameters.STOP_REASON_TIMEOUT,
+                JobParameters.STOP_REASON_QUOTA,
+                JobParameters.STOP_REASON_PREEMPT,
+                JobParameters.STOP_REASON_DEVICE_STATE,
+                JobParameters.STOP_REASON_TIMEOUT_ABANDONED,
+                JobParameters.STOP_REASON_UNDEFINED,
+            )) {
+            assertTrue(armsCheckAfterStop(reason), "reason $reason")
+        }
+        assertFalse(armsCheckAfterStop(JobParameters.STOP_REASON_USER))
+        assertFalse(armsCheckAfterStop(JobParameters.STOP_REASON_CANCELLED_BY_APP))
+    }
+
+    @Test
+    fun `a run that a stop cancels arms the first check before the cancellation goes on`() =
+        runTest {
+            val before = backups.checkGeneration
+            val run =
+                launch(UnconfinedTestDispatcher(testScheduler)) {
+                    armingCheckOnStop(
+                        backups,
+                        runState,
+                        StandardTestDispatcher(testScheduler),
+                        armsOnCancel = { true },
+                        notArmed = { backups.calls += "not armed" },
+                    ) {
+                        CompletableDeferred<Unit>().await()
+                    }
+                }
+
+            run.cancel()
+            advanceUntilIdle()
+
+            assertTrue(run.isCancelled)
+            assertEquals(listOf("check 0"), backups.calls)
+            assertTrue(backups.checkGeneration > before)
+        }
+
+    @Test
+    fun `a run that the user's stop cancels arms no check`() = runTest {
+        val run =
+            launch(UnconfinedTestDispatcher(testScheduler)) {
+                armingCheckOnStop(
+                    backups,
+                    runState,
+                    StandardTestDispatcher(testScheduler),
+                    armsOnCancel = { false },
+                    notArmed = { backups.calls += "not armed" },
+                ) {
+                    CompletableDeferred<Unit>().await()
+                }
+            }
+
+        run.cancel()
+        advanceUntilIdle()
+
+        assertTrue(run.isCancelled)
+        assertEquals(emptyList(), backups.calls)
+    }
+
+    @Test
+    fun `a run that returns arms nothing on its way out`() = runTest {
+        for (outcome in RunOutcome.entries) {
+            val result =
+                armingCheckOnStop(
+                    backups,
+                    runState,
+                    StandardTestDispatcher(testScheduler),
+                    armsOnCancel = { true },
+                    notArmed = { backups.calls += "not armed" },
+                ) {
+                    outcome
+                }
+
+            assertEquals(outcome, result)
+        }
+        assertEquals(emptyList(), backups.calls)
+    }
+
+    @Test
+    fun `a refused check after a stop is reported`() = runTest {
+        backups.checkAccepts = false
+        val run =
+            launch(UnconfinedTestDispatcher(testScheduler)) {
+                armingCheckOnStop(
+                    backups,
+                    runState,
+                    StandardTestDispatcher(testScheduler),
+                    armsOnCancel = { true },
+                    notArmed = { backups.calls += "not armed" },
+                ) {
+                    CompletableDeferred<Unit>().await()
+                }
+            }
+
+        run.cancel()
+        advanceUntilIdle()
+
+        assertTrue(run.isCancelled)
+        assertEquals(listOf("check 0", "not armed"), backups.calls)
+    }
+
+    @Test
+    fun `a stop while a finished run cancels the check still leaves the first check armed`() =
+        runTest {
+            val io = StandardTestDispatcher(testScheduler)
+            // The run's coroutine reaches finished's hop to the IO dispatcher, then a stop
+            // cancels it, so JobScheduler reschedules the job though the queue is done.
+            val run =
+                launch(UnconfinedTestDispatcher(testScheduler)) {
+                    armingCheckOnStop(
+                        backups,
+                        runState,
+                        io,
+                        armsOnCancel = { true },
+                        notArmed = {},
+                    ) {
+                        runs.finished(RunOutcome.DONE, io, seen()) {
+                            backups.calls += "finish $it"
+                        }
+                    }
+                }
+            run.cancel()
+            advanceUntilIdle()
+
+            assertEquals(listOf("cancel check", "check 0"), backups.calls)
+        }
+
+    @Test
+    fun `a stopped run's check stands against the run's own start and an older check`() = runTest {
+        val seenAtStart = seen()
+        val olderAlarm = runState.checkGenerationNow()
+        val run =
+            launch(UnconfinedTestDispatcher(testScheduler)) {
+                armingCheckOnStop(
+                    backups,
+                    runState,
+                    StandardTestDispatcher(testScheduler),
+                    armsOnCancel = { true },
+                    notArmed = {},
+                ) {
+                    CompletableDeferred<Unit>().await()
+                }
+            }
+        run.cancel()
+        advanceUntilIdle()
+        backups.calls.clear()
+
+        cancelCheckAfterRun(backups, runState, seenAtStart)
+        val next = armNextCheck(backups, runState, step = 0, alarmGeneration = olderAlarm)
+
+        assertEquals(null, next)
+        assertEquals(emptyList(), backups.calls)
+    }
+
+    @Test
     fun `a finished backup run leaves a user-initiated job that already started here`() = runTest {
         runs.startQueueJob()
 
