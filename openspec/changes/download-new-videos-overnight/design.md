@@ -1,0 +1,87 @@
+# Design
+
+## Context
+
+- The overnight work exists (#59, [ADR 0012](../../../docs/adr/0012-overnight-work.md)): one periodic unique WorkManager work, `overnight`, every 12 hours from the end of a run, with `NetworkType.UNMETERED` and `setRequiresCharging(true)`. OvernightWorker in `:core:download` runs UploadsChecker's `runInBackground()` and always returns success. ADR 0012 planned that #60 runs the download runner in the same worker after the check.
+- The download engine ([ADR 0010](../../../docs/adr/0010-download-engine.md) and its notes) runs the `downloads` table's queue with DownloadRunner, one video at a time, under DownloadRunState's `runLock`. Its schedulers are the user's: job 54 (a UIDT job) and backups 55 and 56 on Android 14 and later, DownloadWorker below, BootReceiver's `resumeAfterBoot`, and the check alarm of #299. QueueScheduler's `startNow` and `resumeAfterBoot`, and the check alarm, decide whether "a download waits" from `queuedStates()`. RunPhase (IDLE, SCHEDULED, RUNNING) and `askedDuringRun` track the user's runs in the process. DownloadsAfterStop pauses every WAITING and DOWNLOADING row after a stop by the user.
+- AGENTS.md: work the app starts by itself runs only on unmetered networks while charging, and a tapped download runs at once on any connection. So no scheduler of the user's may ever start a download that the app queued, and the app's run must never hold back the user's.
+- The inbox's videos are VideoDao's `inboxVideos(kind)`: unwatched videos of subscribed channels that can be watched from start to end and that are new or were started since subscribing.
+
+## Goals / Non-Goals
+
+**Goals:**
+
+- The app's downloads share the table, the runner, the writer, the thumbnail and the Downloads screen with the user's, so they look and play like any download.
+- No path of the user's schedulers can start an app's download on a metered network or while not charging.
+- A tap, or a user's download that goes on by itself, never waits for a whole run of the app's.
+- A long night takes many runs, and each run after the first goes straight to the downloads.
+
+**Non-Goals:**
+
+- A swipe from the recent apps during an app's download on Android 14 and later pauses the whole queue, as a swipe during any plain job's run does today, and WorkManager's jobless race can leave the overnight work without a job. Both are #288's. This change writes the run record for the app's runs as for any run, so a Stop still pauses them, and #288 decides how a swipe is told apart.
+- Retries (#61), a notification (#62), the storage limit (#63), the "Queued for tonight" and "Missed last night" row states and the morning's offer (#67), WorkManager's test helpers (#69).
+- A per-channel setting for overnight downloads. Nothing in the roadmap or the design asks for one.
+
+## Decisions
+
+### Which videos: the inbox's, once
+
+The app queues exactly what the inbox shows, by the same SQL as `inboxVideos(VIDEO)`, less the videos that are in `download_history`. The inbox is the user's list of what to watch, so its videos are the ones worth having offline; a new subscription or a Takeout import brings each channel's 2 latest videos, which matches the design's first-run inbox, "every video queued for tonight" ([docs/design/screens.md](../../../docs/design/screens.md)), and answers the design brief's open question "How far back the first overnight run reaches after an import".
+
+- **`download_history`**, a new table with one column, `video_id`, the primary key. DownloadDao's `request`, the one insert of a download row, and the app's queueing write it in the same transaction as the row. Nothing deletes from it; a later cleanup or export (#64, #68) decides any pruning. It holds YouTube video IDs, user data that stays on the phone; PRIVACY.md lists it.
+- Not chosen: only videos published after subscribing, which would leave an import's inbox without offline videos, against the design. A flag in `videos`, which a save of uploads rewrites. Remembering only the app's own picks, which would download again a video the user had downloaded and removed.
+- **Newest first.** The query's order is the inbox's, newest publish time first. The rows get the same `requested_at` and go in that order, so `ORDER BY requested_at, rowid` keeps it. The freshest videos are ready first when the night is short, and #63's limit then stops at the oldest.
+
+### Who asked: a `by_app` column
+
+`downloads` gets `by_app INTEGER NOT NULL DEFAULT 0`. The database stays at version 1, so the build rewrites its schema JSON and no migration is needed.
+
+- The user's queries read only `by_app = 0`: the claim of a user's run, `queuedStates()` behind `hasQueued()` (startNow, resumeAfterBoot, the check alarm). So no scheduler of the user's ever starts for, or claims, an app's row.
+- The app's run claims only `by_app = 1` rows.
+- `requeue`, the write behind going on with a paused download and trying a failed one again, sets `by_app = 0`, so the row becomes the user's, as the spec says.
+- `pauseQueued` and `pause` don't look at it, so a Stop and a pause cover both kinds.
+- QueueScheduler's reset outside the run lock, in `scheduleWaiting`, resets only the user's rows while an app's run is active in the process, so it never takes the app's running row; otherwise it resets both, so an app's row that an ended process left DOWNLOADING doesn't say "Downloading" until the next night. The runner's own reset, under the run lock, resets both, as no other run can hold the lock then.
+- DownloadsAfterStop's `hasDownloading()` reads both kinds, so a Stop during an app's run pauses, as the downloads spec says.
+- Not chosen: a separate table for the app's queue, which would need its own progress, folder and thumbnail handling and a second Downloads screen source.
+
+### The app's run yields to the user's
+
+DownloadRunner gains `runForApp(stoppedByUser)`. It shares the stop check, the run lock, the run record, `downloadOne`, the folder cleanup and the reset with `run()`, but not RunPhase: phase and `askedDuringRun` stay the user's, so QueueScheduler's logic for the user's runs doesn't change.
+
+- DownloadRunState gains `userRunsWaiting`, a StateFlow of how many of the user's runs wait for the run lock or hold it. `run()` raises it before it takes the lock and lowers it once its run ends, also when it is cancelled while it waits.
+- `runForApp` takes the lock only while no user's run waits; before each claim it checks again; and while a download runs, it watches `userRunsWaiting > 0` beside the pause and folder watches. When a user's run comes, the app's attempt is cancelled, its row goes back to WAITING with its bytes and tries, and the app's run gives up the lock and waits for `userRunsWaiting == 0` before it takes it again. kotlinx's Mutex is fair, so the waiting user's run gets the lock first anyway.
+- So a tap at night starts job 54 or the worker as today: QueueScheduler sees phase IDLE, schedules the run, and the run takes the lock within one buffer of the app's download.
+- A user's run that is cancelled while it waits for the lock waits again for it, under NonCancellable, only when the stop was the user's, so its pause can't cross a later claim; otherwise it leaves at once. Today it always waits, which an app's run holding the lock for hours would turn into a stuck SCHEDULED phase.
+- `runForApp` returns DONE when no app's row waits, RETRY when its download waits for a connection or for YouTube. It sets `appRunActive` in DownloadRunState under its mutex while it holds the lock, for the reset above.
+- Not chosen: the app's run claiming the user's rows too, user's first. A tap during it would then download in a plain job, with no notification, no Task Manager entry and no backup, and a process that ends would leave the user's download to the app's constraints.
+
+### The overnight worker: check once a night, then download
+
+OvernightWorker's run becomes:
+
+1. Unless its own check ended less than 12 hours ago, run the check as today. A check that ends, however it ended, except by a stop, writes the time into `overnight-check-ended` in noBackupFilesDir. A check stopped midway resumes from its progress file, as ADR 0012 says.
+2. Queue the inbox's videos that never had a download, in one transaction, and log the count.
+3. `runForApp`, with `stoppedByUser` read from the worker's stop reason, as DownloadWorker does.
+4. Return success, whatever the outcome, so the next period starts 12 hours later. A cancel is thrown on, so WorkManager runs the work again when the conditions hold, and the next run goes to step 2 at once.
+
+- **Why the file.** JobScheduler ends a plain job after 10 minutes, or 30 while charging, and WorkManager runs it again at once with the same period. A check of several hundred channels can take 10 minutes, so without the file each run would spend its time on the check. 12 hours is the period: a new period starts 12 hours or more after a successful run, which came after its check, so a check that ended less than 12 hours ago belongs to this period. A time in the future, after a clock change, counts as no check. A read or write that fails counts as no check, and costs one more check.
+- **Why after any outcome.** A failed check waits for the next period, as the spec says, but queued rows from an earlier night may still download. A download that can't reach YouTube ends the run as RETRY at once.
+- The request doesn't change, so the schedule stays KEEP, with no UPDATE.
+- DownloadWorkerFactory passes the runner, the queue and the check file to OvernightWorker.
+
+### The channel page's words
+
+`channel_page_subscribed_body` and `channel_page_not_subscribed_body` take the SubscriptionCard README's words, as #47's plan and its comment on #60 asked. The unsubscribe dialog keeps "Its new videos stop showing in your inbox." because the design's "Videos you've already downloaded stay until cleanup." needs cleanup, #64.
+
+## Risks / Trade-offs
+
+- [A swipe during an app's download on Android 14 and later pauses every download at the next start, and pauses the app's queued rows too] → #288 is open for it, in Phase 7. ADR 0012's note records it.
+- [A plain job ends after 10 to 30 minutes, so a night of many long videos takes many runs, each with a restart of a 10 MiB range] → The run goes straight to its downloads after the first, and the writer loses at most one range.
+- [An import queues 2 videos for every channel, which can be many gigabytes] → The storage limit, #63, stops downloading at the limit; until then, the phone's own free space check fails the download with "Not enough space on this phone".
+- [`download_history` grows by one row per download, never pruned] → A few bytes per video; #64 or #68 can prune it.
+- [The user can't start one of the app's waiting downloads at once from the inbox, which shows no button for a waiting video] → Pausing and going on from the Downloads screen does it today; #67 adds the design's "Download now".
+- [WorkManager's jobless race after a process ends] → The overnight work then runs again only at the next start of the process, as ADR 0012 says; #288.
+
+## Migration Plan
+
+None: the database stays at version 1, and the overnight work's request is unchanged. Installs with this change start queueing at their next overnight run.

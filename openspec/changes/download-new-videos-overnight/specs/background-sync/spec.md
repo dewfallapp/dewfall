@@ -1,0 +1,86 @@
+## ADDED Requirements
+
+### Requirement: The app downloads the inbox's videos by itself while charging on an unmetered network
+After each check that the app runs by itself, the app SHALL queue every video that the inbox shows and that never had a download in Dewfall, and SHALL download them, one at a time, newest first, only while the phone charges on an unmetered network, without the app being open. Each SHALL keep what a download the user asks for keeps. The app SHALL NOT queue a video by itself at any other time.
+
+#### Scenario: Overnight on Wi-Fi
+- **WHEN** the user subscribes to channels, plugs the phone in at night on home Wi-Fi and leaves the app closed
+- **THEN** the night's check saves the channels' new videos, the app downloads every video the inbox shows, and in the morning they play without internet
+
+#### Scenario: Newest first
+- **WHEN** the app queues a video published yesterday and one published a week ago
+- **THEN** it downloads yesterday's first
+
+#### Scenario: Mobile data
+- **WHEN** the user's check finds new videos during the day on mobile data
+- **THEN** the app downloads none of them by itself until the phone charges on an unmetered network after its next check
+
+#### Scenario: Not in the inbox
+- **WHEN** a subscribed channel's saved uploads hold a video marked watched, a live stream on air, a premiere that hasn't started, a Short, and an old video that isn't new and wasn't started
+- **THEN** the app queues none of them
+
+### Requirement: The app never queues a video that had a download
+The app SHALL NOT queue a video by itself when the video had a download in Dewfall at any time before, whether the user asked for it or the app did, and however it ended: finished, cancelled, removed, paused or failed. Dewfall SHALL keep the list of videos that had a download on the phone, and SHALL NOT send it anywhere.
+
+#### Scenario: Cancelled by the user
+- **WHEN** the app queued a video, and the user cancelled its download on the Downloads screen
+- **THEN** the app never queues that video again, though the inbox still shows it
+
+#### Scenario: Removed after watching part of it
+- **WHEN** the user downloaded a video by hand, then removed the download while it is still in the inbox
+- **THEN** the app doesn't download it again by itself
+
+#### Scenario: Paused
+- **WHEN** the user paused a download of the app's
+- **THEN** it stays paused, and the app doesn't start it again by itself
+
+### Requirement: The user's downloads go first
+A download that the user asked for, including one that goes on by itself after the user asked for it, SHALL run before any download that the app queued by itself. When the user's download needs to run while one of the app's runs, the app's download SHALL stop within a few seconds, keep its bytes and wait, and the app's downloads SHALL go on after the user's are done, while the conditions still hold.
+
+#### Scenario: A tap at night
+- **WHEN** the app downloads one of its videos at 30 percent, and the user taps "Download" on another video
+- **THEN** the user's video downloads next, within a few seconds, and the app's video then goes on from about 30 percent
+
+#### Scenario: The user's download runs when the app's work starts
+- **WHEN** a video the user asked for still downloads when the app's overnight work starts
+- **THEN** the app's downloads wait until it is done
+
+### Requirement: The app's downloads stop when the conditions end
+When the phone is unplugged or leaves the unmetered network while one of the app's downloads runs, the download SHALL stop, keep its bytes, and go on from them the next time the phone charges on an unmetered network, without the app checking for new videos again until its next check is due.
+
+#### Scenario: Unplugged in the morning
+- **WHEN** the app's download is at 40 percent and the user unplugs the phone
+- **THEN** no more of it downloads, the video says "Waiting to download", and the next time the phone charges on Wi-Fi it goes on from about 40 percent
+
+#### Scenario: Android ends a long run
+- **WHEN** the app has 10 videos to download, and Android ends its background run after 3 of them
+- **THEN** the next run downloads the other 7 without checking every channel again
+
+### Requirement: A download of the app's that the user touches becomes the user's
+A download that the app queued SHALL say "Waiting to download" while it waits, as any waiting download does, and the user SHALL be able to pause or cancel it on the Downloads screen. When the user goes on with a paused one, or tries a failed one again, it SHALL become the user's download, which starts right away on any connection, as the downloads spec says.
+
+#### Scenario: Going on with a paused one
+- **WHEN** the user paused one of the app's downloads at 20 percent, and later taps its download button on mobile data
+- **THEN** it goes on from about 20 percent at once, on mobile data
+
+#### Scenario: A failed one
+- **WHEN** one of the app's downloads failed, and the user taps "Try downloading again"
+- **THEN** it downloads at once on any connection
+
+### Requirement: A download of the app's that can't go on waits for the next night
+When one of the app's downloads waits for a connection or for YouTube, the app SHALL stop downloading by itself until its next check is due, 12 hours or more later. A download of the app's that fails, such as one whose formats the phone can't decode, SHALL say why, as the downloads spec says, and the app SHALL NOT try it again by itself.
+
+#### Scenario: YouTube blocks a download at night
+- **WHEN** YouTube blocks one of the app's downloads at night
+- **THEN** the app downloads nothing more by itself that night, and goes on with its downloads after its next check
+
+### Requirement: The app's downloads work quietly
+The app's downloads SHALL show no notification and make no sound. They SHALL send only the requests that a download the user asks for sends. The app's log lines for them SHALL be constant text with counts, and SHALL hold no video ID, title, channel or link.
+
+#### Scenario: No notification
+- **WHEN** the app downloads its videos at night with Dewfall's notifications allowed
+- **THEN** no notification shows for them
+
+#### Scenario: What the log keeps
+- **WHEN** the app queues and downloads its videos
+- **THEN** the log says how many it queued and that its downloads started and ended, and names no video or channel

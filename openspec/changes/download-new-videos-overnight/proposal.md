@@ -1,0 +1,36 @@
+# Proposal
+
+## Why
+
+Since #59, the app checks its channels by itself while the phone charges on an unmetered network, so new videos reach the inbox overnight. They still don't download. Phase 7's goal is that the user plugs the phone in at night and finds new videos ready to play offline in the morning, so the app must download them by itself, and only while the phone charges on an unmetered network ([#60](https://github.com/dewfallapp/dewfall/issues/60), the roadmap's decision 7).
+
+## What Changes
+
+- **The app downloads by itself.** After the overnight work's check, the app queues every video that the inbox shows and that never had a download in Dewfall, and downloads them one at a time, newest first, in the same overnight work, so only while the phone charges on an unmetered network. Each download keeps the same files, quality and thumbnail as a tapped one.
+- **Removed means removed.** A video whose download the user cancelled or removed, or that had a download before, is never queued by the app again. Watched videos, live streams, premieres and Shorts aren't in the inbox, so the app never queues them.
+- **The user goes first.** A download the user asks for, or one that goes on by itself after a tap, runs before the app's own. When one comes while the app downloads, the app's download stops within a moment, keeps its bytes, and waits until the user's downloads are done.
+- **It stops when the conditions end.** When the phone is unplugged or leaves the unmetered network, the app's download stops, keeps its bytes, and goes on from them the next time the conditions hold, without checking for new videos again in the same night.
+- **What the user sees.** A video the app queued says "Waiting to download", as any waiting download does, until it runs. On the Downloads screen the user can pause it, which keeps it paused, or cancel it. A tap that goes on with a paused one, or tries a failed one again, makes it the user's download, which starts at once on any connection. The channel page's card gets the design's words back: "New videos download overnight while your phone charges." and "Subscribe and this channel's new videos download overnight with the rest."
+- **Quiet, for now.** The app's downloads show no notification: #62 adds the overnight progress notification. A download of the app's that waits for a connection or for YouTube waits for the next night: #61 adds retries. The storage limit, which stops downloading instead of deleting, comes with #63, in the same download path.
+
+## Capabilities
+
+### New Capabilities
+
+None.
+
+### Modified Capabilities
+
+- `background-sync`: the app's overnight work now also downloads the inbox's videos that never had a download, after its check, with the user's downloads first, and goes on where it stopped without checking again.
+- `downloads`: the queue's order puts the user's downloads before the app's own, a Stop pauses the app's downloads too, and a download that the app started runs without a notification.
+- `subscriptions`: the channel page's subscription card says that new videos download overnight.
+
+## Impact
+
+- `:core:database`: the `downloads` table gets a column that marks a download the app started by itself, and a new table of the videos that ever had a download. The database stays at version 1, as AGENTS.md allows before the first public release, so no migration. New DAO queries with DAO tests on an emulator.
+- `:core:data`: DownloadQueue's claim, reset and "a download waits" read either the user's downloads or the app's, a new write queues the inbox's videos for the app, and a tap that goes on with an app's download makes it the user's. JVM tests.
+- `:core:download`: DownloadRunner gains a run for the app's downloads, which waits for its turn and yields to any run of the user's; OvernightWorker runs it after the check, and skips the check when its own check already ended this night. JVM tests.
+- `:feature:channel-page-ui`: two strings, and the screenshot reference images that show them.
+- Docs: a dated note in ADR 0012, docs/architecture.md (the queue, the overnight work, the tables), docs/testing.md (hand checks), PRIVACY.md (the list of videos that had a download), the roadmap's Phase 7 status if needed.
+- No new dependency. The app's downloads send the same requests as a tapped download, to YouTube and its media hosts through the YouTube layer, and to YouTube's image hosts for the thumbnail, as ADR 0011 allows. Logs stay constant text and counts.
+- Left to their own issues: a swipe from the recent apps during an app's download on Android 14 and later, which pauses the queue today, and WorkManager's jobless race for the overnight worker (#288); retries (#61); the notification (#62); the storage limit (#63); the morning's "Missed last night" offer and "Queued for tonight" words (#67).

@@ -1,0 +1,32 @@
+# Tasks
+
+## 1. The database
+
+- [ ] 1.1 Add `by_app` to DownloadEntity (default false) and the `download_history` table with its entity and DAO; write history in DownloadDao's `request` in the same transaction. Verify: the build writes core/database/schemas/ version 1 again, committed, and a DAO test shows a request adds the history row.
+- [ ] 1.2 Split the queue queries by kind: the user's claim and `queuedStates` read `by_app = 0`, the app's claim reads `by_app = 1`, `resetDownloading` takes which kinds to reset, `requeue` sets `by_app = 0`, `pauseQueued` and `pause` stay for both. Verify: DAO tests on the Android 10 emulator for each query, including a requeued app's row that the user's claim then takes.
+- [ ] 1.3 Add the app's queueing query: the inbox's videos (the `inboxVideos` SQL), less `download_history` and existing rows, inserted as `by_app = 1` WAITING rows newest first with one `requested_at`, plus their history rows, in one transaction, returning the count. Verify: DAO tests for a new video, a watched one, a Short, a live stream, an old one that isn't new, a started one, one with a removed download, and the order.
+
+## 2. The data layer
+
+- [ ] 2.1 DownloadQueue and RoomDownloadQueue: kind-aware claim, `hasQueued` for the user's rows, reset by kind, and `queueInboxForApp(): Int`; DownloadsRepository's `download` of a paused or failed app's row makes it the user's. Verify: RoomDownloadQueueTest and RoomDownloadsRepositoryTest cases, `./gradlew :core:data:testDebugUnitTest`.
+
+## 3. The engine
+
+- [ ] 3.1 DownloadRunState: `userRunsWaiting` and `appRunActive`. DownloadRunner.run(): raise and lower the count, and wait for the lock after a cancel only when the stop was the user's. Verify: RunnerStopsTest cases for a cancel while waiting, with and without a stop by the user, and that the phase goes IDLE at once.
+- [ ] 3.2 DownloadRunner.runForApp(): app's rows only, yield before a claim and during a download when a user's run waits, rows back to WAITING with bytes, DONE or RETRY, run record, `appRunActive`. Verify: new AppRunTest with FakeQueue and FakeMedia: order, a yield mid-download with bytes kept, waiting for the user's run, RETRY, a stop by the user pausing, a cancel putting the row back.
+- [ ] 3.3 QueueScheduler's `scheduleWaiting` resets only the user's rows while `appRunActive`. Verify: QueueSchedulerTest case with an app's row DOWNLOADING during an app's run and after it.
+- [ ] 3.4 OvernightWorker: the check-ended file, the queueing, `runForApp` with the stop reason, success after any end, cancel thrown on; DownloadWorkerFactory passes the parts. Verify: OvernightWorkTest cases for a first run, a run after a check that ended, a stale or future file, a cancel during the downloads, an exception in each step, and the log lines' constant text.
+
+## 4. The channel page
+
+- [ ] 4.1 New strings for the subscription card, and re-recorded screenshot reference images of the cards. Verify: `./gradlew :feature:channel-page-ui:updateDebugScreenshotTestDefaultTestSuite`, every changed image looked at, `python3 scripts/scan_screenshot_tests.py`, and any emulator test that reads the strings.
+
+## 5. Docs and checks
+
+- [ ] 5.1 ADR 0012's dated note for #60; docs/architecture.md (downloads and cleanup, the overnight work, the tables); docs/testing.md (hand checks for the app's downloads); PRIVACY.md (the list of videos that had a download). Verify: the reviewer's doc checks.
+- [ ] 5.2 Hand check on emulator-5556 (slot from the coordinating session): subscribe, force the overnight work with `adb shell cmd jobscheduler run -f`, watch rows queue and download, tap a download mid-run and see it go first, unplug with `adb shell dumpsys battery unplug` and see the app's download stop and go on after `dumpsys battery reset`. Verify: notes in the PR, logs with no ID or title.
+- [ ] 5.3 Full checks: `./gradlew spotlessCheck detekt lint test testDebugScreenshotTestDefaultTestSuite assembleDebug`, the DAO tests on Android 10, the emulator tests, and the pre-push gate.
+
+## Workflow follow-up
+
+- Run the reviewer, fix its "Must fix" findings, open the PR that closes #60, and archive this change with /opsx:archive as the last commit, then run the reviewer again.
