@@ -34,3 +34,14 @@ None.
 - Docs: a dated note in ADR 0012, docs/architecture.md (the queue, the overnight work, the tables), docs/testing.md (hand checks), PRIVACY.md (the list of videos that had a download), the roadmap's Phase 7 status if needed.
 - No new dependency. The app's downloads send the same requests as a tapped download, to YouTube and its media hosts through the YouTube layer, and to YouTube's image hosts for the thumbnail, as ADR 0011 allows. Logs stay constant text and counts.
 - Left to their own issues: a swipe from the recent apps during an app's download on Android 14 and later, which pauses the queue today, and WorkManager's jobless race for the overnight worker (#288); retries (#61); the notification (#62); the storage limit (#63); the morning's "Missed last night" offer and "Queued for tonight" words (#67).
+
+## The maintainer's answers
+
+Answered by the coordinating session under the maintainer's delegation of December 1, 2026, in a cross-session message on December 2, 2026, to four choices about this change at commit 3fc08ff4:
+
+1. "#60: which videos: (a) every video the inbox shows, so a new subscription or Takeout import downloads each channel's 2 latest; (b) only videos published after subscribing; (c) only the inbox's new ones, not old ones the user started." Answer: "(a) every video the inbox shows".
+2. "Never again: (a) a video that ever had a download, whoever asked and however it ended (cancelled, removed, failed, paused), is never queued by the app again; (b) only videos the app itself queued before." Answer: "(a) a video that ever had a download, whoever asked and however it ended, is never queued by the app again".
+3. "What a queued video shows: (a) the existing "Waiting to download" with no button; "Queued for tonight" and "Missed last night / Download now" come with #67; (b) add "Queued for tonight" now." Answer: "(a) the existing "Waiting to download"; "Queued for tonight" and "Missed last night" come with #67".
+4. "Channel page card: (a) restore the design's words now; the unsubscribe dialog keeps its inbox words until cleanup (#64); (b) leave both as they are." Answer: "(a) restore the design's words now; the unsubscribe dialog keeps its inbox words until #64".
+
+The approval of the OpenSpec change that AGENTS.md's "Spec first" asks for, in the same message: "Approved."
