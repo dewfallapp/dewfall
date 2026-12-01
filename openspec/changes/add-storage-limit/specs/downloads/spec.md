@@ -43,7 +43,7 @@ When the space that downloads take is at or above the storage limit, the storage
 - **THEN** the card shows no message and no "Raise limit"
 
 ### Requirement: The storage limit stops the app's own downloads
-A download that the app starts by itself SHALL NOT write a file while the space that downloads take, as the Downloads screen's card counts it, plus what that download still needs of its files, would pass the storage limit. It SHALL keep the bytes it has and wait for space, until the app's next overnight run tries it again. The limit SHALL never delete a download to make room.
+A download that the app starts by itself SHALL NOT start a file, or a part of a file, that could take the space that downloads take, as the Downloads screen's card counts it, past the storage limit, counting what the download still needs of its files and its thumbnail. It SHALL keep the bytes it has and wait for space, until the app's next overnight run tries it again. The limit SHALL never delete a download to make room.
 
 #### Scenario: The app's own download doesn't fit
 - **WHEN** the limit is 10 GB, downloads take 9.5 GB, and a download that the app started by itself needs 800 MB more
@@ -59,7 +59,11 @@ A download that the app starts by itself SHALL NOT write a file while the space 
 
 #### Scenario: Lowering the limit
 - **WHEN** downloads take 8 GB and the user chooses a limit of 5 GB
-- **THEN** every download stays on the phone, and the app's own downloads wait for space
+- **THEN** every download stays on the phone, the app's own downloads wait for space, and one of them that is writing a file just then stops before its next part of about 10 MB and keeps what it wrote
+
+#### Scenario: Its thumbnail counts too
+- **WHEN** the limit is 10 GB, downloads take 9.6 GB, and a download that the app started by itself needs 399.5 MB more, which with its thumbnail could take up to 400.5 MB
+- **THEN** it writes nothing more and waits for space
 
 #### Scenario: Between two files of a download
 - **WHEN** a download that the app started by itself has written its video file, and the user lowered the limit meanwhile, so its audio file would now take the space past the limit

@@ -13,7 +13,7 @@
 **Goals:**
 
 - The setting, its screen and its effect on the space count, as the specs say.
-- One check, in `:core:data`, that the download engine asks for every download the app starts by itself, so #60 needs no knowledge of how the limit is stored.
+- One read, in `:core:data`, of the room the limit leaves, which the download engine asks for every download the app starts by itself, so #60 needs no knowledge of how the limit is stored.
 
 **Non-Goals:**
 
@@ -40,7 +40,7 @@ StorageLimitRepository in `:core:data`, with its DataStore implementation, keeps
 
 ### The check
 
-`DownloadSpace` in `:core:data`, an interface with `suspend fun room(): Long`, the limit's bytes minus the current value of `bytesInUse()`, negative above the limit, and `suspend fun fits(neededBytes: Long): Boolean`, whether `neededBytes <= room()`. It reads the same Flow as the card, so the engine and the card can't disagree. A read that throws anything but CancellationException is logged as a warning and answers no room: a download the app starts by itself then waits instead of passing an unknown limit, and nothing is deleted either way.
+`DownloadSpace` in `:core:data`, an interface with `suspend fun budgetFor(videoId, reserve): Budget`, described under the engine, and `suspend fun roomBesides(videoId): Long`, the limit's bytes minus the space that every download but that one takes: the current value of `bytesInUse()` minus the video's recorded `downloaded_bytes`, from DownloadDao's `row`. It is negative when the others already pass the limit. It reads the same Flow as the card, so the engine and the card count the same bytes. A read that throws anything but CancellationException is logged as a warning and answers no room, 0: a download the app starts by itself then waits instead of passing an unknown limit, and nothing is deleted either way.
 
 - **Why in `:core:data`:** the engine in `:core:download` already reaches the queue and the files through `:core:data`, and #60's queue can ask the same check before it queues a video, if it wants to, without reading the settings store.
 
@@ -48,9 +48,11 @@ StorageLimitRepository in `:core:data`, with its DataStore implementation, keeps
 
 For a download the app started by itself, `writeAll` does two things before each file, next to `outOfSpace`. A tapped download does neither.
 
-- **The file check.** It asks `space.fits(needed)`, with `needed` the bytes still to come of the rest of the download's files, as `outOfSpace` counts them, but with a file of unknown size counted as 0 instead of a megabyte. The bytes a download already has are in `bytesInUse` already, so only what it still needs counts. Checking before each file, not once, covers a limit the user lowered meanwhile.
-- **The budget.** It asks `space.room()`, the limit's bytes minus `bytesInUse`, and hands it to FormatWriter's `write` as `budget`. Before each range, FormatWriter checks in memory that the bytes it wrote in this call plus the range it is about to ask for, `rangeBytes`, or less at a known end, stay within the budget, and otherwise throws `BudgetReached`, an internal exception, before it sends the request. `writeAll` catches it like a "doesn't fit" and waits for space, keeping the part. A file of known size that passed the file check never meets the budget; a file of unknown size stops before a range that could pass the limit, so the app's own downloads never pass it, as ADR 0005 promises.
-- **Why the budget is read once per file and counted in memory:** `room()` reads the database and the thumbnails' sizes, too costly before every 10 MiB, while one download runs at a time, so nothing else adds to the space during a file but this file's own bytes, which the writer counts. A tapped download can't run during an app download's file, because a run downloads one video at a time.
+- **What it counts.** `space.roomBesides(videoId)` is the limit's bytes minus the space that every other download takes: `bytesInUse` minus this download's own recorded bytes, read from its row in the same call. This download is then counted by its files on disk, `bytesOnDisk`, not by its last record, which can be up to about a second of downloading behind after an abrupt stop (the downloads spec's "A download stops between two records of its bytes"). Nothing else writes meanwhile, because runs never overlap, as the seam below records, and the download is between two files.
+- **The thumbnail.** A finished download's saved thumbnail counts in the space, and `finish` saves it after the last file, so every check reserves ThumbnailSaver's cap, MAX_THUMBNAIL_BYTES, 1 MiB.
+- **The file check.** The download fits when `bytesOnDisk + needed + MAX_THUMBNAIL_BYTES <= roomBesides`, with `needed` the bytes still to come of the rest of its files, as `outOfSpace` counts them from the disk, but with a file of unknown size counted as 0 instead of a megabyte. Checking before each file, not once, covers a limit the user lowered meanwhile.
+- **The budget.** For the file about to be written, the download takes a Budget from `space.budgetFor(videoId, reserve)`, with `reserve = bytesOnDisk + (needed of the later files) + MAX_THUMBNAIL_BYTES`. Its `left()` is the limit's bytes now minus the space the other downloads took at the file's start minus the reserve. FormatWriter's `write` takes it, and before each range checks that the bytes it wrote in this call plus the range it is about to ask for, `rangeBytes`, or less at a known end, stay within `left()`. Otherwise it throws `BudgetReached`, an internal exception, before it sends the request, and `writeAll` waits for space, keeping the part. `left()` reads the limit from memory: DownloadSpace keeps the repository's limit as a StateFlow in the app-wide scope, and `budgetFor` awaits its first read from the store before it answers. So a limit the user lowers during a file stops it before its next range, and a file of unknown size stops before a range that could pass the limit. The app's own downloads, their thumbnails included, never pass it, as ADR 0005 promises.
+- **Why the other downloads' space is read once per file and the rest counted in memory:** it reads the database and the thumbnails' sizes, too costly before every 10 MiB, while one download runs at a time, so nothing but this file's own bytes adds to the space during a file, and the writer counts those. Only the limit can change meanwhile, and it is in memory.
 - **Why after the links call:** the sizes come only with the links. A download that waits for space has spent one links call; #60's run ends at it for that night, so that is at most one call a night.
 
 ### The seam with #60
@@ -85,8 +87,9 @@ DownloadsState gains `limit: StorageLimit?`, null until read, and DownloadsInten
 
 ## Risks / Trade-offs
 
-- [The check after the links call spends a call on a download that then waits] → #60 can ask `fits` with an estimate before queueing, and its queue decides when a waiting download is tried again.
-- [A file of unknown size can pass the limit] → YouTube gives sizes for the formats the engine chooses in practice. The spec states it.
+- [The check after the links call spends a call on a download that then waits] → #60's run ends at the first one that waits, so at most one call a night.
+- [The space can't be read, so DownloadSpace answers no room, and the app's own downloads wait while the card shows no amount and no message] → ADR 0005's note names it with the gap below the limit, and #310 covers telling the user.
+- [A row of the app's own that the user resumes from the Downloads screen keeps its mark and may wait until the next night] → #60 defines what a resume does to the mark; #310 what the user sees. The pull request says so.
 - [A fourth destination makes each label narrower] → the labels already hyphenate at the largest font, as the maintainer chose on November 28, 2026. NavigationBarLargeFontTest, an emulator test, covers the bar with four items.
 - [Until #60 lands, the limit gates nothing] → the setting, the card and the check ship and are tested, and the check is wired, so #60's downloads meet it from their first build.
 - [A download of the app's own can wait while the space is below the limit, when its rest doesn't fit, and the card then shows no message] → the user sees the space close to the limit on the card, and #310's words on the waiting row and the banner say it exactly. Until #310 lands, this gap bends ADR 0005's "never fails silently", which answer 7 accepts as a stopgap; #310 must merge before any release.
