@@ -24,11 +24,11 @@ Downloads SHALL run in a background job that no screen owns, one video at a time
 - **THEN** the video says "Paused, 40%", and goes on from about 40 percent only when the user taps its download button
 
 #### Scenario: Swiped away from the recent apps
-- **WHEN** a download waits for a connection and the user swipes Dewfall away from the recent apps, then the connection comes back
+- **WHEN** a download the user asked for waits for a connection and the user swipes Dewfall away from the recent apps, then the connection comes back
 - **THEN** the download goes on by itself, and the video never says "Paused"
 
 #### Scenario: Swiped away while downloading in the background
-- **WHEN** on stock Android 12 or 13, a download goes on in the background after the phone restarted, and the user opens the app, leaves it and swipes it away from the recent apps
+- **WHEN** on stock Android 12 or 13, a download the user asked for goes on in the background after the phone restarted, and the user opens the app, leaves it and swipes it away from the recent apps
 - **THEN** the download goes on from its bytes, and the video never says "Paused"
 
 #### Scenario: The phone restarts
@@ -69,3 +69,22 @@ While a download runs in a job that Android gave a notification to, the app SHAL
 #### Scenario: The app's own download
 - **WHEN** Dewfall's notifications are allowed, and the app downloads a video it queued by itself at night
 - **THEN** no download notification shows for it
+
+### Requirement: The Downloads screen lists every download
+The Downloads screen SHALL list every download in two sections, each in one card. "Downloading" SHALL hold every download that waits, runs, is paused or failed: first the ones the user asked for, in the order the user asked for them, then the ones the app queued by itself, newest first, as the background-sync spec says. "On this phone" SHALL hold every finished download, the most recently finished first. A section with no download SHALL not show. Showing the screen SHALL send no request to YouTube, apart from the thumbnails, as the list-images spec says.
+
+#### Scenario: Both sections
+- **WHEN** one video downloads, another waits, and two finished downloads are on the phone
+- **THEN** "Downloading" lists the running one, then the waiting one, and "On this phone" lists the two finished ones, the one that finished last first
+
+#### Scenario: Only finished downloads
+- **WHEN** every download has finished
+- **THEN** the screen shows "On this phone" and no "Downloading" section
+
+#### Scenario: A download finishes while the screen shows
+- **WHEN** the Downloads screen shows and a running download finishes
+- **THEN** its row leaves "Downloading" and shows at the top of "On this phone", without the user doing anything
+
+#### Scenario: The user's download and the app's
+- **WHEN** the app queued 2 videos last night that still wait, and the user then taps "Download" on another video
+- **THEN** "Downloading" lists the user's video first, then the app's 2, the newer one first
