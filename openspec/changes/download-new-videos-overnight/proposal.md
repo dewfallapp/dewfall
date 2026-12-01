@@ -70,3 +70,11 @@ After the maintainer subagent's fourth plan check, the coordinating session appr
 After the maintainer subagent's fifth plan check, the coordinating session approved one more change at commit fccb8ea0 under the same delegation, in a cross-session message on December 2, 2026:
 
 13. "MODIFIED: "Downloading" lists first the ones the user asked for, in the order asked, then the ones the app queued by itself, newest first (the order they run in). ... Also two existing swipe scenarios now say "a download the user asked for"." Answer: "Yes: "Downloading" lists the user's downloads first, in the order asked, then the app's, newest first, the order they run in; and the two swipe scenarios say "a download the user asked for"."
+
+After the maintainer subagent's sixth plan check, the coordinating session approved three more changes at commit bf94e26c under the same delegation, in a cross-session message on December 2, 2026:
+
+14. "Keep wins over the removal ...: the app doesn't remove a waiting download of a video the user keeps, even when it leaves the inbox, and goes on downloading it." Answer: "Yes: Keep wins; a waiting download of a kept video stays and finishes on a night when the conditions hold, even after the video leaves the inbox."
+15. "Downloads spec scenario "Stopped from the Task Manager" now says "a download the user asked for"." Answer: "Yes: "Stopped from the Task Manager" says "a download the user asked for"."
+16. "Downloads spec "A download can be paused and go on": "Pausing a download SHALL let the next one in the queue start" becomes "...the next one in the queue that can run start: a download the app queued by itself runs only as the background-sync spec says."" Answer: "Yes: pausing lets the next download that can run start; the app's own run only as the background-sync spec says."
+
+Every answer from 1 to 16 was answered by the coordinating session under the maintainer's delegation of December 1, 2026.
