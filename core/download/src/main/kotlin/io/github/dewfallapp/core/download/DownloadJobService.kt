@@ -45,10 +45,11 @@ internal fun isStopByUser(stopReason: Int): Boolean = stopReason == JobParameter
  * armed; it does nothing while another run is registered. A run that asks to run again arms the
  * check alarm, whose receiver makes JobScheduler start the rescheduled job once its backoff has
  * passed, and a run that finishes the queue cancels it, as ADR 0010's notes on #284 and #299
- * explain. A stop, such as a lost network, cancels the run and asks to run again, and leaves the
- * backup armed. A stop by the user pauses the queue, whether Android tells the job, which passes it
- * to the runner, or ends the process, and the next start finds the stop in the app's exit record.
- * Nothing escapes it but CancellationException.
+ * explain. A stop, such as a lost network, cancels the run and asks to run again, leaves the backup
+ * armed and arms the check alarm too, as ADR 0010's note on #307 explains. A stop by the user
+ * pauses the queue and arms no check, whether Android tells the job, which passes the stop to the
+ * runner, or ends the process, and the next start finds the stop in the app's exit record. Nothing
+ * escapes it but CancellationException.
  */
 @SuppressLint("SpecifyJobSchedulerIdRange")
 @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
@@ -67,6 +68,11 @@ class DownloadJobService : JobService() {
     private var scope: CoroutineScope? = null
     private lateinit var runs: JobRuns
 
+    /** Logs a check alarm that AlarmManager refused. */
+    private val checkNotArmed: () -> Unit = {
+        logger.withTag("Downloads").warn("Download check not armed")
+    }
+
     /** The runs in this service, by job ID, which only the main thread reads and writes. */
     private val running = HashMap<Int, Running>()
 
@@ -79,6 +85,12 @@ class DownloadJobService : JobService() {
 
         /** Whether the stop disarms the run's backup, set before the run is cancelled. */
         @Volatile var disarms = false
+
+        /**
+         * Whether the stop arms the check alarm, set before the run is cancelled. Only onStopJob
+         * sets it, so the scope's cancel in onDestroy arms nothing.
+         */
+        @Volatile var armsCheck = false
     }
 
     override fun onCreate() {
@@ -113,26 +125,28 @@ class DownloadJobService : JobService() {
         run.job =
             checkNotNull(scope).launch {
                 try {
-                    var shown: Int? = -1
-                    var estimated: Long? = null
-                    val outcome =
-                        runs.queueRun(io, disarmOnCancel = { run.disarms }) {
-                            runQueue(run) { progress ->
-                                // A new notification only when the percentage changes.
-                                if (progress.percent != shown) {
-                                    shown = progress.percent
-                                    notify(params, notifications.running(progress))
-                                }
-                                // The estimate only when the total first shows or changes.
-                                val total = progress.totalBytes
-                                if (total != null && total != estimated) {
-                                    estimated = total
-                                    updateEstimatedNetworkBytes(params, total, 0)
+                    armingCheckOnStop(backups, runState, io, { run.armsCheck }, checkNotArmed) {
+                        var shown: Int? = -1
+                        var estimated: Long? = null
+                        val outcome =
+                            runs.queueRun(io, disarmOnCancel = { run.disarms }) {
+                                runQueue(run) { progress ->
+                                    // A new notification only when the percentage changes.
+                                    if (progress.percent != shown) {
+                                        shown = progress.percent
+                                        notify(params, notifications.running(progress))
+                                    }
+                                    // The estimate only when the total first shows or changes.
+                                    val total = progress.totalBytes
+                                    if (total != null && total != estimated) {
+                                        estimated = total
+                                        updateEstimatedNetworkBytes(params, total, 0)
+                                    }
                                 }
                             }
+                        if (!runs.finished(outcome, io, seen) { jobFinished(params, it) }) {
+                            checkNotArmed()
                         }
-                    if (!runs.finished(outcome, io, seen) { jobFinished(params, it) }) {
-                        logger.withTag("Downloads").warn("Download check not armed")
                     }
                 } finally {
                     end(run)
@@ -154,19 +168,21 @@ class DownloadJobService : JobService() {
         run.job =
             checkNotNull(scope).launch {
                 try {
-                    val outcome =
-                        keepingArmed(
-                            backups,
-                            backupFor(id),
-                            io,
-                            disarmOnCancel = { run.disarms },
-                            keptElsewhere = { runs.keptByAnother(id) },
-                        ) {
-                            runQueue(run, begin) { notice.report(it) }
+                    armingCheckOnStop(backups, runState, io, { run.armsCheck }, checkNotArmed) {
+                        val outcome =
+                            keepingArmed(
+                                backups,
+                                backupFor(id),
+                                io,
+                                disarmOnCancel = { run.disarms },
+                                keptElsewhere = { runs.keptByAnother(id) },
+                            ) {
+                                runQueue(run, begin) { notice.report(it) }
+                            }
+                        if (outcome == RunOutcome.DONE) runs.afterBackupDone()
+                        if (!runs.finished(outcome, io, seen) { jobFinished(params, it) }) {
+                            checkNotArmed()
                         }
-                    if (outcome == RunOutcome.DONE) runs.afterBackupDone()
-                    if (!runs.finished(outcome, io, seen) { jobFinished(params, it) }) {
-                        logger.withTag("Downloads").warn("Download check not armed")
                     }
                 } finally {
                     end(run)
@@ -185,6 +201,7 @@ class DownloadJobService : JobService() {
         val run = running[params.jobId] ?: return false
         run.stoppedByUser = isStopByUser(params.stopReason)
         run.disarms = runs.disarmsAfterStop(params.jobId, params.stopReason)
+        run.armsCheck = armsCheckAfterStop(params.stopReason)
         run.job?.cancel()
         return true
     }
