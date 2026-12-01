@@ -7,9 +7,9 @@ The inbox's cards and the Channels screen show each subscribed channel's picture
 ## What Changes
 
 - **A check keeps each subscribed channel's picture.** When a check for new videos, the user's or the app's own overnight one, saves a subscribed channel's uploads, it also saves one size of the channel's picture on the phone, unless the picture it saved before is still the one the channel's details name. So the first check after a subscription or a Takeout import saves the picture, and a later check saves it again only when YouTube gives the channel a new picture. Subscribing alone sends no new request: the screen the user subscribed from already loaded the picture into the cache, and the next check keeps it.
-- **One size, for the cards.** The size is the one the inbox's card emblem asks for at twice the default font size on this phone, the largest font size Android offers, so the saved picture is sharp at any font size. The Channels screen's emblem is the same size.
+- **One size, for the cards.** The size is the one the inbox's card emblem asks for at twice the default font size on this phone, the largest font size Android offers, or the widest that YouTube gives when none is that wide. The Channels screen's emblem is the same size. A check's answer usually gives a channel's picture at 72, 120 and 160 pixels, so the saved picture is usually the 160-pixel one, a few kilobytes, as sharp as the cards' pictures loaded from the links at most font sizes.
 - **Requested like the lists' images.** The request goes through the same image client as the rows' images and a download's thumbnail: HTTPS only, only YouTube's image hosts, no redirects, no cookies, British English, no country. It goes only to yt3.ggpht.com or yt3.googleusercontent.com, YouTube's hosts for channel pictures, for a link that the YouTube layer gave. The image hosts and these rules were approved on November 22 and 26, 2026, and ADR 0011 records them. What is new is that a check makes these requests, on the check's connection: any connection for the user's check, an unmetered one while charging for the app's own.
-- **A picture never fails the check.** If a picture can't be saved, because the request fails or the answer isn't a 200 image of at most 1 MiB, the check goes on and counts nothing against it. The card then loads the links, as today, and the next check tries again. A cancelled check, such as when the phone is unplugged, cancels its picture request too.
+- **A picture never fails the check.** If a picture can't be saved, because the request fails or the answer isn't a 200 image of at most 1 MiB, the check goes on and counts nothing against it. The card then loads the links, as today, and the next check tries again. A cancelled check, such as when the phone is unplugged, cancels its picture request too. When a picture's request can't reach the image host or times out, the check sends no more picture requests, so a network that blocks the image hosts costs one request's wait, not one per channel.
 - **Kept privately, and deleted with the subscription.** The pictures live in a folder of their own in the app's private storage, which Android doesn't back up or transfer, under random names, so no path holds a channel ID. Unsubscribing deletes the channel's picture. A new picture replaces the old one. Each check first deletes any file in the folder that no subscription names, such as after a channel moved to another ID.
 - **Cards take the saved file first.** The inbox's cards and the Channels screen's rows show the saved picture, with or without a connection. When the file is missing or can't be read, they load the links as before, and show the emblem with the initial while they can't.
 - **The image loader opens only those files too.** It still refuses every `file:`, `content:`, `data:` and `android.resource:` link and every other file. It opens a finished download's saved thumbnail, as before, and now a saved channel picture in its own folder.
@@ -25,10 +25,10 @@ None.
 
 ### Modified Capabilities
 
-- `subscriptions`: new requirements "A check keeps each subscribed channel's picture", "A channel's picture is requested like the lists' images" and "A saved channel picture goes with its subscription". "Unsubscribing removes only the subscription" now says it deletes the channel's saved picture. "The Channels screen keeps channels private" names the requests for the pictures it shows.
+- `subscriptions`: new requirements "A check keeps each subscribed channel's picture", "A channel's picture is requested like the lists' images", "A check stops asking for pictures when the image host can't be reached" and "A saved channel picture goes with its subscription". "Unsubscribing removes only the subscription" now says it deletes the channel's saved picture. "The Channels screen keeps channels private" names the requests for the pictures it shows.
 - `list-images`: a new requirement, "A subscribed channel shows its saved picture", for the inbox's cards and the Channels screen, with the fallback to the links. "Images load only from YouTube's image hosts" and "An image asks for the size it fills" name the saved channel pictures next to the saved thumbnails. The living spec's Purpose names them too, edited directly, because archiving doesn't rewrite a Purpose.
 - `background-sync`: "The app's check works quietly" names the check's requests for channel pictures.
-- `inbox`: "The inbox keeps videos private" names the check's requests for channel pictures in its scenario "Checking for new videos".
+- `inbox`: "The inbox keeps videos private" names the check's requests for channel pictures, in its text, split into shorter sentences, and in its scenario "Checking for new videos".
 
 ## Impact
 
@@ -40,8 +40,20 @@ None.
 - `:core:ui`: ChannelAvatar takes the saved file, through RemoteImage's existing fallback.
 - `:feature:inbox-logic`, `:feature:inbox-ui`, `:feature:channels-ui`: pass the saved picture to the emblem.
 - No new dependency.
-- Docs: ADR 0011 note, docs/architecture.md, PRIVACY.md, docs/testing.md, AGENTS.md (what the fake image calls answer), docs/roadmap.md.
+- Docs: ADR 0011 note, ADR 0012 note (the overnight check now also requests channel pictures), docs/architecture.md, PRIVACY.md, docs/testing.md, AGENTS.md (the check uses the image client, and what the fake image calls answer), docs/roadmap.md.
 
 ## The maintainer's answers
 
-Answered by the coordinating session under the maintainer's delegation of December 1, 2026, given on December 2, 2026, in a cross-session message: "#297 (OpenSpec change offline-channel-pictures, commit d81bb5c1): approve?" Answer: "Approved." This is the approval that AGENTS.md's "Spec first" asks for. Its note that saved channel pictures don't count in the Downloads screen's space total is in design.md's Risks.
+Answered by the coordinating session under the maintainer's delegation of December 1, 2026, given on December 2, 2026, in a cross-session message, to the question "#297 (OpenSpec change offline-channel-pictures, commit d81bb5c1): approve?" Its answer, word for word:
+
+> #297: OpenSpec change offline-channel-pictures at d81bb5c1 is approved. Answered by the coordinating session under the maintainer's delegation of December 1, 2026.
+>
+> Quote it in the PR as: Q "#297 (OpenSpec change offline-channel-pictures, commit d81bb5c1): approve?" A "Approved." December 2, 2026, cross-session message from the coordinating session.
+>
+> I read the proposal and all four deltas. The new requests stay on ADR 0011's hosts and rules. The Channels-screen privacy fix is right. Not saving a picture on subscribe is right.
+>
+> Two notes. You can take them in the build, and neither needs a new approval unless the spec text changes:
+> - Saved channel pictures don't count in the Downloads screen's space total, but #256's thumbnails do. That's fine at a few KB each. Say so in design.md, because #63 (storage limit) runs in parallel and measures with that total.
+> - Your message says the worktree is 281-swipe-background-worker-77d916. That's the folder of the archived #299 session. Make sure you're working in your own worktree, and don't delete that folder without telling me.
+
+This is the approval that AGENTS.md's "Spec first" asks for. Its first note is in design.md's Risks. Its second was answered in a cross-session reply: the folder is the one the app gave this session, on its own branch, and the coordinating session answered "stay where you are".

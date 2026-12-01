@@ -42,6 +42,17 @@ A check SHALL request a channel's picture under the list-images spec's "Images l
 - **WHEN** the app's own check is cancelled because the phone was unplugged while a picture's request is on its way
 - **THEN** the request is cancelled, nothing is saved for that picture, and no request follows it
 
+### Requirement: A check stops asking for pictures when the image host can't be reached
+When a picture's request in a check can't reach the image host, or gets no whole answer within 30 seconds, the check SHALL send no more picture requests until it ends. It SHALL go on asking YouTube for the channels' uploads as before, and the next check SHALL ask for the pictures again.
+
+#### Scenario: A network that blocks the image hosts
+- **WHEN** a check runs on a network that lets YouTube's answers through but blocks yt3.ggpht.com, and the user subscribes to 10 channels with no saved picture
+- **THEN** the check sends one picture request, which fails, saves all 10 channels' uploads, and sends no other picture request
+
+#### Scenario: A picture that isn't there
+- **WHEN** the image host answers a channel's picture request with 404
+- **THEN** the check goes on asking for the other channels' pictures
+
 ### Requirement: A saved channel picture goes with its subscription
 A saved channel picture SHALL be kept in the app's own storage, which Android neither backs up nor transfers, under a name that holds no channel ID. Unsubscribing SHALL delete the channel's saved picture. When a check moves a subscription to another ID, the old ID's picture SHALL be deleted. Each check SHALL first delete every saved picture that no subscribed channel names.
 
