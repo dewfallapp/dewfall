@@ -33,7 +33,7 @@ One pull request on branch `feat/63-storage-limit`. It closes #63 and archives t
 ## Workflow follow-up
 
 - Reviewer subagent until Ready, the pre-push gate's PASS, the pull request, CodeRabbit, then `/opsx:archive` as the last commit and the reviewer again, then hand to the merge desk.
-- The pull request's Decisions record the StorageMeter departure (the bar's semantics cleared, the amount's spoken words instead), and say what a resumed row of the app's own does, as #60 defines it.
+- The pull request's Decisions record the StorageMeter departure (the bar's semantics cleared, and the card's one merged node carrying a description with the heading, the amount in words and, at the limit, the message), and say what a resumed row of the app's own does, as #60 defines it.
 - The pull request says that "Raise limit" opens Settings, from where the back gesture leads to the inbox, as every destination's does; and that a file of unknown size with less room left than one range, about 10 MB, waits each night until there is more room.
 - The pull request says that until #60 lands, the "Overnight downloads" card describes overnight downloads that don't run yet, and the limit stops nothing.
 - #296's "Battery setting" row in its own small pull request, once this merges.
