@@ -1,0 +1,90 @@
+# Design
+
+## Context
+
+- Small settings live in the Preferences DataStore file `settings`, which `:core:data`'s SettingsModule provides as `@SettingsStore` (ADR 0013). OnboardingRepository's `onboarding_ended` is its only key so far. Each setting gets its key in the repository that owns it.
+- DownloadsRepository's `bytesInUse()` is the space that downloads take: the sum of every row's `downloaded_bytes` plus the saved thumbnails of finished downloads (#57, #256). The Downloads screen's "Offline storage" card shows it, with no limit and no bar, as the maintainer's answer for #57 left them to Phase 7.
+- Every download today is one the user tapped. #60 adds the downloads that the app starts by itself, overnight, in a parallel session, and owns how its queue marks them.
+- VideoDownloader's `writeAll` already asks, before each file, whether the phone's storage can hold the rest of the download's files (`outOfSpace`), and fails it with NO_SPACE when it can't.
+- The navigation bar has three destinations, each with its own back stack in AppNavigation, after Navigation 3's multiple back stacks recipe.
+
+## Goals / Non-Goals
+
+**Goals:**
+
+- The setting, its screen and its effect on the space count, as the specs say.
+- One check, in `:core:data`, that the download engine asks for every download the app starts by itself, so #60 needs no knowledge of how the limit is stored.
+
+**Non-Goals:**
+
+- Marking a download as the app's own, and how #60's run claims such downloads (#60).
+- What a waiting row and the inbox say, and the notification (#310).
+- Settings' other cards: Cleanup (#64), Subtitles (Phase 8), Your data (#68), Updates and Help (after release).
+- The "Battery setting" row (#296).
+- Onboarding's storage step (#83, Phase 9), which will write the same setting.
+
+## Decisions
+
+### The limit's model
+
+`StorageLimit` in `:core:model` is an enum of the four choices, GB_5, GB_10, GB_20 and GB_50, each with its `gigabytes` and its `bytes`, `gigabytes * 1_000_000_000`, the same 1,000 to a kilobyte that `fileSize` in `:core:ui` counts with, so "10 GB" on the card is exactly the limit. `StorageLimit.DEFAULT` is GB_10, the brief's preselected choice.
+
+- **Why an enum, not any number:** the brief and the onboarding frame offer four choices, and a closed set makes every stored value checkable. A later change that offers other values changes the enum.
+
+### Where the limit is stored
+
+StorageLimitRepository in `:core:data`, with its DataStore implementation, keeps the limit under the key `storage_limit_gb`, an Int, the choice's gigabytes. `limit: Flow<StorageLimit>` maps a missing key, or a value that matches no choice, to the default, and an IOException on read to the default with a warning, as DataStoreOnboardingRepository does. `set(limit)` writes in the `@ApplicationScope` scope and awaits it, logs "Storage limit changed" with no value, and logs a failed write as a warning without throwing.
+
+- **Why gigabytes, not bytes or the enum's name:** the number is what the user chose, it survives a rename of the enum's constants, and #68's export carries it plainly.
+- **DataStore.Builder:** the maintainer check of PR #305 (#66), after its merge, noted it for when #63 or #64 add a setting. [Android's DataStore guide](https://developer.android.com/topic/libraries/architecture/datastore) (checked December 2, 2026) still creates a Preferences DataStore with `preferencesDataStore` or the factory, and PreferenceDataStoreFactory.create isn't deprecated in 1.3.0, so SettingsModule stays as it is. A second key needs no change there.
+
+### The check
+
+`DownloadSpace` in `:core:data`, `suspend fun fits(neededBytes: Long): Boolean`, reads the current values of `bytesInUse()` and of the limit, and answers whether `bytesInUse + neededBytes <= limit.bytes`. It reads the same Flow as the card, so the engine and the card can't disagree. A read that throws anything but CancellationException is logged as a warning and answers false: a download the app starts by itself then waits instead of passing an unknown limit, and nothing is deleted either way.
+
+- **Why in `:core:data`:** the engine in `:core:download` already reaches the queue and the files through `:core:data`, and #60's queue can ask the same check before it queues a video, if it wants to, without reading the settings store.
+
+### The engine
+
+`writeAll` in VideoDownloader asks `space.fits(needed)` before each file, next to `outOfSpace`, for a download the app started by itself, with `needed` the bytes still to come of the rest of the download's files, as `outOfSpace` counts them, but with a file of unknown size counted as 0 instead of a megabyte. A tapped download never asks. Asking before each file, not once, covers the space that a tapped download takes meanwhile, and the bytes a download already has are in `bytesInUse` already, so only what it still needs counts.
+
+- **Why before each file and not before each range:** a file is the unit the engine plans, and the check reads the database and the thumbnails' sizes, which would cost too much every 10 MiB. A download the app starts by itself can then pass the limit only by a file whose size YouTube didn't give, which the spec says.
+- **Why after the links call:** the sizes come only with the links. A download that waits for space has spent one links call; #60's queue decides how often that can happen.
+
+### The seam with #60
+
+Agreed with #60's session through cross-session messages on December 2, 2026. #60 wrote: "OK with your split, as you wrote it. Name: let's settle on yours, `QueuedDownload.byApp: Boolean = false`, column `by_app`, entity field `byApp`". And: "Ending the app's run at the first row that doesn't fit is right: no claim filter for smaller ones. My app run (`runForApp`, a separate function in DownloadRunner) will treat WAIT_FOR_SPACE as the end of its run for that night." And: "I won't touch VideoDownloader, FormatWriter or DownloadOutcomes." The coordinating session confirmed the name `byApp` the same day.
+
+- **This change adds** `QueuedDownload.byApp`, false by default, the check in `writeAll` for a download whose `byApp` is true, `Step.WAIT_FOR_SPACE`, and `DownloadOutcomes.waitForSpace`, which logs "Download waits for space", puts the row back to WAITING with its bytes and its YouTube tries, through `backToWaiting`, and returns WAIT_FOR_SPACE. DownloadRunner's `runQueue` already ends a run as done on any step other than NEXT and RETRY, so a run that meets WAIT_FOR_SPACE ends with no backoff. No new row state and no new failure.
+- **#60 adds** the `by_app` column, its entity field, the mapping into `QueuedDownload.byApp` in RoomDownloadQueue, the filters that keep tapped runs from claiming such rows, and `runForApp`, which ends that night's run on WAIT_FOR_SPACE. The next overnight run claims the row again.
+- **Whoever merges second rebases.** If #60 merges first, it adds the same field with the same default, and this change rebases onto it.
+- **Until #60 lands,** no row is the app's, so the limit stops nothing, and every test of the check builds its QueuedDownload with `byApp = true` itself.
+- **#310** holds the "Waiting for space" words, the inbox banner and the notification. Until it lands, the Downloads card tells the user, as below.
+
+### Settings, the fourth destination
+
+`:feature:settings-logic` holds SettingsState (`limit: StorageLimit?`, null until read, and `choosing: Boolean`, whether the dialog shows), SettingsIntent (`LimitRead`, `OpenLimit`, `CloseLimit`, `ChooseLimit`), and SettingsReducer. `:feature:settings-ui` holds SettingsViewModel, which reads `limit` while the screen collects its state, with `WhileSubscribed(5_000)` as the inbox does, and calls `set` for ChooseLimit, the screen, previews, screenshot tests and strings, and one public composable, `Settings()`, which takes no actions, because nothing on it leads to another screen yet.
+
+- **The dialog's state is screen state,** in SettingsState, not `rememberSaveable`, so the reducer's tests cover opening, choosing and cancelling. ChooseLimit closes the dialog at once and the row shows the new limit when the Flow answers, so a failed write leaves the row as the phone holds it, as the spec asks. The ViewModel survives a configuration change, so the dialog stays open across one. After process death it doesn't, which the spec allows.
+- **The dialog** is Material 3's AlertDialog with the title, a column of `selectable` rows with `Role.RadioButton` and `RadioButton(onClick = null)` in a `selectableGroup()`, as [Compose's radio button guide](https://developer.android.com/develop/ui/compose/components/radio-button) has it (checked December 2, 2026), and a "Cancel" TextButton.
+- **The Wi-Fi row** is a Row with `semantics(mergeDescendants = true)` and no click. The storage row is a `clickable` Row with `Role.Button`, merged.
+- **The navigation.** `Downloads` gains `onOpenSettings`, for "Raise limit", which `:app` turns into `navigation.select(Destination.SETTINGS)`. `Destination.SETTINGS`, `SettingsKey`, a fourth back stack in AppNavigation and DewfallNavigation, the bar's label "Settings" and the `settings` glyphs, outlined and filled, copied from Material Symbols Rounded at the commit the other glyphs came from, as the design system's Iconography asks. `shown`, `stackOf`, `goBack` and the bar's glyphs gain the fourth case; the entry has `SHOWS_NAVIGATION_BAR`. Settings' back stack holds only SettingsKey today.
+
+### The Downloads screen's card
+
+DownloadsState gains `limit: StorageLimit?`, null until read, and DownloadsIntent `LimitRead`. DownloadsViewModel reads the limit with its other reads. A limit read never fails, because the repository maps errors to the default. StorageCard follows the design system's StorageMeter notes (docs/design/claude-design/design-system/components/StorageMeter/README.md):
+
+- The amount, `fileSizeText(bytes) / fileSizeText(limit.bytes)`, through a new string with two arguments, in `label-large`.
+- Under it, the bar: `LinearProgressIndicator(progress = { (bytes / limit).coerceAtMost(1f) })`, 6dp tall, `StrokeCap.Round`, `primary` on `surfaceContainerHighest`, with the gap and the stop dot that newer Material 3 versions draw turned off (`gapSize = 0.dp`, `drawStopIndicator = {}`).
+- At or above the limit, the message "New videos won't download overnight until there's room." in `body-medium`, inside the card's merged node, and a "Raise limit" TextButton outside it, a focus target of its own, as the Downloads screen's other buttons are. No `error` color, as the notes ask.
+- **The bar's semantics are cleared,** a departure from the notes, which ask for `stateDescription` "6.1 of 10 GB used". The card is one merged node that reads "Offline storage" and "6.1 GB / 10 GB", so a state description would say the same twice.
+- The at-limit message is shown from the space and the limit alone, so it shows also when no download of the app's waits, such as after the user lowered the limit. It says what will happen, not what happened, so it is true either way.
+
+## Risks / Trade-offs
+
+- [The check after the links call spends a call on a download that then waits] → #60 can ask `fits` with an estimate before queueing, and its queue decides when a waiting download is tried again.
+- [A file of unknown size can pass the limit] → YouTube gives sizes for the formats the engine chooses in practice. The spec states it.
+- [A fourth destination makes each label narrower] → the labels already hyphenate at the largest font, as the maintainer chose on November 28, 2026. NavigationBarLargeFontTest, an emulator test, covers the bar with four items.
+- [Until #60 lands, the limit gates nothing] → the setting, the card and the check ship and are tested, and the check is wired, so #60's downloads meet it from their first build.
+- [A download of the app's own can wait while the space is below the limit, when its rest doesn't fit, and the card then shows no message] → the user sees the space close to the limit on the card, and #310's words on the waiting row and the banner say it exactly. ADR 0005's "always tells the user" is fully met with #310, which Phase 7 holds.
+- [The Wi-Fi row's words differ from the frames] → question 3 in the proposal.

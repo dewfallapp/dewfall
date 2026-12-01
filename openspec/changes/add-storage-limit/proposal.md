@@ -1,0 +1,51 @@
+# Proposal
+
+## Why
+
+Phase 7 downloads new videos overnight without asking, so the app needs a ceiling on the space those downloads take. docs/roadmap.md's "Decisions already made", item 6, says: "When the storage limit is reached, the app stops downloading instead of deleting unwatched videos." The roadmap's Phase 7 task "Storage limit setting" ([#63](https://github.com/dewfallapp/dewfall/issues/63)) asks for that setting. The app has no Settings screen yet, so this change also adds its first, smallest form, the one the design brief and the "Settings" frames place in the navigation bar.
+
+## What Changes
+
+- **A Settings screen, the navigation bar's fourth destination.** "Settings" joins "Inbox", "Channels" and "Downloads", with the `settings` glyph, as the design brief and every frame's navigation bar show. It has the design's "Dewfall" and "Settings" top bar, no search button, as the brief says, and only the "Overnight downloads" card of the "Settings" frames for now. #64 adds the Cleanup card, and later tasks the others.
+- **The "Overnight downloads" card.** Its first row says, with the battery glyph, "Downloads wait for Wi-Fi and charging" and "Every night, Dewfall waits until your phone is charging on Wi-Fi. It never uses mobile data that counts against your plan." The frames end with "It never uses mobile data.", which isn't true since ADR 0012 chose unmetered networks, not only Wi-Fi: a mobile plan that the carrier marks unmetered counts (question 3). It is information, not a control. Its second row is "Storage limit", "Downloads pause when it is full." and the chosen limit, such as "10 GB".
+- **Choosing the limit.** Tapping "Storage limit" opens a dialog with the brief's choices, 5, 10, 20 and 50 GB, the chosen one marked, and "Cancel". Choosing one saves it and closes the dialog. Until the user chooses, the limit is 10 GB, the brief's preselected choice. The setting stays on the phone, in the settings file that onboarding started (ADR 0013).
+- **The Downloads screen's card shows the limit.** "Offline storage" now says "3.6 GB / 10 GB", with a bar of the part in use, as the "Downloads" frame has it, which the maintainer's answer for #57 left to Phase 7. Above the limit the bar is full and the text says how much, such as "11.2 GB / 10 GB". At or above the limit the card adds "New videos won't download overnight until there's room." and a "Raise limit" button that opens Settings, as the design system's StorageMeter notes ask, so the user is always told, as ADR 0005 requires (question 2).
+- **The limit stops the app's own downloads, never the user's.** A download that the app starts by itself, which #60 brings, doesn't write a file that would take the space in use past the limit, counting what the download still needs. It keeps the bytes it has and waits for space. That night's run downloads none of the app's own downloads after it, and the next overnight run tries it again (question 4). A download the user taps always runs, even past the limit, because the user asked for it then and there, and its bytes count in the space, so the app's own downloads wait sooner. Nothing is ever deleted to make room, and lowering the limit below the space in use deletes nothing. ADR 0005 says "When the limit is reached, the app stops downloading", which a tapped download now bends, so ADR 0005 gets a dated note (question 1).
+- **The measure is the card's number**, the space that the Downloads screen already shows (#57, #256): every byte that downloads keep, finished or not, plus the saved thumbnails.
+
+Left for other changes:
+
+- The design's "Waiting for space" words on a waiting row, the inbox's "Downloads paused at your 10 GB limit" banner and the notification of the same ("Inbox, downloads paused at the limit" and "Download notification, paused at the limit" frames), whose "Raise limit" opens this change's Settings screen. They need #60's downloads, and [#310](https://github.com/dewfallapp/dewfall/issues/310) holds them. Until then, the Downloads card tells the user.
+- Marking a download as the app's own. #60 adds that, and fills in the mark that this change adds to the engine, as design.md's seam with #60 says.
+- The "Battery setting" row that opens onboarding's battery step again (#296), which needs the onboarding feature to expose its step as a screen of its own. It goes in its own pull request, after this one, into the card this change adds.
+
+## Capabilities
+
+### New Capabilities
+
+- `settings`: the Settings screen, what it shows and how the user changes a setting there. Today its "Overnight downloads" card and the storage limit. The roadmap's list of spec areas has no settings area, because it lists areas of behavior, not screens. The Settings screen gathers settings from several areas, and its own behavior, the card, the rows and the dialog, fits none of them, as list-images, also outside the list, doesn't. Each setting's effect stays in its own area's spec, such as the limit's in downloads.
+
+### Modified Capabilities
+
+- `downloads`: the storage card shows the limit, a bar and, at the limit, a message with "Raise limit", and new requirements say what the limit does to downloads the app starts by itself and to the ones the user taps.
+- `inbox`: the navigation bar's requirements name four destinations, Settings included, where they say three.
+
+## Impact
+
+- New feature modules `:feature:settings-logic` (state, intents, reducer and its tests) and `:feature:settings-ui` (the screen, its ViewModel, previews, screenshot tests and strings), as AGENTS.md's module rules ask.
+- `:core:data`: a repository for the storage limit in the settings store, and the check that a download fits under the limit. `:core:model`: the limit's choices.
+- `:core:download`: QueuedDownload's `byApp` mark, and VideoDownloader asks the check before each file of a download that has it. #60 sets the mark. Until it does, no download is the app's, so the limit stops nothing, and the "Overnight downloads" card describes downloads that don't run yet.
+- `:feature:downloads-logic` and `-ui`: the card reads the limit too.
+- `:app`: the fourth destination, its back stack and its glyph. `:core:designsystem`: the `settings` glyphs, outlined and filled.
+- No new dependency and no schema change. Nothing is sent anywhere.
+- docs/architecture.md (modules, navigation, the settings store's keys, the limit in the engine), AGENTS.md's module list, docs/testing.md's hand check, and a dated note in ADR 0005.
+- One pull request that closes #63 and archives this change as its last commit.
+
+## Questions for the coordinating session
+
+Asked under AGENTS.md's delegation note of December 1, 2026. The answers go under "The maintainer's answers" here and in the pull request.
+
+1. ADR 0005 says "When the limit is reached, the app stops downloading." May a download the user taps run past the limit, counting toward it, with a dated note in ADR 0005? Recommended: yes.
+2. ADR 0005 says the app always tells the user when the limit stops downloads. Until #310's banner and notification, may the Downloads card tell it, at or above the limit, with "New videos won't download overnight until there's room." and "Raise limit", which opens Settings? Recommended: yes.
+3. The Wi-Fi row's text: "Every night, Dewfall waits until your phone is charging on Wi-Fi. It never uses mobile data that counts against your plan." instead of the frames' "It never uses mobile data.", which isn't true on an unmetered mobile plan? Recommended: yes.
+4. A download the app started that doesn't fit goes back to waiting with its bytes, that night's run downloads none of the app's own downloads after it, and the next overnight run tries it again? Recommended: yes.
