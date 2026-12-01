@@ -28,7 +28,7 @@ When a check that the app runs by itself ends, the app SHALL queue every video t
 - **THEN** the app queues none of them
 
 ### Requirement: A queued video that leaves the inbox isn't downloaded
-Before each download of its own, the app SHALL remove every download it queued by itself that still waits and whose video the inbox no longer shows, such as after the user unsubscribes from its channel or marks it watched, with any bytes it has. The app SHALL NOT queue such a video again. A paused or failed download of the app's SHALL stay as it is.
+Before each download of its own, the app SHALL remove every download it queued by itself that still waits, whose video the inbox no longer shows, such as after the user unsubscribes from its channel or marks it watched, and that the user doesn't keep, with any bytes it has. The app SHALL NOT queue such a video again. A paused or failed download of the app's, and one of a kept video, SHALL stay as it is, and the app SHALL go on downloading a kept one.
 
 #### Scenario: Unsubscribed during a backlog
 - **WHEN** an import queued 2 videos for each of 50 channels, 40 still wait, and the user unsubscribes from 5 of the channels before the next night
@@ -37,6 +37,10 @@ Before each download of its own, the app SHALL remove every download it queued b
 #### Scenario: Watched by streaming
 - **WHEN** one of the app's downloads waits, and the user streams the video to the end, so it is marked watched
 - **THEN** the app removes that waiting download before its next download, and never queues the video again
+
+#### Scenario: Kept, then watched by streaming
+- **WHEN** one of the app's downloads waits, and the user taps Keep on the video, then streams it to the end
+- **THEN** the download stays and finishes on a night when the conditions hold
 
 #### Scenario: Paused
 - **WHEN** the user paused one of the app's downloads, then unsubscribed from its channel

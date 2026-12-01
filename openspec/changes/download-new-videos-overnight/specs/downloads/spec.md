@@ -20,7 +20,7 @@ Downloads SHALL run in a background job that no screen owns, one video at a time
 - **THEN** the download goes on from about 40 percent by itself, within about a minute while the phone is awake and connected, without the user opening the app or turning the screen on
 
 #### Scenario: Stopped from the Task Manager
-- **WHEN** a download is at 40 percent and the user stops Dewfall from Android's Task Manager, then opens the app again
+- **WHEN** a download the user asked for is at 40 percent and the user stops Dewfall from Android's Task Manager, then opens the app again
 - **THEN** the video says "Paused, 40%", and goes on from about 40 percent only when the user taps its download button
 
 #### Scenario: Swiped away from the recent apps
@@ -88,3 +88,14 @@ The Downloads screen SHALL list every download in two sections, each in one card
 #### Scenario: The user's download and the app's
 - **WHEN** the app queued 2 videos last night that still wait, and the user then taps "Download" on another video
 - **THEN** "Downloading" lists the user's video first, then the app's 2, the newer one first
+
+### Requirement: A download can be paused and go on
+Tapping a running download's control SHALL pause it, and the files it has so far SHALL stay. A paused download SHALL say "Paused" with how far it got, and SHALL go on only when the user taps the download control again, from the bytes it already has. Pausing a download SHALL let the next one in the queue that can run start: a download the app queued by itself runs only as the background-sync spec says.
+
+#### Scenario: Pausing
+- **WHEN** a download is at 42 percent and the user taps its progress ring
+- **THEN** it stops within a few seconds, says "Paused, 42%", and stays paused after the app is closed and opened again
+
+#### Scenario: Going on
+- **WHEN** the user taps the download button of a video paused at 42 percent
+- **THEN** it says "Waiting to download" or "Downloading, 42%", and goes on from there
