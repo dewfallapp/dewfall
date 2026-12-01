@@ -77,7 +77,7 @@ DownloadsState gains `limit: StorageLimit?`, null until read, and DownloadsInten
 - The amount, `fileSizeText(bytes) / fileSizeText(limit.bytes)`, through a new string with two arguments, in `label-large`.
 - Under it, the bar: `LinearProgressIndicator(progress = { (bytes / limit).coerceAtMost(1f) })`, 6dp tall, `StrokeCap.Round`, `primary` on `surfaceContainerHighest`, with the gap and the stop dot that newer Material 3 versions draw turned off (`gapSize = 0.dp`, `drawStopIndicator = {}`).
 - At or above the limit, the message "New videos won't download overnight until there's room." in `body-medium`, inside the card's merged node, and a "Raise limit" TextButton outside it, a focus target of its own, as the Downloads screen's other buttons are. No `error` color, as the notes ask.
-- **The bar's semantics are cleared,** a departure from the notes, which ask for `stateDescription` "6.1 of 10 GB used". The card is one merged node that reads "Offline storage" and "6.1 GB / 10 GB", so a state description would say the same twice.
+- **The bar's semantics are cleared,** a departure from the notes, which put `stateDescription` "6.1 of 10 GB used" on the bar. The amount's text carries those words as its content description instead, from its own string, because TalkBack would read the slash in "6.1 GB / 10 GB" aloud. The card is one merged node, so it reads "Offline storage, 6.1 GB of 10 GB used" once, and a state description on the bar would say it twice.
 - The at-limit message is shown from the space and the limit alone, so it shows also when no download of the app's waits, such as after the user lowered the limit. It says what will happen, not what happened, so it is true either way.
 
 ## Risks / Trade-offs
