@@ -8,6 +8,7 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -34,6 +35,7 @@ import io.github.dewfallapp.core.ui.R as CoreUiR
 import io.github.dewfallapp.fake.TestVideo
 import io.github.dewfallapp.feature.downloads.ui.R as DownloadsR
 import io.github.dewfallapp.feature.player.ui.R as PlayerR
+import io.github.dewfallapp.feature.settings.ui.R as SettingsR
 import io.github.dewfallapp.feature.youtubesearch.ui.R as SearchR
 import java.io.File
 import java.text.NumberFormat
@@ -92,6 +94,10 @@ class DownloadsScreenTest {
     private val searchButton = context.getString(DownloadsR.string.downloads_search)
     private val searchBack = context.getString(SearchR.string.youtube_search_back)
     private val storage = context.getString(DownloadsR.string.downloads_storage)
+    private val raiseLimit = context.getString(DownloadsR.string.downloads_raise_limit)
+    private val limitReached = context.getString(DownloadsR.string.downloads_limit_reached)
+    private val settingsLabel = context.getString(R.string.navigation_settings)
+    private val limitTitle = context.getString(SettingsR.string.settings_limit_title)
     private val keepChip = context.getString(PlayerR.string.player_keep)
     private val keptChip = context.getString(PlayerR.string.player_kept)
     private val keptBadge = context.getString(CoreUiR.string.core_ui_kept)
@@ -216,11 +222,33 @@ class DownloadsScreenTest {
                 .apply { minimumFractionDigits = 1 }
                 .format(1.4)
         val amount = context.getString(CoreUiR.string.core_ui_size_kb, digits)
+        val limit = context.getString(CoreUiR.string.core_ui_size_gb, numberText(10))
+        val shown = context.getString(DownloadsR.string.downloads_storage_of, amount, limit)
+        val spoken = context.getString(DownloadsR.string.downloads_storage_spoken, amount, limit)
         openDownloads()
 
-        // What a screen reader reads: the heading and the amount in one node.
-        waitFor(hasText(storage) and hasText(amount))
+        // What a screen reader reads: the heading and the amount against the default limit, in
+        // words, in one node, with no message, because the space is below the limit.
+        waitFor(hasText(storage) and hasText(shown) and hasContentDescription(spoken))
+        compose.onNode(hasText(raiseLimit)).assertDoesNotExist()
     }
+
+    @Test
+    fun raiseLimitAtTheLimitOpensSettings() {
+        // A row that says it keeps 10 GB, the default limit, so the card is at the limit.
+        keep(TestVideo.summary, DownloadState.DOWNLOADED, recordedBytes = 10_000_000_000)
+        openDownloads()
+        waitFor(hasText(limitReached, substring = true))
+
+        compose.onNode(hasText(raiseLimit) and hasClickAction()).performClick()
+
+        waitFor(hasText(settingsLabel) and isSelectable() and isSelected())
+        waitFor(hasText(limitTitle, substring = true))
+    }
+
+    /** [number] in the phone's own number format, as the card writes it. */
+    private fun numberText(number: Int): String =
+        NumberFormat.getNumberInstance(context.resources.configuration.locales[0]).format(number)
 
     @Test
     fun searchFromDownloadsGoesBackToDownloads() {
@@ -260,9 +288,14 @@ class DownloadsScreenTest {
 
     /**
      * Writes a download of [video] in [state] to the database, as the engine leaves one, with a
-     * folder of its own that holds a file, and returns the folder.
+     * folder of its own that holds a file, and returns the folder. [recordedBytes] replaces the
+     * bytes the row says it keeps.
      */
-    private fun keep(video: VideoSummary, state: DownloadState): File {
+    private fun keep(
+        video: VideoSummary,
+        state: DownloadState,
+        recordedBytes: Long? = null,
+    ): File {
         val folder = "folder-" + video.id.value
         val now = Clock.System.now()
         runBlocking {
@@ -288,7 +321,8 @@ class DownloadsScreenTest {
                     audioMime = null,
                     audioBytes = null,
                     audioTrack = null,
-                    downloadedBytes = if (state == DownloadState.DOWNLOADED) 1_000 else 400,
+                    downloadedBytes =
+                        recordedBytes ?: if (state == DownloadState.DOWNLOADED) 1_000 else 400,
                     youtubeTries = 0,
                     updatedAt = now,
                 ),

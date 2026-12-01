@@ -1,0 +1,144 @@
+package io.github.dewfallapp
+
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isSelectable
+import androidx.compose.ui.test.isSelected
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.performClick
+import androidx.test.espresso.Espresso
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import dagger.hilt.android.testing.HiltAndroidRule
+import dagger.hilt.android.testing.HiltAndroidTest
+import io.github.dewfallapp.core.data.storage.StorageLimitRepository
+import io.github.dewfallapp.core.model.StorageLimit
+import io.github.dewfallapp.core.ui.R as CoreUiR
+import io.github.dewfallapp.feature.downloads.ui.R as DownloadsR
+import io.github.dewfallapp.feature.settings.ui.R as SettingsR
+import java.text.NumberFormat
+import javax.inject.Inject
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import org.junit.Rule
+import org.junit.runner.RunWith
+
+/** How long the test waits for a screen to show what it expects. */
+private const val SCREEN_TIMEOUT_MS = 10_000L
+
+/**
+ * The Settings screen with the real repository and TestSettingsModule's store: the navigation bar's
+ * Settings destination, the storage limit's dialog, a choice that the Downloads card then shows,
+ * and the back gesture to the inbox. See docs/testing.md#emulator-tests.
+ */
+@HiltAndroidTest
+@RunWith(AndroidJUnit4::class)
+class SettingsTest {
+    @get:Rule(order = 0) val hilt = HiltAndroidRule(this)
+
+    /** An UnconfinedTestDispatcher, for the reason SearchThenPlayTest's rule gives. */
+    // UnconfinedTestDispatcher is still marked experimental.
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @get:Rule(order = 1)
+    val compose = createAndroidComposeRule<MainActivity>(UnconfinedTestDispatcher())
+
+    @Inject lateinit var limits: StorageLimitRepository
+
+    private val context = InstrumentationRegistry.getInstrumentation().targetContext
+
+    private val inboxLabel = context.getString(R.string.navigation_inbox)
+    private val downloadsLabel = context.getString(R.string.navigation_downloads)
+    private val settingsLabel = context.getString(R.string.navigation_settings)
+    private val limitTitle = context.getString(SettingsR.string.settings_limit_title)
+    private val wifiTitle = context.getString(SettingsR.string.settings_wifi_title)
+    private val cancel = context.getString(SettingsR.string.settings_limit_cancel)
+    private val storage = context.getString(DownloadsR.string.downloads_storage)
+
+    @BeforeTest
+    fun setUp() {
+        hilt.inject()
+    }
+
+    @Test
+    fun choosingALimitSavesItAndTheDownloadsCardShowsIt() {
+        openSettings()
+        waitFor(hasText(limitTitle, substring = true) and hasText(gigabytes(10), substring = true))
+
+        compose.onNode(hasText(limitTitle, substring = true) and hasClickAction()).performClick()
+        waitFor(hasText(cancel))
+        compose.onNode(hasText(gigabytes(20)) and isSelectable()).performClick()
+
+        waitFor(hasText(gigabytes(20), substring = true) and hasClickAction())
+        assertEquals(StorageLimit.GB_20, runBlocking { limits.limit.first() })
+
+        bar(downloadsLabel).performClick()
+        waitFor(hasText(storage) and hasText(" / " + gigabytes(20), substring = true))
+    }
+
+    @Test
+    fun cancelChangesNothing() {
+        openSettings()
+        compose.waitUntil(SCREEN_TIMEOUT_MS) {
+            compose
+                .onAllNodes(hasText(limitTitle, substring = true) and hasClickAction())
+                .fetchSemanticsNodes()
+                .isNotEmpty()
+        }
+        compose.onNode(hasText(limitTitle, substring = true) and hasClickAction()).performClick()
+        waitFor(hasText(cancel))
+        compose.onNode(hasText(gigabytes(10)) and isSelectable()).assertIsSelected()
+
+        compose.onNode(hasText(cancel)).performClick()
+
+        waitForNo(hasText(cancel))
+        assertEquals(StorageLimit.DEFAULT, runBlocking { limits.limit.first() })
+    }
+
+    @Test
+    fun theWifiRowIsNoControlAndBackShowsTheInbox() {
+        openSettings()
+        waitFor(hasText(wifiTitle, substring = true))
+        compose
+            .onNode(hasText(wifiTitle, substring = true) and hasClickAction())
+            .assertDoesNotExist()
+
+        Espresso.pressBack()
+
+        waitFor(hasText(inboxLabel) and isSelectable() and isSelected())
+    }
+
+    private fun openSettings() {
+        waitFor(hasText(settingsLabel) and isSelectable())
+        bar(settingsLabel).performClick()
+        bar(settingsLabel).assertIsSelected()
+    }
+
+    private fun bar(label: String) = compose.onNode(hasText(label) and isSelectable())
+
+    /** [number] gigabytes, as the screens write it. */
+    private fun gigabytes(number: Int): String =
+        context.getString(
+            CoreUiR.string.core_ui_size_gb,
+            NumberFormat.getNumberInstance(context.resources.configuration.locales[0])
+                .format(number),
+        )
+
+    private fun waitFor(matcher: SemanticsMatcher) {
+        compose.waitUntil(SCREEN_TIMEOUT_MS) {
+            compose.onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
+    private fun waitForNo(matcher: SemanticsMatcher) {
+        compose.waitUntil(SCREEN_TIMEOUT_MS) {
+            compose.onAllNodes(matcher).fetchSemanticsNodes().isEmpty()
+        }
+    }
+}
