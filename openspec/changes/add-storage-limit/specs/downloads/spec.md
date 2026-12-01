@@ -36,7 +36,7 @@ When the space that downloads take is at or above the storage limit, the storage
 
 #### Scenario: Raising the limit
 - **WHEN** the card says the limit is reached and the user taps "Raise limit", then chooses "20 GB"
-- **THEN** Settings shows with "Settings" selected in the navigation bar, and back on the Downloads screen the card says "10.2 GB / 20 GB" with no message
+- **THEN** Settings shows with "Settings" selected in the navigation bar, and when the user then taps "Downloads" in the navigation bar, the card says "10.2 GB / 20 GB" with no message
 
 #### Scenario: Below the limit
 - **WHEN** downloads take 3.6 GB and the limit is 10 GB
@@ -60,6 +60,10 @@ A download that the app starts by itself SHALL NOT start a file, or a part of a 
 #### Scenario: Lowering the limit
 - **WHEN** downloads take 8 GB and the user chooses a limit of 5 GB
 - **THEN** every download stays on the phone, the app's own downloads wait for space, and one of them that is writing a file just then stops before its next part of about 10 MB and keeps what it wrote
+
+#### Scenario: The limit can't be read
+- **WHEN** the user chose 5 GB, and the phone can't read the settings while a download that the app started by itself would start a file
+- **THEN** it writes nothing more and waits for space, even though Settings shows the default of 10 GB, and once the settings can be read again, the user's 5 GB applies
 
 #### Scenario: Its thumbnail counts too
 - **WHEN** the limit is 10 GB, downloads take 9.6 GB, and a download that the app started by itself needs 399.5 MB more, which with its thumbnail could take up to 400.5 MB
