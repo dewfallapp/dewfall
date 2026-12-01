@@ -25,7 +25,7 @@ None.
 
 ### Modified Capabilities
 
-- `subscriptions`: new requirements "A check keeps each subscribed channel's picture", "A channel's picture is requested like the lists' images", "A check stops asking for pictures when the image host can't be reached" and "A saved channel picture goes with its subscription". "Unsubscribing removes only the subscription" now says it deletes the channel's saved picture. "The Channels screen keeps channels private" names the requests for the pictures it shows.
+- `subscriptions`: new requirements "A check keeps each subscribed channel's picture", "A channel's picture is requested like the lists' images", "A check stops asking for pictures when the image host can't be reached" and "A saved channel picture goes with its subscription". "Unsubscribing removes only the subscription" now says it deletes the channel's saved picture. "What Dewfall keeps stays on the phone" names the check's picture requests next to the YouTube layer's and the lists' image requests, and its scenario "Saving and reading" says that no request leaves the phone because of the save or the read. "The Channels screen keeps channels private" names the requests for the pictures it shows.
 - `list-images`: a new requirement, "A subscribed channel shows its saved picture", for the inbox's cards and the Channels screen, with the fallback to the links. "Images load only from YouTube's image hosts" and "An image asks for the size it fills" name the saved channel pictures next to the saved thumbnails. The living spec's Purpose names them too, edited directly, because archiving doesn't rewrite a Purpose.
 - `background-sync`: "The app's check works quietly" names the check's requests for channel pictures.
 - `inbox`: "The inbox keeps videos private" names the check's requests for channel pictures, in its text, split into shorter sentences, and in its scenario "Checking for new videos".
@@ -56,9 +56,18 @@ Answered by the coordinating session under the maintainer's delegation of Decemb
 > - Saved channel pictures don't count in the Downloads screen's space total, but #256's thumbnails do. That's fine at a few KB each. Say so in design.md, because #63 (storage limit) runs in parallel and measures with that total.
 > - Your message says the worktree is 281-swipe-background-worker-77d916. That's the folder of the archived #299 session. Make sure you're working in your own worktree, and don't delete that folder without telling me.
 
-This is the approval that AGENTS.md's "Spec first" asks for. Its first note is in design.md's Risks. Its second was answered in a cross-session reply: the folder is the one the app gave this session, on its own branch, and the coordinating session answered "stay where you are".
+This is the approval that AGENTS.md's "Spec first" asks for. Its first note is in design.md's Risks. Its second was answered in a cross-session reply, which said that the folder is the one the app gave this session, on a fresh branch from origin/main, and asked whether to move. The coordinating session's answer, on December 2, 2026, in a cross-session message, was about where the session works, not a decision on the change, word for word:
 
-The maintainer subagent's plan check then asked for two spec text changes. Answered by the coordinating session under the maintainer's delegation of December 1, 2026, given on December 2, 2026, in a cross-session message, to the question "#297 (offline-channel-pictures, commit dea95d43): approve two spec text changes from the maintainer subagent's plan check? 1. New subscriptions requirement "A check stops asking for pictures when the image host can't be reached" ... 2. "The inbox keeps videos private": same meaning, split into shorter sentences". Its answer, word for word:
+> #297: stay where you are. The app reused that folder after #299's session was archived, and your branch and tree are your own. Go on to the maintainer's plan check.
+
+The maintainer subagent's plan check then asked for two spec text changes. Answered by the coordinating session under the maintainer's delegation of December 1, 2026, given on December 2, 2026, in a cross-session message, to this question, word for word:
+
+> #297 (offline-channel-pictures, commit dea95d43): approve two spec text changes from the maintainer subagent's plan check?
+> 1. New subscriptions requirement "A check stops asking for pictures when the image host can't be reached": when a picture's request can't reach the image host or gets no whole answer within 30 s, the check sends no more picture requests until it ends; uploads go on as before, and the next check asks again. A 404 etc. doesn't stop later picture requests. (Fewer requests than the approved text; avoids a 30 s wait per channel on a network that blocks yt3.)
+> 2. "The inbox keeps videos private": same meaning, split into shorter sentences (check's requests and download's requests each get their own sentence).
+> Also no spec change but design: the picture request now comes after the check's progress save, so a run stopped during it doesn't re-ask YouTube for that channel.
+
+Its answer, word for word:
 
 > #297: both spec text changes at dea95d43 are approved. Answered by the coordinating session under the maintainer's delegation of December 2, 2026... correction: under the maintainer's delegation of December 1, 2026 (that is the marking to quote).
 >
