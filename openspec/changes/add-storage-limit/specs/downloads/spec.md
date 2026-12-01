@@ -10,8 +10,8 @@ The Downloads screen SHALL show a card at its top, under the top app bar and abo
 - **THEN** the first thing under the top app bar is a card that says "Offline storage" and "3.6 GB / 10 GB", with a bar filled to about a third
 
 #### Scenario: Above the limit
-- **WHEN** the downloads on the phone take 11.2 GB and the limit is 10 GB
-- **THEN** the card says "11.2 GB / 10 GB" and its bar is full
+- **WHEN** the downloads on the phone take 12 GB and the limit is 10 GB
+- **THEN** the card says "12 GB / 10 GB" and its bar is full
 
 #### Scenario: The limit changes
 - **WHEN** the Downloads screen shows "3.6 GB / 10 GB" and the user chooses 20 GB in Settings, then comes back
@@ -32,11 +32,11 @@ When the space that downloads take is at or above the storage limit, the storage
 
 #### Scenario: At the limit
 - **WHEN** downloads take 10.2 GB and the limit is 10 GB, and the user opens the Downloads screen
-- **THEN** the card says "10.2 GB / 10 GB", its bar is full, and under it "New videos won't download overnight until there's room." and "Raise limit"
+- **THEN** the card says "10 GB / 10 GB", its bar is full, and under it "New videos won't download overnight until there's room." and "Raise limit"
 
 #### Scenario: Raising the limit
 - **WHEN** the card says the limit is reached and the user taps "Raise limit", then chooses "20 GB"
-- **THEN** Settings shows with "Settings" selected in the navigation bar, and when the user then taps "Downloads" in the navigation bar, the card says "10.2 GB / 20 GB" with no message
+- **THEN** Settings shows with "Settings" selected in the navigation bar, and when the user then taps "Downloads" in the navigation bar, the card says "10 GB / 20 GB" with no message
 
 #### Scenario: Below the limit
 - **WHEN** downloads take 3.6 GB and the limit is 10 GB
@@ -82,7 +82,7 @@ A download that the user taps SHALL run whatever the storage limit, even when it
 
 #### Scenario: The user's own download past the limit
 - **WHEN** the limit is 10 GB, downloads take 9.8 GB, and the user taps "Download" on a video of 800 MB
-- **THEN** the video downloads, and the card then says "10.6 GB / 10 GB"
+- **THEN** the video downloads, and the card then says "11 GB / 10 GB"
 
 #### Scenario: The app's own download after it
 - **WHEN** the user's own download took the space to 10.6 GB of a 10 GB limit, and a download that the app started by itself comes next

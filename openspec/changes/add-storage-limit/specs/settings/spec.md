@@ -68,7 +68,7 @@ The Settings screen SHALL keep its scroll position across configuration changes 
 - **THEN** the dialog stays open with the same choice marked
 
 ### Requirement: Settings stay on the phone
-The settings SHALL stay on the phone, in the app's own storage, which Android's backup and device transfer leave out, as all of Dewfall's data. Opening Settings or changing a setting SHALL send nothing anywhere, and the app's log SHALL hold no more than that the limit changed.
+The settings SHALL stay on the phone, in the app's own storage, which Android's backup and device transfer leave out, as all of Dewfall's data. Opening Settings or changing a setting SHALL send nothing anywhere, and the app's log SHALL hold no limit value and no other user data.
 
 #### Scenario: Changing the limit offline
 - **WHEN** the phone has no connection and the user chooses a new limit
