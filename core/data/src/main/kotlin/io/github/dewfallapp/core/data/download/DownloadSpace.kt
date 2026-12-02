@@ -13,7 +13,7 @@ interface DownloadSpace {
      * download takes now, as the Downloads screen's card counts it, minus [reserve], the bytes that
      * the caller counts for this download itself, such as its files on the phone and its thumbnail.
      * It awaits the first read of the limit. When the limit or the space can't be read, the budget
-     * has no room.
+     * leaves less than nothing, so the download waits even with nothing left to write.
      */
     suspend fun budgetFor(videoId: VideoId, reserve: Long): SpaceBudget
 }
@@ -22,9 +22,9 @@ interface DownloadSpace {
 fun interface SpaceBudget {
     /**
      * The bytes left now, negative when the space already passes the limit. It reads the limit from
-     * memory each time, so a limit the user lowers takes effect at once, and is 0 while the limit
-     * can't be read. The other downloads' space is as it was when the budget was made, which holds
-     * because only one download runs at a time.
+     * memory each time, so a limit the user lowers takes effect at once, and is negative while the
+     * limit can't be read. The other downloads' space is as it was when the budget was made, which
+     * holds because only one download runs at a time.
      */
     fun left(): Long
 }

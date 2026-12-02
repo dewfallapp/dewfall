@@ -85,6 +85,12 @@ internal abstract class RunnerFixture {
      */
     protected var room = Long.MAX_VALUE
 
+    /**
+     * Whether the limit can't be read, when every budget leaves less than nothing, as
+     * DownloadSpace's does.
+     */
+    protected var unreadable = false
+
     /** The reserves that each budget was asked with, in order. */
     protected val reserves = mutableListOf<Long>()
 
@@ -92,7 +98,7 @@ internal abstract class RunnerFixture {
         object : DownloadSpace {
             override suspend fun budgetFor(videoId: VideoId, reserve: Long): SpaceBudget {
                 reserves += reserve
-                return SpaceBudget { room - reserve }
+                return SpaceBudget { if (unreadable) -1 else room - reserve }
             }
         }
 

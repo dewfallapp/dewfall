@@ -16,6 +16,12 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 
+/**
+ * What a budget leaves while the limit or the space can't be read: less than nothing, so not even a
+ * file with nothing left to write, or the thumbnail that `finish` saves after it, goes ahead.
+ */
+private const val UNREADABLE = -1L
+
 /** The limit as the engine last read it. */
 private sealed interface LimitNow {
     /** Before the first read. */
@@ -58,17 +64,17 @@ constructor(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                // A database or a file that can't be read leaves no room, so the app's own
-                // downloads wait instead of passing the limit.
+                // A database or a file that can't be read leaves less than no room, so the app's
+                // own downloads wait instead of passing the limit.
                 log.warn(
                     "Download space unreadable, no room for the app's own downloads",
                     error = e,
                 )
-                return SpaceBudget { 0 }
+                return SpaceBudget { UNREADABLE }
             }
         return SpaceBudget {
             val limit = (limitNow.value as? LimitNow.Read)?.limit
-            if (limit == null) 0 else limit.bytes - others - reserve
+            if (limit == null) UNREADABLE else limit.bytes - others - reserve
         }
     }
 }

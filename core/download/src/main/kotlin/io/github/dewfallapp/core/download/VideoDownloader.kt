@@ -166,6 +166,9 @@ constructor(
                     write(item, plan, plan[index], bytes, report, budget)
                     index++
                 } catch (_: BudgetReached) {
+                    // The stop can come before a progress write, so the row first records the
+                    // bytes on the phone, which the other downloads' space is counted from.
+                    queue.setProgress(item.videoId, files.bytesOnDisk(item.folder, plan))
                     step = outcomes.waitForSpace(bytes.of(item))
                 } catch (_: LinkRefused) {
                     val onDisk = files.bytesOnDisk(item.folder, plan)

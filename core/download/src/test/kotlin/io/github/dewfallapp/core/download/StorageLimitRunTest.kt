@@ -185,4 +185,51 @@ internal class StorageLimitRunTest : RunnerFixture() {
         assertEquals(QueueState.DOWNLOADED, queue.row(FIRST).state)
         assertEquals("bytes=$RANGE-${2 * RANGE - 1}", media.ranges[1])
     }
+
+    @Test
+    fun `with the limit unreadable, a download with all its files saves no thumbnail`() = runTest {
+        // As an attempt that a stop ended after its last file and before its thumbnail
+        // leaves it.
+        val chosen =
+            ChosenFormats(
+                ChosenFormat(136, "video/mp4", videoBytes),
+                ChosenFormat(251, "audio/webm", audioBytes),
+            )
+        queue.add(
+            FakeRow(
+                FIRST,
+                FIRST.value + "-folder",
+                chosen = chosen,
+                downloadedBytes = videoBytes + audioBytes,
+                thumbnails = THUMBNAILS,
+                byApp = true,
+            ),
+        )
+        videoFile().parentFile?.mkdirs()
+        videoFile().writeBytes(video)
+        audioFile().writeBytes(audio)
+        unreadable = true
+
+        run()
+
+        assertEquals(QueueState.WAITING, queue.row(FIRST).state)
+        assertFalse(thumbnail(FIRST).exists())
+        assertEquals(emptyList(), images.requests)
+    }
+
+    @Test
+    fun `a stop during a whole-file answer records the bytes on the phone`() = runTest {
+        // A video of unknown size, so only the ranges' budget meets it, answered whole.
+        sizesKnown = false
+        routed = media(1, video = FakeMedia(video) { _, chain -> status(chain, 200, video) })
+        // Room for the audio, the thumbnail and one and a half ranges of the video.
+        room = audioBytes + MAX_IMAGE_BYTES + RANGE + RANGE / 2
+        waiting(FIRST, byApp = true)
+
+        run()
+
+        assertEquals(QueueState.WAITING, queue.row(FIRST).state)
+        assertEquals(RANGE + RANGE / 2, videoPart().length())
+        assertEquals(videoPart().length(), queue.row(FIRST).downloadedBytes)
+    }
 }

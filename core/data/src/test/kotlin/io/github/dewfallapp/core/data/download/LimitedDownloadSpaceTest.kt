@@ -127,7 +127,7 @@ class LimitedDownloadSpaceTest {
     }
 
     @Test
-    fun `while the limit can't be read there is no room, and the stored limit comes back`() =
+    fun `an unreadable limit leaves less than no room, and the stored limit comes back`() =
         runTest {
             val limits = Limits(null)
             val space =
@@ -140,14 +140,14 @@ class LimitedDownloadSpaceTest {
                 )
             val budget = space.budgetFor(video, reserve = 0)
 
-            assertEquals(0, budget.left())
+            assertEquals(-1, budget.left())
             limits.forDownloads.value = StorageLimit.GB_5
             runCurrent()
             assertEquals(4 * GB, budget.left())
         }
 
     @Test
-    fun `a space that can't be read leaves no room and is logged`() = runTest {
+    fun `a space that can't be read leaves less than no room and is logged`() = runTest {
         val space =
             LimitedDownloadSpace(
                 SpaceOnly(flow { throw IOException("unreadable") }),
@@ -157,13 +157,13 @@ class LimitedDownloadSpaceTest {
                 logger,
             )
 
-        assertEquals(0, space.budgetFor(video, reserve = 0).left())
+        assertEquals(-1, space.budgetFor(video, reserve = 0).left())
         assertEquals(1, lines.size)
         assertTrue(lines.single().startsWith("Download space unreadable"))
     }
 
     @Test
-    fun `a row that can't be read leaves no room`() = runTest {
+    fun `a row that can't be read leaves less than no room`() = runTest {
         val space =
             LimitedDownloadSpace(
                 SpaceOnly(MutableStateFlow(1 * GB)),
@@ -173,6 +173,6 @@ class LimitedDownloadSpaceTest {
                 logger,
             )
 
-        assertEquals(0, space.budgetFor(video, reserve = 0).left())
+        assertEquals(-1, space.budgetFor(video, reserve = 0).left())
     }
 }
