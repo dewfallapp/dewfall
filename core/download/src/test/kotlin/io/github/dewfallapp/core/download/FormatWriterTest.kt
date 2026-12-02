@@ -341,4 +341,17 @@ class FormatWriterTest {
 
         assertContentEquals(bytes, part.readBytes())
     }
+
+    @Test
+    fun `a 200 with a whole file of known length past the budget stops at the budget`() = runTest {
+        val bytes = fileOf(250 * 1024)
+        val media = FakeMedia(bytes) { _, chain -> status(chain, 200, bytes) }
+        val length = bytes.size.toLong()
+
+        assertFailsWith<BudgetReached> {
+            writer.write(LINK, part, length, media.calls, SpaceBudget { RANGE + 1 }) { _, _ -> }
+        }
+
+        assertEquals(RANGE + 1, part.length())
+    }
 }
