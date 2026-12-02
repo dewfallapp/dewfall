@@ -588,14 +588,14 @@ internal class RunnerStopsTest : RunnerFixture() {
         withContext(Dispatchers.Default) {
             withTimeout(LOCK_TEST_LIMIT) {
                 val run = launch { runner().run(report = {}) }
-                resetting.await()
-                run.cancel()
-                // A cancelled wait would give the lock back within this time.
-                delay(LOCK_SETTLE)
                 try {
+                    resetting.await()
+                    run.cancel()
+                    // A cancelled wait would give the lock back within this time.
+                    delay(LOCK_SETTLE)
                     assertTrue(runState.runLock.isLocked)
                 } finally {
-                    // Always, so a failed check fails the test instead of hanging it.
+                    // Always, so a failed check or a timeout fails the test instead of hanging it.
                     resetEnds.complete(Unit)
                 }
                 run.join()

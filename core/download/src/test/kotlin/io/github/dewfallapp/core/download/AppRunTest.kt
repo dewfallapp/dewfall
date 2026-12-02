@@ -240,14 +240,14 @@ internal class AppRunTest : RunnerFixture() {
         withContext(Dispatchers.Default) {
             withTimeout(LIMIT) {
                 val app = launch { runner().runForApp() }
-                resetting.await()
-                app.cancel()
-                // A cancelled wait would give the lock back within this time.
-                delay(SETTLE)
                 try {
+                    resetting.await()
+                    app.cancel()
+                    // A cancelled wait would give the lock back within this time.
+                    delay(SETTLE)
                     assertTrue(runState.runLock.isLocked)
                 } finally {
-                    // Always, so a failed check fails the test instead of hanging it.
+                    // Always, so a failed check or a timeout fails the test instead of hanging it.
                     resetEnds.complete(Unit)
                 }
                 app.join()
