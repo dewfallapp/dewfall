@@ -5,7 +5,7 @@ import io.github.dewfallapp.core.model.VideoId
 /**
  * The room that the storage limit leaves for one download, for the download engine, which asks it
  * only for a download the app started by itself. See the downloads spec's "The storage limit stops
- * the app's own downloads" and openspec/changes/add-storage-limit/design.md.
+ * the app's own downloads" and docs/architecture.md#the-storage-limit.
  */
 interface DownloadSpace {
     /**
