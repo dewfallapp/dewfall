@@ -1,0 +1,24 @@
+# Tasks
+
+One pull request on branch `feat/296-battery-setting-row`. It closes #296 and archives this change as its last commit.
+
+## 1. The step from Settings
+
+- [ ] 1.1 Add BatterySettingState, BatterySettingIntent and BatterySettingReducer to `:feature:onboarding-logic`, with reducer tests for every intent; verify `./gradlew :feature:onboarding-logic:test` passes
+- [ ] 1.2 In `:feature:onboarding-ui`: StepMode for BatteryStepScreen (the back arrow row, no "Skip for now", no button when done), the shared opener file, the "Back" string, BatterySettingViewModel with tests (Shown reads the setting each time, the reading fills the state), and the public `BatterySetting(onBack)`; previews and screenshot tests of the step from Settings with steps and done, in light, dark, large font and dynamic color; onboarding's own screenshots unchanged; verify `./gradlew :feature:onboarding-ui:testDebugUnitTest :feature:onboarding-ui:testDebugScreenshotTestDefaultTestSuite` passes
+- [ ] 1.3 ADR 0002's dated note and AGENTS.md's Modules rule for the second public composable; docs/architecture.md's onboarding section and feature modules' table; verify the links resolve
+
+## 2. Settings and navigation
+
+- [ ] 2.1 SettingsScreen's "Battery setting" row with its string and chevron, `Settings(onOpenBatterySetting)`, previews recorded again with three rows; verify `./gradlew :feature:settings-ui:testDebugScreenshotTestDefaultTestSuite` passes after the images are looked at
+- [ ] 2.2 BatterySettingKey, `openBatterySetting`, the bar hidden on it, and AppNavigationTest cases (opens once over Settings, hides the bar, back returns to Settings); verify `./gradlew :app:testDebugUnitTest` passes
+- [ ] 2.3 An emulator test with a fixed BatteryUseReader: the row opens the step with its back arrow and no "Skip for now", and the back arrow returns to Settings; docs/testing.md; verify it on Android 10 and 17 on emulator-5556, or in CI's emulator jobs
+- [ ] 2.4 Hand check: the row, the step's buttons and Android's page, the done card after choosing Unrestricted, the back gesture, the largest font, dark mode; record it in the pull request
+
+## 3. Checks
+
+- [ ] 3.1 Run every check of the pull request workflow: `./gradlew spotlessCheck detekt lint test testDebugScreenshotTestDefaultTestSuite assembleDebug` and `python3 scripts/scan_screenshot_tests.py`
+
+## Workflow follow-up
+
+- Reviewer until Ready, the gate's PASS, the pull request, CodeRabbit, `/opsx:archive` as the last commit, the reviewer again, then the merge desk.
