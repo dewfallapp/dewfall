@@ -87,8 +87,8 @@ internal fun List<NavKey>.showsMiniPlayer(): Boolean = lastOrNull() !is PlayerKe
 
 /**
  * Whether the navigation bar shows under the back stack: while the inbox, the Channels screen, the
- * Downloads screen, the Settings screen or a channel page is on top, and not on Search YouTube or
- * the video screen, as the design's frames have it.
+ * Downloads screen, the Settings screen or a channel page is on top, and not on Search YouTube, the
+ * battery step opened from Settings or the video screen, as the design's frames have it.
  */
 internal fun List<NavKey>.showsNavigationBar(): Boolean =
     when (lastOrNull()) {

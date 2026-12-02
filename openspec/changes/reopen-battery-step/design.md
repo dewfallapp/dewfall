@@ -25,7 +25,7 @@
 
 - **Why not a new feature module:** a `:feature:battery-*` pair would have to move BatteryStepScreen, its strings and BatterySetup out of onboarding, which then depends on it, and features can't depend on each other. Or it would copy them, and the two would drift.
 - **Why not `:core:ui`:** the step is a whole screen with its own ViewModel, which AGENTS.md keeps in feature modules.
-- **The rule.** This is a third exception to "one public composable on the back stack", after the mini player and onboarding's gate, so ADR 0002 gets a dated note and AGENTS.md's Modules rule names it, each quoting answer 3 word for word with its delegation mark, as #66's note does.
+- **The rule.** This is a third exception to "one public composable on the back stack", after the mini player and onboarding's gate, so ADR 0002 gets a dated note, which quotes answer 3 word for word with its delegation mark, as #66's note does, and AGENTS.md's Modules rule names it and points to that note.
 
 ### The state
 
