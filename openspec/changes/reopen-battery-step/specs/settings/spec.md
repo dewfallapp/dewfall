@@ -9,6 +9,17 @@ The Settings screen SHALL show a top app bar with "Dewfall" and, under it, "Sett
 - **WHEN** the user taps "Settings" in the navigation bar
 - **THEN** the screen shows "Dewfall" and "Settings" at the top, then "Overnight downloads" and its card with the three rows
 
+### Requirement: The Settings screen fits any window
+On a phone the Settings screen SHALL stay in portrait. In any wider window it SHALL keep its content in one centered column of readable width, and its background SHALL fill the window and draw under the system bars. No text or control SHALL sit under the system bars, the display cutout, the mini player or the navigation bar, and the content SHALL scroll when it doesn't fit, such as at the largest font.
+
+#### Scenario: Largest font
+- **WHEN** the phone's font is at its largest size and the user opens Settings
+- **THEN** every word of every row shows, and the content scrolls above the mini player and the navigation bar
+
+#### Scenario: A tablet in landscape
+- **WHEN** the user opens Settings on a tablet in landscape
+- **THEN** the card sits in one centered column of readable width
+
 ## ADDED Requirements
 
 ### Requirement: The battery setting row opens the battery step

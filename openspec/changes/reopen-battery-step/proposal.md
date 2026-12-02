@@ -31,3 +31,16 @@ None.
 - docs/architecture.md (onboarding, navigation, the Settings card), AGENTS.md, docs/testing.md (the hand check and an emulator test).
 - No new dependency, no schema change, no permission. Nothing is sent anywhere.
 - One pull request that closes #296 and archives this change as its last commit.
+
+## The maintainer's answers
+
+Answered by the coordinating session under the maintainer's delegation of December 1, 2026, on December 2, 2026, in a cross-session message, about this change at f7530878.
+
+1. Question: "Row wording: a third row in "Overnight downloads", after "Storage limit": "Battery setting" with "Lets Dewfall run at night." and a chevron at its end; no state shown on the row (the step shows it). Accept? Recommended: yes." Answer: "Yes, accept."
+2. Question: "The step opened from Settings: the same heading, text, steps card, "Open battery setting" and check on each return, but a back arrow at top left (as the Onboarding 4 frame, no step counter) instead of "Skip for now"/"Finish", and no button once Dewfall can run overnight; back returns to Settings; no navigation bar on it, as on Search YouTube. Accept? Recommended: yes." Answer: "Yes, accept."
+3. Question: "(ADR note) :feature:onboarding-ui exposes a second public composable, BatterySetting(onBack), on :app's back stack, a third exception to AGENTS.md's one-composable rule after the mini player and onboarding's gate, recorded in ADR 0002's notes and AGENTS.md. The alternatives copy the step or move it out of onboarding. Allow it? Recommended: yes." Answer: "Yes, allow it."
+4. Question: "Approve the change as a whole. Recommended: approve." Answer: "Approve"
+
+## Changes since approval
+
+The plan check found that three onboarding requirements, "The battery step explains why the setting matters", "The battery step lists what to do in Android's setting" and "The battery step shows when Dewfall can run overnight", and the Settings screen's "fits any window" said things that the step from Settings and the third row would contradict: no back arrow, "Skip for now", "Finish", and "both rows". The deltas now modify them, so each holds for the first launch and for Settings, and a scenario says the step from Settings sits above the mini player. What users see doesn't change from what answers 1 and 2 accepted; question 5 asks to approve the new text.
