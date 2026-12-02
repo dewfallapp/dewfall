@@ -299,7 +299,7 @@ constructor(
         index: Int,
     ): SpaceBudget {
         val later = plan.drop(index + 1).sumOf { files.knownRest(item.folder, it) }
-        val reserve = files.bytesOnDisk(item.folder, plan) + later + MAX_THUMBNAIL_BYTES
+        val reserve = files.bytesOnDisk(item.folder, plan) + later + MAX_IMAGE_BYTES
         return space.budgetFor(item.videoId, reserve)
     }
 

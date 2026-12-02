@@ -27,7 +27,7 @@ internal class StorageLimitRunTest : RunnerFixture() {
 
     /** The room a download needs, its files and the thumbnail that finish may save. */
     private val whole
-        get() = videoBytes + audioBytes + MAX_THUMBNAIL_BYTES
+        get() = videoBytes + audioBytes + MAX_IMAGE_BYTES
 
     private fun videoPart() = part(FIRST, DownloadFileKind.VIDEO)
 
@@ -76,13 +76,13 @@ internal class StorageLimitRunTest : RunnerFixture() {
 
     @Test
     fun `the thumbnail's cap is reserved`() = runTest {
-        room = videoBytes + audioBytes + MAX_THUMBNAIL_BYTES - 1
+        room = videoBytes + audioBytes + MAX_IMAGE_BYTES - 1
         waiting(FIRST, byApp = true)
 
         run()
 
         assertEquals(QueueState.WAITING, queue.row(FIRST).state)
-        assertEquals(listOf(audioBytes + MAX_THUMBNAIL_BYTES), reserves)
+        assertEquals(listOf(audioBytes + MAX_IMAGE_BYTES), reserves)
     }
 
     @Test
@@ -120,7 +120,7 @@ internal class StorageLimitRunTest : RunnerFixture() {
     fun `a file of unknown size stops before a range that could pass the limit`() = runTest {
         sizesKnown = false
         // Room for the audio, the thumbnail and one and a half ranges of the video.
-        room = audioBytes + MAX_THUMBNAIL_BYTES + RANGE + RANGE / 2
+        room = audioBytes + MAX_IMAGE_BYTES + RANGE + RANGE / 2
         waiting(FIRST, byApp = true)
 
         run()
@@ -152,7 +152,7 @@ internal class StorageLimitRunTest : RunnerFixture() {
 
         run()
 
-        assertEquals(RANGE + audioBytes + MAX_THUMBNAIL_BYTES, reserves.first())
+        assertEquals(RANGE + audioBytes + MAX_IMAGE_BYTES, reserves.first())
         assertEquals(QueueState.DOWNLOADED, queue.row(FIRST).state)
     }
 
