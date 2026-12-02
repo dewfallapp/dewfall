@@ -6,11 +6,11 @@ The Settings screen, the navigation bar's fourth destination: what it shows and 
 ## Requirements
 
 ### Requirement: The Settings screen shows the overnight downloads card
-The Settings screen SHALL show a top app bar with "Dewfall" and, under it, "Settings", with no search button and no back arrow. Under the bar it SHALL show a section titled "Overnight downloads" with one card. The card SHALL hold two rows: first "Downloads wait for Wi-Fi and charging" with "Every night, Dewfall waits until your phone is charging on Wi-Fi. It never uses mobile data that counts against your plan.", then "Storage limit".
+The Settings screen SHALL show a top app bar with "Dewfall" and, under it, "Settings", with no search button and no back arrow. Under the bar it SHALL show a section titled "Overnight downloads" with one card. The card SHALL hold three rows: first "Downloads wait for Wi-Fi and charging" with "Every night, Dewfall waits until your phone is charging on Wi-Fi. It never uses mobile data that counts against your plan.", then "Storage limit", then "Battery setting".
 
 #### Scenario: Opening Settings
 - **WHEN** the user taps "Settings" in the navigation bar
-- **THEN** the screen shows "Dewfall" and "Settings" at the top, then "Overnight downloads" and its card with the two rows
+- **THEN** the screen shows "Dewfall" and "Settings" at the top, then "Overnight downloads" and its card with the three rows
 
 ### Requirement: The Wi-Fi row only explains
 The row "Downloads wait for Wi-Fi and charging" SHALL show the battery charging glyph at its start, which a screen reader SHALL NOT read. It SHALL NOT be a control: tapping it SHALL do nothing, and a screen reader SHALL read its title and text as one item with no action.
@@ -53,7 +53,7 @@ On a phone the Settings screen SHALL stay in portrait. In any wider window it SH
 
 #### Scenario: Largest font
 - **WHEN** the phone's font is at its largest size and the user opens Settings
-- **THEN** every word of both rows shows, and the content scrolls above the mini player and the navigation bar
+- **THEN** every word of every row shows, and the content scrolls above the mini player and the navigation bar
 
 #### Scenario: A tablet in landscape
 - **WHEN** the user opens Settings on a tablet in landscape
@@ -72,3 +72,10 @@ The settings SHALL stay on the phone, in the app's own storage, which Android's 
 #### Scenario: Changing the limit offline
 - **WHEN** the phone has no connection and the user chooses a new limit
 - **THEN** the limit is saved, and no request leaves the phone
+
+### Requirement: The battery setting row opens the battery step
+The row "Battery setting" SHALL say "Lets Dewfall run at night." under its title and show the chevron glyph at its end, which a screen reader SHALL NOT read. A screen reader SHALL read the title and the text as one item that can be activated. Tapping the row SHALL open the battery step, as the onboarding spec's "The battery step opens again from Settings" says.
+
+#### Scenario: Opening the battery step
+- **WHEN** the user taps "Battery setting" in Settings
+- **THEN** the battery step shows, with a back arrow, and no navigation bar

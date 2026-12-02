@@ -222,7 +222,7 @@ The app SHALL show a navigation bar at the bottom with four destinations, "Inbox
 - **THEN** the inbox shows, and "Inbox" is selected
 
 ### Requirement: The navigation bar shows only where it leads
-The navigation bar SHALL show on the inbox, the Channels screen, the Downloads screen, the Settings screen and a channel page. It SHALL hide on Search YouTube and the video screen. While a channel page shows, the destination it was opened from SHALL be selected.
+The navigation bar SHALL show on the inbox, the Channels screen, the Downloads screen, the Settings screen and a channel page. It SHALL hide on Search YouTube, the video screen and the battery step opened from Settings. While a channel page shows, the destination it was opened from SHALL be selected.
 
 #### Scenario: A channel page from the Channels screen
 - **WHEN** the user opens a channel from the Channels screen
@@ -239,6 +239,10 @@ The navigation bar SHALL show on the inbox, the Channels screen, the Downloads s
 #### Scenario: Settings
 - **WHEN** the user taps "Settings"
 - **THEN** the navigation bar shows under the Settings screen, with "Settings" selected
+
+#### Scenario: The battery step from Settings
+- **WHEN** the user taps "Battery setting" in Settings
+- **THEN** no navigation bar shows
 
 ### Requirement: Each destination keeps its own history
 Each destination SHALL keep the screens opened from it and their state, such as a channel page opened from the Channels screen, while another destination shows, and across configuration changes and process death. Showing a destination again SHALL show its last screen as it was.
