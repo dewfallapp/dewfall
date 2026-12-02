@@ -40,7 +40,7 @@ private fun SettingsNotReadYetScreenshot() = SettingsNotReadYetPreview()
 )
 @Preview(name = "LargeFont", fontScale = 2f)
 @Composable
-private fun SettingsChoosingScreenshot() = SettingsChoosingPreview()
+private fun LimitDialogScreenshot() = LimitDialogPreview()
 
 @PreviewTest
 @Preview(name = "DynamicLight", wallpaper = Wallpapers.BLUE_DOMINATED_EXAMPLE)
@@ -50,4 +50,4 @@ private fun SettingsChoosingScreenshot() = SettingsChoosingPreview()
     wallpaper = Wallpapers.BLUE_DOMINATED_EXAMPLE,
 )
 @Composable
-private fun SettingsChoosingDynamicScreenshot() = SettingsChoosingDynamicPreview()
+private fun LimitDialogDynamicScreenshot() = LimitDialogDynamicPreview()

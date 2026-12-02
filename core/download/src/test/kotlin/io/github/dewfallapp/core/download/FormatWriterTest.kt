@@ -317,4 +317,28 @@ class FormatWriterTest {
 
         assertContentEquals(bytes, part.readBytes())
     }
+
+    @Test
+    fun `a 200 with the whole file writes no more than the budget, keeping what it wrote`() =
+        runTest {
+            val bytes = fileOf(250 * 1024)
+            val media = FakeMedia(bytes) { _, chain -> status(chain, 200, bytes) }
+
+            assertFailsWith<BudgetReached> {
+                writer.write(LINK, part, null, media.calls, SpaceBudget { RANGE + 1 }) { _, _ -> }
+            }
+
+            assertEquals(RANGE + 1, part.length())
+            assertContentEquals(bytes.copyOfRange(0, (RANGE + 1).toInt()), part.readBytes())
+        }
+
+    @Test
+    fun `a 200 with a whole file that fits the budget writes whole`() = runTest {
+        val bytes = fileOf(250 * 1024)
+        val media = FakeMedia(bytes) { _, chain -> status(chain, 200, bytes) }
+
+        writer.write(LINK, part, null, media.calls, SpaceBudget { 1_000_000 }) { _, _ -> }
+
+        assertContentEquals(bytes, part.readBytes())
+    }
 }

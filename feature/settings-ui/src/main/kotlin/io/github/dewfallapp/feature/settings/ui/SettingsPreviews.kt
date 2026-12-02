@@ -1,6 +1,11 @@
 package io.github.dewfallapp.feature.settings.ui
 
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import io.github.dewfallapp.core.designsystem.theme.DewfallSpacing
 import io.github.dewfallapp.core.designsystem.theme.DewfallTheme
 import io.github.dewfallapp.core.model.StorageLimit
 import io.github.dewfallapp.feature.settings.logic.SettingsState
@@ -30,12 +35,27 @@ internal fun SettingsNotReadYetPreview() {
     Preview(SettingsState())
 }
 
+/** The storage limit's dialog, drawn without its window, as LimitDialogContent says. */
 @Composable
-internal fun SettingsChoosingPreview() {
-    Preview(SettingsState(limit = StorageLimit.GB_20, choosing = true))
+private fun DialogPreview(dynamicColor: Boolean) {
+    DewfallTheme(dynamicColor = dynamicColor) {
+        Surface(modifier = Modifier.fillMaxWidth()) {
+            LimitDialogContent(
+                chosen = StorageLimit.GB_20,
+                onChoose = {},
+                onClose = {},
+                modifier = Modifier.padding(DewfallSpacing.lg),
+            )
+        }
+    }
 }
 
 @Composable
-internal fun SettingsChoosingDynamicPreview() {
-    Preview(SettingsState(limit = StorageLimit.GB_20, choosing = true), dynamicColor = true)
+internal fun LimitDialogPreview() {
+    DialogPreview(dynamicColor = false)
+}
+
+@Composable
+internal fun LimitDialogDynamicPreview() {
+    DialogPreview(dynamicColor = true)
 }

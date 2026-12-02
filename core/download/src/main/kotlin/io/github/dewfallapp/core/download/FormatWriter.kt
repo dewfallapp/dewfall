@@ -113,11 +113,13 @@ internal class FormatWriter(
             val first = offset
             FileOutputStream(part, true).use { out ->
                 while (total == null || offset < total) {
-                    if (budget != null) {
+                    // What this call may still write under the budget, or null with no budget.
+                    val room = budget?.let { it.left() - (offset - first) }
+                    if (room != null) {
                         val asked = rangeEnd(offset, total) - offset + 1
-                        if (offset - first + asked > budget.left()) throw BudgetReached()
+                        if (asked > room) throw BudgetReached()
                     }
-                    val range = nextRange(url, offset, total, calls, out, progress)
+                    val range = nextRange(url, offset, total, calls, out, progress, room)
                     offset = range.reached
                     total = range.total
                     progress.onBytes(offset, rangeEnded = true)
@@ -130,7 +132,11 @@ internal class FormatWriter(
             offset
         }
 
-    /** Asks for the range from [start] and appends its answer to [out]. */
+    /**
+     * Asks for the range from [start] and appends its answer to [out]. With a budget's [room], a
+     * 200 with the whole file, which can be longer than the range asked, writes at most [room]
+     * bytes, and throws [BudgetReached] when it has more.
+     */
     private suspend fun nextRange(
         url: String,
         start: Long,
@@ -138,6 +144,7 @@ internal class FormatWriter(
         calls: Call.Factory,
         out: FileOutputStream,
         progress: WriteProgress,
+        room: Long?,
     ): RangeWritten {
         val end = rangeEnd(start, total)
         val request = Request.Builder().url(url).header("Range", "bytes=$start-$end").build()
@@ -150,7 +157,13 @@ internal class FormatWriter(
                     // the file longer than the format.
                     val limit = if (answer.whole) total else end - start + 1
                     val written =
-                        if (answer.pastTheEnd) 0L else copy(response, out, start, limit, progress)
+                        when {
+                            answer.pastTheEnd -> 0L
+                            answer.whole && room != null && (limit == null || limit > room) -> {
+                                copyWithin(response, out, start, room, progress)
+                            }
+                            else -> copy(response, out, start, limit, progress)
+                        }
                     answer to written
                 }
             }
@@ -206,6 +219,34 @@ internal class FormatWriter(
         }
         return written
     }
+}
+
+/**
+ * Copies at most [room] bytes of [response] into [out], as `copy` does, and throws [BudgetReached]
+ * when the answer has more, so a 200 with a whole file never writes past the storage limit's
+ * budget. The bytes written stay.
+ */
+private suspend fun copyWithin(
+    response: Response,
+    out: FileOutputStream,
+    start: Long,
+    room: Long,
+    progress: WriteProgress,
+): Long {
+    val buffer = ByteArray(BUFFER_BYTES)
+    var written = 0L
+    response.body.byteStream().use { input ->
+        while (written < room) {
+            currentCoroutineContext().ensureActive()
+            val read = input.read(buffer, 0, minOf(buffer.size.toLong(), room - written).toInt())
+            if (read < 0) return written
+            out.write(buffer, 0, read)
+            written += read
+            progress.onBytes(start + written, rangeEnded = false)
+        }
+        if (input.read() >= 0) throw BudgetReached()
+    }
+    return written
 }
 
 /** What one range added: its [written] bytes, the file's length it [reached], and its total. */

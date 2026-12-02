@@ -20,7 +20,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AlertDialogDefaults
+import androidx.compose.material3.BasicAlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
@@ -50,6 +52,9 @@ private val RowHeight = 56.dp
 
 /** The space above and below a row's words, as the frames have it. */
 private val RowPadding = 12.dp
+
+/** The space around the dialog's body, as Material's AlertDialog has it. */
+private val DialogPadding = 24.dp
 
 /** The smallest height of a choice in the dialog, Material's 48dp touch target and more. */
 private val ChoiceHeight = 48.dp
@@ -239,21 +244,50 @@ private fun RowScope.RowText(title: String, text: String) {
 }
 
 /**
- * The storage limit's dialog: its title, the four choices as a radio group with [chosen] marked,
- * and "Cancel". Choosing one reports it through [onChoose]. "Cancel", the back gesture and a tap
- * outside report [onClose]. The radio group follows Compose's radio button guide: each row is
- * `selectable` with the RadioButton role, and the button itself takes no click.
+ * The storage limit's dialog, a BasicAlertDialog whose window holds [LimitDialogContent]. "Cancel",
+ * the back gesture and a tap outside report [onClose].
  */
+// BasicAlertDialog is still marked experimental.
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun LimitDialog(
     chosen: StorageLimit,
     onChoose: (StorageLimit) -> Unit,
     onClose: () -> Unit,
 ) {
-    AlertDialog(
-        onDismissRequest = onClose,
-        title = { Text(text = stringResource(R.string.settings_limit_title)) },
-        text = {
+    BasicAlertDialog(onDismissRequest = onClose) {
+        LimitDialogContent(chosen = chosen, onChoose = onChoose, onClose = onClose)
+    }
+}
+
+/**
+ * The dialog's body, as Material's AlertDialog lays it out: its title, the four choices as a radio
+ * group with [chosen] marked, and "Cancel", on the dialog's container. Choosing one reports it
+ * through [onChoose], and "Cancel" reports [onClose]. The radio group follows Compose's radio
+ * button guide: each row is `selectable` with the RadioButton role, and the button itself takes no
+ * click. The previews draw it without the dialog's window, whose scrim renders differently on the
+ * Mac and on the workflow's Linux.
+ */
+@Composable
+internal fun LimitDialogContent(
+    chosen: StorageLimit,
+    onChoose: (StorageLimit) -> Unit,
+    onClose: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        modifier = modifier,
+        shape = AlertDialogDefaults.shape,
+        color = AlertDialogDefaults.containerColor,
+        tonalElevation = AlertDialogDefaults.TonalElevation,
+    ) {
+        Column(modifier = Modifier.padding(DialogPadding)) {
+            Text(
+                text = stringResource(R.string.settings_limit_title),
+                style = MaterialTheme.typography.headlineSmall,
+                color = AlertDialogDefaults.titleContentColor,
+                modifier = Modifier.padding(bottom = DewfallSpacing.md),
+            )
             Column(modifier = Modifier.selectableGroup()) {
                 for (choice in StorageLimit.entries) {
                     Row(
@@ -272,16 +306,17 @@ private fun LimitDialog(
                         Text(
                             text = fileSizeText(choice.bytes),
                             style = MaterialTheme.typography.bodyLarge,
+                            color = AlertDialogDefaults.textContentColor,
                         )
                     }
                 }
             }
-        },
-        confirmButton = {},
-        dismissButton = {
-            TextButton(onClick = onClose) {
+            TextButton(
+                onClick = onClose,
+                modifier = Modifier.align(Alignment.End).padding(top = DewfallSpacing.lg),
+            ) {
                 Text(text = stringResource(R.string.settings_limit_cancel))
             }
-        },
-    )
+        }
+    }
 }
