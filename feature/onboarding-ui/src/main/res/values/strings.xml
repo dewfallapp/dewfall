@@ -22,4 +22,6 @@
     <string name="onboarding_battery_done_unrestricted">Battery use for Dewfall is set to Unrestricted.</string>
     <string name="onboarding_battery_done_not_optimized">Android doesn’t optimize Dewfall’s battery use.</string>
     <string name="onboarding_battery_finish">Finish</string>
+    <!-- The battery step opened from Settings: its back arrow, for screen readers. -->
+    <string name="onboarding_battery_back">Back</string>
 </resources>

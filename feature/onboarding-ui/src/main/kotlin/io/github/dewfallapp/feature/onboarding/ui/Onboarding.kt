@@ -1,10 +1,6 @@
 package io.github.dewfallapp.feature.onboarding.ui
 
-import android.content.ActivityNotFoundException
-import android.content.Context
-import android.content.Intent
 import android.os.Build
-import android.provider.Settings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -14,11 +10,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.core.net.toUri
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import io.github.dewfallapp.feature.onboarding.logic.BatteryPage
 import io.github.dewfallapp.feature.onboarding.logic.OnboardingIntent
 import io.github.dewfallapp.feature.onboarding.logic.OnboardingState
 import io.github.dewfallapp.feature.onboarding.logic.batterySetupFor
@@ -61,36 +55,13 @@ internal fun OnboardingRoute(
             BatteryStepScreen(
                 canRunOvernight = current.canRunOvernight,
                 setup = setup,
-                onOpenSetting = { openFirst(setup.pages) { page -> context.open(page) } },
-                onEnd = { viewModel.dispatch(OnboardingIntent.End) },
+                onOpenSetting = {
+                    openFirst(setup.pages) { page -> context.openBatteryPage(page) }
+                },
+                mode = StepMode.Onboarding(onEnd = { viewModel.dispatch(OnboardingIntent.End) }),
                 modifier = modifier,
             )
         }
         OnboardingState.Ended -> app()
-    }
-}
-
-/**
- * Opens [page] in Android's Settings app, and returns false when the phone has no such page.
- * Neither page needs a permission.
- */
-private fun Context.open(page: BatteryPage): Boolean {
-    val intent =
-        when (page) {
-            BatteryPage.APP_INFO -> {
-                Intent(
-                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                    ("package:$packageName").toUri(),
-                )
-            }
-            BatteryPage.OPTIMIZATION_LIST -> {
-                Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
-            }
-        }
-    return try {
-        startActivity(intent)
-        true
-    } catch (_: ActivityNotFoundException) {
-        false
     }
 }
