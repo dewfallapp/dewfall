@@ -165,21 +165,22 @@ internal constructor(
      * deletes the app's waiting rows whose video left the inbox. It writes no run record and never
      * pauses, so no stop or end of the process pauses the app's downloads. Cancelling it puts its
      * download back to waiting. It ends the night at a download that fails for want of room, since
-     * every later one would fail too. See the background-sync spec.
+     * every later one would fail too, and at one that waits for space under the storage limit.
+     * [report] hears its progress, which nothing shows until #62. See the background-sync spec.
      */
-    suspend fun runForApp(): RunOutcome =
+    suspend fun runForApp(report: RunReport = NO_REPORT): RunOutcome =
         withContext(dispatcher) {
             stopCheck.await()
             var outcome: RunOutcome? = null
             while (outcome == null) {
                 runState.userRunsWaiting.first { it == 0 }
-                outcome = runState.runLock.withLock { appTurn() }
+                outcome = runState.runLock.withLock { appTurn(report) }
             }
             outcome
         }
 
     /** One turn of the app's run under the run lock, or null when it yielded to the user. */
-    private suspend fun appTurn(): RunOutcome? {
+    private suspend fun appTurn(report: RunReport): RunOutcome? {
         runState.mutex.withLock { runState.appRunActive = true }
         var outcome: RunOutcome? = null
         var yielded = false
@@ -188,7 +189,7 @@ internal constructor(
             queue.resetDownloading()
             deleteUnownedFolders()
             log.info("App downloads run started")
-            outcome = appQueue()
+            outcome = appQueue(report)
             yielded = outcome == null
         } finally {
             withContext(NonCancellable) {
@@ -207,12 +208,12 @@ internal constructor(
      * Downloads the app's rows one after another, and returns DONE when none waits, RETRY when one
      * waits for the network or for YouTube or found no room, or null when a run of the user's came.
      */
-    private suspend fun appQueue(): RunOutcome? {
+    private suspend fun appQueue(report: RunReport): RunOutcome? {
         val yieldWhen = runState.userRunsWaiting.filter { it > 0 }.map {}
         var outcome: AppStep = AppStep.NEXT
         while (outcome == AppStep.NEXT) {
-            outcome =
-                if (runState.userRunsWaiting.value > 0) AppStep.YIELD else appDownload(yieldWhen)
+            val userWaits = runState.userRunsWaiting.value > 0
+            outcome = if (userWaits) AppStep.YIELD else appDownload(report, yieldWhen)
         }
         return when (outcome) {
             AppStep.NEXT,
@@ -223,14 +224,14 @@ internal constructor(
     }
 
     /** Removes the app's rows that left the inbox, then claims and downloads the next one. */
-    private suspend fun appDownload(yieldWhen: Flow<Unit>): AppStep {
+    private suspend fun appDownload(report: RunReport, yieldWhen: Flow<Unit>): AppStep {
         val removed = withContext(NonCancellable) { appQueue.removeLeftInbox() }
         if (removed > 0) {
             log.info("App downloads removed", LogField.count("removed", removed))
             deleteUnownedFolders()
         }
         val next = withContext(NonCancellable) { appQueue.claimNextForApp() } ?: return AppStep.DONE
-        return when (downloadOne(next, NO_REPORT, { false }, RunMarks(), yieldWhen)) {
+        return when (downloadOne(next, report, { false }, RunMarks(), yieldWhen)) {
             // A full phone would fail every later row too, so the night ends at it.
             Step.NEXT ->
                 if (appQueue.failure(next.videoId) == DownloadFailure.NO_SPACE) {
@@ -239,6 +240,8 @@ internal constructor(
                     AppStep.NEXT
                 }
             Step.RETRY -> AppStep.RETRY
+            // Under the storage limit, the row waits for space, and the night ends at it.
+            Step.WAIT_FOR_SPACE -> AppStep.RETRY
         }
     }
 
@@ -450,7 +453,7 @@ private enum class AppStep {
     YIELD,
 }
 
-/** The app's own run reports no progress: it shows no notification. */
+/** The app's own run reports no progress by default: it shows no notification until #62. */
 private val NO_REPORT = RunReport {}
 
 /** What a run did, which its cleanup reads. */
