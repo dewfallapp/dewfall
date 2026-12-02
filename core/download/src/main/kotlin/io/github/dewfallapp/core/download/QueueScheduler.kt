@@ -259,8 +259,10 @@ constructor(
         refused: () -> Unit,
     ) {
         // With no user's run in the process, a running row of the user's can only be left over. The
-        // app's own run may be downloading one of its rows, which only it may reset.
-        queue.resetDownloading(appRows = !runState.appRunActive)
+        // app's own run may be downloading one of its rows, which only it may reset. The reset
+        // finishes in the app's scope, so a cancel must not give the lock back before it ends, or
+        // an app's run that starts then could have its claimed row reset.
+        withContext(NonCancellable) { queue.resetDownloading(appRows = !runState.appRunActive) }
         if (!queue.hasQueued()) return
         if (launch()) runState.phase = RunPhase.SCHEDULED else refused()
     }
