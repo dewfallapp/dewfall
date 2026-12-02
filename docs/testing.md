@@ -710,6 +710,7 @@ BatterySettingTest is #296's test. It replaces BatteryModule with a fixed settin
 
 - **From Settings, optimized.** "Battery setting" opens the step: its heading and "Open battery setting" show, "Skip for now" and the navigation bar don't, and the back arrow, "Back", returns to Settings with "Settings" selected.
 - **Unrestricted.** "Dewfall can run overnight" shows, with neither Finish nor "Open battery setting".
+- **Above the mini player.** It plays the fake layer's video from Search YouTube, minimizes it to the mini player, goes back to the inbox and opens the step from Settings. "Open battery setting" ends at or above the mini player's top edge: the top of its row, which the video's title and its close button give, less the row's top padding and the progress line above it, which have no node of their own. It stops the playback service after each test. A real video is the open hand check in [Checking the battery step from Settings by hand](#checking-the-battery-step-from-settings-by-hand).
 
 ### What play from files checks
 
@@ -1051,7 +1052,8 @@ The Settings screen's reducer, ViewModel and screenshot tests, the storage limit
 
 On emulators with Android 10 and the newest Android, with onboarding ended:
 
-- **The row.** Settings shows "Battery setting" with "Lets Dewfall run at night." and a chevron; TalkBack reads it as one item, "Open battery setting", and skips the chevron.
+- **The row.** Settings shows "Battery setting" with "Lets Dewfall run at night." and a chevron. TalkBack reads "Battery setting, Lets Dewfall run at night" as one button whose double-tap action is "Open battery setting", and skips the chevron.
+- **The back arrow.** On the step from Settings, TalkBack reads the back arrow as "Back", a button.
 - **The step.** The row opens the step with the back arrow, no step counter and no navigation bar. "Open battery setting" opens Android's page; follow the steps and come back: the done card shows with no button. Set it back to Optimized and come back: the steps and "Open battery setting" alone show again.
 - **Back.** The back arrow and the back gesture each return to Settings.
 - **With a video.** Minimize a playing video, open the step: the mini player shows under it, and "Open battery setting" sits fully above it.
