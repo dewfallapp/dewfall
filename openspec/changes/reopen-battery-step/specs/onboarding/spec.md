@@ -13,23 +13,23 @@ Onboarding SHALL hold one step, the battery step, with no step counter, and, on 
 While Android optimizes or restricts Dewfall's battery use, the battery step SHALL show a card headed "On the next screen" with numbered steps in the words of the phone's Android version, then the note "On some phones the wording is different.", and below the card the button "Open battery setting", with "Skip for now" under it on the first launch. Opened from Settings, the step SHALL show "Open battery setting" alone.
 
 #### Scenario: Steps on Android 15 or later
-- **WHEN** the battery step shows on Android 15 or later and Dewfall's battery use isn't Unrestricted
+- **WHEN** on the first launch, the battery step shows on Android 15 or later and Dewfall's battery use isn't Unrestricted
 - **THEN** the card lists "Tap App battery usage.", "Tap Allow background usage. Tap the words, not the switch." and "Choose Unrestricted. If it’s greyed out, turn on Allow background usage first.", then the note, above "Open battery setting" and "Skip for now"
 
 #### Scenario: Steps on Android 14
-- **WHEN** the battery step shows on Android 14 and Dewfall's battery use isn't Unrestricted
+- **WHEN** on the first launch, the battery step shows on Android 14 and Dewfall's battery use isn't Unrestricted
 - **THEN** the card lists "Tap App battery usage.", "If you see Allow background usage, tap the words, not the switch." and "Choose Unrestricted. If it’s greyed out, turn on Allow background usage first.", then the note, above the two buttons
 
 #### Scenario: Steps on Android 13
-- **WHEN** the battery step shows on Android 13 and Dewfall's battery use isn't Unrestricted
+- **WHEN** on the first launch, the battery step shows on Android 13 and Dewfall's battery use isn't Unrestricted
 - **THEN** the card lists "Tap App battery usage." and "Choose Unrestricted.", then the note, above the two buttons
 
 #### Scenario: Steps on Android 12
-- **WHEN** the battery step shows on Android 12 or 12L and Dewfall's battery use isn't Unrestricted
+- **WHEN** on the first launch, the battery step shows on Android 12 or 12L and Dewfall's battery use isn't Unrestricted
 - **THEN** the card lists "Tap Battery." and "Choose Unrestricted.", then the note, above the two buttons
 
 #### Scenario: Steps on Android 10 or 11
-- **WHEN** the battery step shows on Android 10 or 11 and Android optimizes or restricts Dewfall's battery use
+- **WHEN** on the first launch, the battery step shows on Android 10 or 11 and Android optimizes or restricts Dewfall's battery use
 - **THEN** the card lists "Tap Not optimized, then All apps.", "Tap Dewfall." and "Choose Don’t optimize, then Done.", then the note, above the two buttons
 
 #### Scenario: Steps opened from Settings

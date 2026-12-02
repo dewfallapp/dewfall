@@ -37,7 +37,7 @@ BatteryStepScreen takes a `mode`: `StepMode.Onboarding(onEnd)`, as today, or `St
 
 ### Settings
 
-SettingsScreen's card gets a third row, a `clickable` Row with `Role.Button` and an `onClickLabel`, "Open", as the Channels screen's rows have one so a screen reader says what the chevron means, merged, "Battery setting" and "Lets Dewfall run at night.", and the `chevron_right` glyph at its end with no content description, as the Channels screen's rows show theirs. `Settings(onOpenBatterySetting)` takes the action; the screen reports it with no intent, because opening a screen changes no state, as AGENTS.md's MVI rule says.
+SettingsScreen's card gets a third row, a `clickable` Row with `Role.Button` and an `onClickLabel`, "Open battery setting", as the Channels screen's rows have their own so a screen reader says what the chevron means, merged, "Battery setting" and "Lets Dewfall run at night.", and the `chevron_right` glyph at its end with no content description, as the Channels screen's rows show theirs. `Settings(onOpenBatterySetting)` takes the action; the screen reports it with no intent, because opening a screen changes no state, as AGENTS.md's MVI rule says.
 
 ### Navigation
 
