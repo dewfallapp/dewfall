@@ -36,6 +36,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -62,7 +63,8 @@ private val ChoiceHeight = 48.dp
 /**
  * The Settings screen, after the design's "Settings" frames: its top bar, then the "Overnight
  * downloads" section with its card, and the storage limit's dialog while [SettingsState.choosing].
- * It is stateless: it shows [state] and reports taps through [onIntent].
+ * It is stateless: it shows [state] and reports taps through [onIntent], and the "Battery setting"
+ * row's tap, which opens another screen and changes no state, through [onOpenBatterySetting].
  *
  * Its background fills the window behind the system bars. Its content sits in one centered column
  * at most ReadableWidth wide, inside the safe drawing area, so nothing is under the system bars,
@@ -73,6 +75,7 @@ private val ChoiceHeight = 48.dp
 internal fun SettingsScreen(
     state: SettingsState,
     onIntent: (SettingsIntent) -> Unit,
+    onOpenBatterySetting: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Surface(modifier = modifier.fillMaxSize()) {
@@ -95,6 +98,7 @@ internal fun SettingsScreen(
                         limit = state.limit,
                         onClick = { onIntent(SettingsIntent.OpenLimit) },
                     )
+                    BatteryRow(onClick = onOpenBatterySetting)
                 }
             }
         }
@@ -194,6 +198,31 @@ private fun LimitRow(limit: StorageLimit?, onClick: () -> Unit) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
+    }
+}
+
+/**
+ * "Battery setting" and its text, with the chevron at its end, which opens the battery step. A
+ * screen reader reads it as one item that can be activated, with its click label, "Open battery
+ * setting", which says what the chevron shows, so the chevron itself is skipped, as on the Channels
+ * screen's rows.
+ */
+@Composable
+private fun BatteryRow(onClick: () -> Unit) {
+    val open = stringResource(R.string.settings_battery_open)
+    SettingRow(
+        modifier = Modifier.clickable(role = Role.Button, onClickLabel = open, onClick = onClick),
+    ) {
+        RowText(
+            title = stringResource(R.string.settings_battery_title),
+            text = stringResource(R.string.settings_battery_text),
+        )
+        Icon(
+            painter = painterResource(DesignR.drawable.ic_chevron_right),
+            contentDescription = open,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.clearAndSetSemantics {},
+        )
     }
 }
 

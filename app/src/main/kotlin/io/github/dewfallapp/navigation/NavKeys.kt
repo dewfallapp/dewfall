@@ -24,6 +24,13 @@ import kotlinx.serialization.encoding.Encoder
 @Serializable data object SettingsKey : NavKey
 
 /**
+ * Onboarding's battery step, opened from Settings' "Battery setting" row. [entryId] is a random
+ * UUID's text, the entry's content key, as SearchKey's is, so a quick reopen during the closing
+ * screen's exit animation gets a new entry, with a new ViewModel.
+ */
+@Serializable data class BatterySettingKey(val entryId: String) : NavKey
+
+/**
  * Search YouTube, which opens from the inbox, the Channels screen and the Downloads screen.
  * [entryId] is a random UUID's text, made when the key is created, and the entry's content key, as
  * PlayerKey's is, so a quick reopen during the closing screen's exit animation gets a new entry,

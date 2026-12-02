@@ -554,7 +554,7 @@ Record the sets again:
 
 ## Emulator tests
 
-Emulator tests are the [slow tests](#slow-tests). They run the app on an emulator or a phone, and live in app/src/androidTest/. Today there are twenty-five: SearchThenPlayTest (#46), TryAgainOfflineTest (#212), VideoScreenBackgroundTest (#211), FullscreenClearOfBarsTest (#218), ChannelSubscribeTest (#47), ResumeTest (#50), ChannelInitialTest (#213), SearchChannelTest (#222), ListEndAfterVideoTest (#241), InboxFromChannelTest (#49), ChannelsNavigationTest (#115), NavigationBarLargeFontTest (#115), TakeoutImportTest (#51), InboxCheckTest (#52), ImageLoaderTest (#176), DownloadTest (#54), DownloadButtonsTest (#54), WaitingChipTest (#268), DownloadsScreenTest (#55), PlayFromFilesTest (#56), DownloadThenPlayOfflineTest (#58), OnboardingTest (#66), SavedThumbnailTest (#256), ChannelPictureTest (#297) and SettingsTest (#63). Onboarding has ended in every test but OnboardingTest, through TestSettingsModule. So the app opens on the inbox, and every test that searches first taps the inbox's search button through `openSearchFromInbox` in OpenSearch.kt, which finds it by its content description, "Search YouTube". ChannelInitialTest and ChannelPictureTest are the ones that start no screen. ChannelInitialTest calls a function of the app in the app's process, on the device's own Android. The database's DAO tests run on an emulator too, from core/database/src/androidTest/, as [Database tests](#database-tests) explains.
+Emulator tests are the [slow tests](#slow-tests). They run the app on an emulator or a phone, and live in app/src/androidTest/. Today there are twenty-six: SearchThenPlayTest (#46), TryAgainOfflineTest (#212), VideoScreenBackgroundTest (#211), FullscreenClearOfBarsTest (#218), ChannelSubscribeTest (#47), ResumeTest (#50), ChannelInitialTest (#213), SearchChannelTest (#222), ListEndAfterVideoTest (#241), InboxFromChannelTest (#49), ChannelsNavigationTest (#115), NavigationBarLargeFontTest (#115), TakeoutImportTest (#51), InboxCheckTest (#52), ImageLoaderTest (#176), DownloadTest (#54), DownloadButtonsTest (#54), WaitingChipTest (#268), DownloadsScreenTest (#55), PlayFromFilesTest (#56), DownloadThenPlayOfflineTest (#58), OnboardingTest (#66), SavedThumbnailTest (#256), ChannelPictureTest (#297), SettingsTest (#63) and BatterySettingTest (#296). Onboarding has ended in every test but OnboardingTest, through TestSettingsModule. So the app opens on the inbox, and every test that searches first taps the inbox's search button through `openSearchFromInbox` in OpenSearch.kt, which finds it by its content description, "Search YouTube". ChannelInitialTest and ChannelPictureTest are the ones that start no screen. ChannelInitialTest calls a function of the app in the app's process, on the device's own Android. The database's DAO tests run on an emulator too, from core/database/src/androidTest/, as [Database tests](#database-tests) explains.
 
 ### What search then play checks
 
@@ -703,6 +703,14 @@ SettingsTest is #63's test. It runs the real StorageLimitRepository on TestSetti
 - **The Wi-Fi row and back.** The Wi-Fi row has no click action, and the back gesture on Settings shows the inbox, with "Inbox" selected.
 
 The engine's side of the limit, which no download of the app's own reaches until #60, runs in the JVM tests StorageLimitRunTest and FormatWriterTest, and the TalkBack reading and a save that fails are checked by hand, as [Checking Settings and the storage limit by hand](#checking-settings-and-the-storage-limit-by-hand) lists.
+
+### What battery setting checks
+
+BatterySettingTest is #296's test. It replaces BatteryModule with a fixed setting through `@BindValue`, as OnboardingTest does, and onboarding has ended through TestSettingsModule.
+
+- **From Settings, optimized.** "Battery setting" opens the step: its heading and "Open battery setting" show, "Skip for now" and the navigation bar don't, and the back arrow, "Back", returns to Settings with "Settings" selected.
+- **Unrestricted.** "Dewfall can run overnight" shows, with neither Finish nor "Open battery setting".
+- **Above the mini player.** It plays the fake layer's video from Search YouTube, minimizes it to the mini player, goes back to the inbox and opens the step from Settings. "Open battery setting" ends at or above the mini player's top edge: the top of its row, which the video's title and its close button give, less the row's top padding and the progress line above it, which have no node of their own. It stops the playback service after each test. A real video is the hand check in [Checking the battery step from Settings by hand](#checking-the-battery-step-from-settings-by-hand).
 
 ### What play from files checks
 
@@ -925,7 +933,7 @@ The search reducer, ViewModel and screenshot tests cover the channel rows' decis
 
 The Channels screen's reducer, ViewModel and screenshot tests cover its rules and its look, the DAO tests its read, and ChannelsNavigationTest and NavigationBarLargeFontTest the navigation bar on an emulator. A change to the Channels screen, its read or the navigation bar gets these checks too, on emulators with Android 10 (API 29) and the newest Android. Install a debug build with `./gradlew :app:installDebug`.
 
-- **The bar.** The bar shows "Inbox", "Channels", "Downloads" and "Settings" on the inbox, the Channels, Downloads and Settings screens and channel pages, and hides on Search YouTube and the video screen. Check its colors in light, dark and dynamic color: the bar's background is the surface container color, the selected destination has its filled glyph on the indicator pill with its label in the strong text color, and the other destinations have their outlined glyphs and labels in the weaker text color. At the largest font size the bar grows and no label is cut off.
+- **The bar.** The bar shows "Inbox", "Channels", "Downloads" and "Settings" on the inbox, the Channels, Downloads and Settings screens and channel pages, and hides on Search YouTube, the battery step opened from Settings and the video screen. Check its colors in light, dark and dynamic color: the bar's background is the surface container color, the selected destination has its filled glyph on the indicator pill with its label in the strong text color, and the other destinations have their outlined glyphs and labels in the weaker text color. At the largest font size the bar grows and no label is cut off.
 - **The list.** With a few subscriptions, including one with an accented name, the Channels screen shows the count, the channels by name with the accented one among its plain letter, and "Last upload ..." for each channel whose videos were saved. A channel subscribed to with no saved video, such as from an import, has no such line. The line comes from saved videos only, so it can be older than the channel's real last upload until a refresh saves its uploads again; that is expected.
 - **Taps.** Tap a row: its channel page opens, with "Channels" selected. Tap "Inbox", then "Channels": the same page. Tap "Channels" on it: the list. Tap a row twice quickly: one page opens.
 - **Back.** The back gesture on the Channels screen shows the inbox, and on the inbox it leaves the app.
@@ -1039,6 +1047,19 @@ The Settings screen's reducer, ViewModel and screenshot tests, the storage limit
 - **TalkBack.** The Wi-Fi row reads as one item with no action; "Storage limit" as one item with its text and limit that can be activated; the dialog's choices as a radio group with the chosen one selected; the card as "Offline storage" and the space "of" the limit "used", with "Raise limit" its own control.
 - **Layout.** Light, dark, dynamic color, the largest font size, with the dialog open too, because the screenshot tests draw the dialog's body without its window and its scrim, and a tablet-sized window: everything shows and scrolls above the mini player and the navigation bar.
 - **The log.** `adb logcat` shows "Storage limit changed" once for each choice, and never a limit.
+
+## Checking the battery step from Settings by hand
+
+On emulators with Android 10 and the newest Android, with onboarding ended:
+
+- **The row.** Settings shows "Battery setting" with "Lets Dewfall run at night." and a chevron. TalkBack reads "Battery setting, Lets Dewfall run at night" as one button whose double-tap action is "Open battery setting", and skips the chevron.
+- **The back arrow.** On the step from Settings, TalkBack reads the back arrow as "Back", a button.
+- **The step.** The row opens the step with the back arrow, no step counter and no navigation bar. "Open battery setting" opens Android's page; follow the steps and come back: the done card shows with no button. Set it back to Optimized and come back: the steps and "Open battery setting" alone show again.
+- **Back.** The back arrow and the back gesture each return to Settings.
+- **With a video.** Minimize a playing video, open the step: the mini player shows under it, and "Open battery setting" sits fully above it.
+- **Layout.** Light, dark, the largest font size: the text scrolls and the button stays in reach.
+
+The Android 17 AVD, Dewfall_Pixel_6_API_37 (`system-images;android-37.0;google_apis;arm64-v8a`, revision 7), has TalkBack, as `adb shell pm list packages` showed com.google.android.marvin.talkback on December 2, 2026. With it on, the Tab key moves its focus (`adb shell input keyboard keyevent KEYCODE_TAB`; a tap from `adb shell input tap` goes past TalkBack to the app), and "Display speech output" in TalkBack's settings shows what it says. Turn both off afterwards.
 
 ## The pre-push gate
 

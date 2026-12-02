@@ -22,7 +22,7 @@ private fun Preview(sdkInt: Int, canRunOvernight: Boolean?, dynamicColor: Boolea
             canRunOvernight = canRunOvernight,
             setup = batterySetupFor(sdkInt),
             onOpenSetting = {},
-            onEnd = {},
+            mode = StepMode.Onboarding(onEnd = {}),
         )
     }
 }

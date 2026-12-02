@@ -56,11 +56,12 @@ private val CheckGap = 24.dp
 
 /**
  * The battery step, after the design's "Onboarding 4, battery setup" and "Flow 1: battery setting
- * done" frames, without their step counter and back arrow, because it is onboarding's only step. It
- * is stateless: [canRunOvernight] is null before the first read of the battery setting, when it
- * shows only its heading and text, false when it shows [setup]'s steps with "Open battery setting"
- * ([onOpenSetting]) and "Skip for now" ([onEnd]), and true when it shows the done card with Finish
- * ([onEnd]).
+ * done" frames, without their step counter, because it is onboarding's only step. It is stateless:
+ * [canRunOvernight] is null before the first read of the battery setting, when it shows only its
+ * heading and text, false when it shows [setup]'s steps with "Open battery setting"
+ * ([onOpenSetting]), and true when it shows the done card. On the first launch, [mode] adds "Skip
+ * for now" under the steps and Finish under the done card, and no back arrow; opened from Settings,
+ * it adds the frame's back arrow at its top left and no other button.
  *
  * Its background fills the window behind the system bars. Its content sits inside the safe drawing
  * area, in one column at most [ReadableWidth] wide. The text scrolls, and the buttons stay at the
@@ -71,7 +72,7 @@ internal fun BatteryStepScreen(
     canRunOvernight: Boolean?,
     setup: BatterySetup,
     onOpenSetting: () -> Unit,
-    onEnd: () -> Unit,
+    mode: StepMode,
     modifier: Modifier = Modifier,
 ) {
     Surface(modifier = modifier.fillMaxSize()) {
@@ -80,11 +81,17 @@ internal fun BatteryStepScreen(
             contentAlignment = Alignment.TopCenter,
         ) {
             Column(modifier = Modifier.widthIn(max = ReadableWidth).fillMaxWidth()) {
+                if (mode is StepMode.FromSettings) BackRow(onBack = mode.onBack)
                 Explanation(canRunOvernight, setup)
                 when (canRunOvernight) {
                     null -> Unit
-                    false -> StepsButtons(onOpenSetting = onOpenSetting, onSkip = onEnd)
-                    true -> FinishButton(onFinish = onEnd)
+                    false -> {
+                        StepsButtons(
+                            onOpenSetting = onOpenSetting,
+                            onSkip = (mode as? StepMode.Onboarding)?.onEnd,
+                        )
+                    }
+                    true -> if (mode is StepMode.Onboarding) FinishButton(onFinish = mode.onEnd)
                 }
             }
         }
@@ -212,9 +219,9 @@ private fun DoneCard(line: DoneLine) {
     }
 }
 
-/** "Open battery setting" with its glyph, and "Skip for now" under it. */
+/** "Open battery setting" with its glyph, and "Skip for now" under it when there is [onSkip]. */
 @Composable
-private fun StepsButtons(onOpenSetting: () -> Unit, onSkip: () -> Unit) {
+private fun StepsButtons(onOpenSetting: () -> Unit, onSkip: (() -> Unit)?) {
     BottomArea {
         Button(
             onClick = onOpenSetting,
@@ -234,14 +241,16 @@ private fun StepsButtons(onOpenSetting: () -> Unit, onSkip: () -> Unit) {
                 modifier = Modifier.padding(start = ButtonDefaults.IconSpacing),
             )
         }
-        TextButton(
-            onClick = onSkip,
-            modifier = Modifier.fillMaxWidth().heightIn(min = BottomButtonHeight),
-        ) {
-            Text(
-                text = stringResource(R.string.onboarding_battery_skip),
-                style = MaterialTheme.typography.titleMedium,
-            )
+        if (onSkip != null) {
+            TextButton(
+                onClick = onSkip,
+                modifier = Modifier.fillMaxWidth().heightIn(min = BottomButtonHeight),
+            ) {
+                Text(
+                    text = stringResource(R.string.onboarding_battery_skip),
+                    style = MaterialTheme.typography.titleMedium,
+                )
+            }
         }
     }
 }
