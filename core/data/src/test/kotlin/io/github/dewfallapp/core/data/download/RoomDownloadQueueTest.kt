@@ -1,20 +1,49 @@
 package io.github.dewfallapp.core.data.download
 
 import io.github.dewfallapp.core.data.database.FixedClock
+import io.github.dewfallapp.core.database.AppDownloadDao
 import io.github.dewfallapp.core.database.DownloadEntity
+import io.github.dewfallapp.core.database.DownloadHistoryEntity
 import io.github.dewfallapp.core.database.DownloadQueueDao
 import io.github.dewfallapp.core.database.DownloadState
+import io.github.dewfallapp.core.database.VideoEntity
 import io.github.dewfallapp.core.model.DownloadFailure
 import io.github.dewfallapp.core.model.Thumbnail
 import io.github.dewfallapp.core.model.VideoId
+import io.github.dewfallapp.core.model.VideoKind
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import kotlin.time.Instant
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.test.runTest
 
 private val NOW = Instant.parse("2026-11-26T12:00:00Z")
+
+/** Names folders folder-1, folder-2 and on, as the random names would be. */
+private class Folders : FolderNames {
+    private var count = 0
+
+    override fun next() = "folder-${++count}"
+}
+
+/** A saved video of the inbox, published at [published]. */
+private fun video(id: String, published: Instant?) =
+    VideoEntity(
+        id = id,
+        channelId = "UCaaaaaaaaaaaaaaaaaaaaaa",
+        channelName = "Kettle and Crumb",
+        title = "A video",
+        durationMs = 600_000,
+        publishedAt = published,
+        publishedApproximate = false,
+        kind = VideoKind.VIDEO,
+        thumbnails = THUMBNAILS,
+        firstSeenAt = NOW,
+        listingNumber = 1,
+        listPosition = 0,
+    )
 
 /** Made-up thumbnail links, never real ones. */
 private val THUMBNAILS =
@@ -77,9 +106,62 @@ private class FakeDownloadQueueDao(
     override suspend fun finish(videoId: String, bytes: Long, now: Instant) = error("Not used")
 }
 
+/**
+ * Answers claimNextForApp with [next], appCandidates with [candidates] and failureOf with
+ * [failure], and records the writes.
+ */
+private class FakeAppDownloadDao(
+    private val next: DownloadEntity? = null,
+    private val candidates: List<VideoEntity> = emptyList(),
+    private val failure: DownloadFailure? = null,
+) : AppDownloadDao() {
+    val calls = mutableListOf<String>()
+    var queued: List<DownloadEntity> = emptyList()
+
+    override suspend fun claimNextForApp(now: Instant) = next
+
+    override suspend fun appCandidates(video: VideoKind): List<VideoEntity> {
+        calls += "candidates $video"
+        return candidates
+    }
+
+    override suspend fun queueForApp(rows: List<DownloadEntity>): Int {
+        queued = rows
+        return rows.size
+    }
+
+    override suspend fun removeLeftInbox(video: VideoKind): Int {
+        calls += "removeLeftInbox $video"
+        return 2
+    }
+
+    override suspend fun failureOf(videoId: String) = failure
+
+    override suspend fun resetUserDownloading(now: Instant): Int {
+        calls += "resetUser $now"
+        return 1
+    }
+
+    override suspend fun pauseQueued(now: Instant): Int {
+        calls += "pauseQueued $now"
+        return 1
+    }
+
+    override suspend fun nextAppWaiting() = error("Not used")
+
+    override suspend fun markAppDownloading(videoId: String, now: Instant) = error("Not used")
+
+    override suspend fun insertAppRows(rows: List<DownloadEntity>) = error("Not used")
+
+    override suspend fun insertHistory(rows: List<DownloadHistoryEntity>) = error("Not used")
+}
+
 class RoomDownloadQueueTest {
     private fun queue(dao: FakeDownloadQueueDao, scope: CoroutineScope) =
-        RoomDownloadQueue(dao, FakeDownloadDao(), FixedClock(NOW), scope)
+        RoomDownloadQueue(dao, FakeDownloadDao(), FakeAppDownloadDao(), FixedClock(NOW), scope)
+
+    private fun appQueue(dao: FakeAppDownloadDao, scope: CoroutineScope) =
+        RoomAppDownloadQueue(dao, FixedClock(NOW), Folders(), scope)
 
     @Test
     fun `a claimed row with a video and an audio format keeps both, with the track`() = runTest {
@@ -182,4 +264,74 @@ class RoomDownloadQueueTest {
         assertEquals(false, idle.hasQueued())
         assertEquals(false, idle.hasDownloading())
     }
+
+    @Test
+    fun `the app's queueing builds waiting rows of its own, each with a new folder`() = runTest {
+        val published = Instant.parse("2026-11-25T08:00:00Z")
+        val dao =
+            FakeAppDownloadDao(
+                candidates = listOf(video("bbbbbbbbbbb", published), video("ccccccccccc", null)),
+            )
+
+        val queued = appQueue(dao, backgroundScope).queueForApp()
+
+        assertEquals(2, queued)
+        assertEquals(listOf("candidates VIDEO"), dao.calls)
+        val (first, second) = dao.queued
+        assertEquals("bbbbbbbbbbb", first.videoId)
+        assertEquals("folder-1", first.folder)
+        assertEquals("ccccccccccc", second.videoId)
+        assertEquals("folder-2", second.folder)
+        for (row in dao.queued) {
+            assertTrue(row.byApp)
+            assertEquals(DownloadState.WAITING, row.state)
+            assertEquals(NOW, row.requestedAt)
+            assertEquals(THUMBNAILS, row.thumbnails)
+            assertEquals("Kettle and Crumb", row.channelName)
+            assertEquals(0, row.downloadedBytes)
+        }
+        assertEquals(published, first.publishedAt)
+    }
+
+    @Test
+    fun `with nothing new the app's queueing writes nothing`() = runTest {
+        val dao = FakeAppDownloadDao()
+
+        assertEquals(0, appQueue(dao, backgroundScope).queueForApp())
+        assertEquals(emptyList(), dao.queued)
+    }
+
+    @Test
+    fun `the app's claim keeps the mark, and the reads come through`() = runTest {
+        val dao =
+            FakeAppDownloadDao(
+                next = row(state = DownloadState.DOWNLOADING).copy(byApp = true),
+                failure = DownloadFailure.NO_SPACE,
+            )
+        val queue = appQueue(dao, backgroundScope)
+
+        assertTrue(queue.claimNextForApp()!!.byApp)
+        assertEquals(2, queue.removeLeftInbox())
+        assertEquals(DownloadFailure.NO_SPACE, queue.failure(VideoId("aaaaaaaaaaa")))
+        assertEquals(listOf("removeLeftInbox VIDEO"), dao.calls)
+    }
+
+    @Test
+    fun `the reset leaves the app's rows when asked, and a Stop pauses only the user's`() =
+        runTest {
+            val appDao = FakeAppDownloadDao()
+            val queue =
+                RoomDownloadQueue(
+                    FakeDownloadQueueDao(),
+                    FakeDownloadDao(),
+                    appDao,
+                    FixedClock(NOW),
+                    backgroundScope,
+                )
+
+            queue.resetDownloading(appRows = false)
+            queue.pauseQueued()
+
+            assertEquals(listOf("resetUser $NOW", "pauseQueued $NOW"), appDao.calls)
+        }
 }

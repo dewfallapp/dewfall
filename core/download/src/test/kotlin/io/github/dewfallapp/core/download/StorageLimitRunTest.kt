@@ -40,7 +40,7 @@ internal class StorageLimitRunTest : RunnerFixture() {
         room = whole
         waiting(FIRST, byApp = true)
 
-        assertEquals(RunOutcome.DONE, run())
+        assertEquals(RunOutcome.DONE, runApp())
 
         assertEquals(QueueState.DOWNLOADED, queue.row(FIRST).state)
     }
@@ -52,7 +52,8 @@ internal class StorageLimitRunTest : RunnerFixture() {
             waiting(FIRST, byApp = true)
             waiting(SECOND, byApp = true)
 
-            assertEquals(RunOutcome.DONE, run())
+            // The app's run ends the night at a download that waits for space.
+            assertEquals(RunOutcome.RETRY, runApp())
 
             assertEquals(QueueState.WAITING, queue.row(FIRST).state)
             assertEquals(0, queue.row(FIRST).youtubeTries)
@@ -79,7 +80,7 @@ internal class StorageLimitRunTest : RunnerFixture() {
         room = videoBytes + audioBytes + MAX_IMAGE_BYTES - 1
         waiting(FIRST, byApp = true)
 
-        run()
+        runApp()
 
         assertEquals(QueueState.WAITING, queue.row(FIRST).state)
         assertEquals(listOf(audioBytes + MAX_IMAGE_BYTES), reserves)
@@ -90,7 +91,7 @@ internal class StorageLimitRunTest : RunnerFixture() {
         room = whole
         waiting(FIRST, byApp = true)
 
-        runner().run { progress ->
+        runner().runForApp { progress ->
             reports += progress
             if (progress.downloadedBytes >= videoBytes) room = videoBytes
         }
@@ -107,7 +108,7 @@ internal class StorageLimitRunTest : RunnerFixture() {
             room = whole
             waiting(FIRST, byApp = true)
 
-            runner().run { progress ->
+            runner().runForApp { progress ->
                 reports += progress
                 if (progress.downloadedBytes >= RANGE) room = 0
             }
@@ -123,7 +124,7 @@ internal class StorageLimitRunTest : RunnerFixture() {
         room = audioBytes + MAX_IMAGE_BYTES + RANGE + RANGE / 2
         waiting(FIRST, byApp = true)
 
-        run()
+        runApp()
 
         assertEquals(QueueState.WAITING, queue.row(FIRST).state)
         assertEquals(RANGE, videoPart().length())
@@ -150,7 +151,7 @@ internal class StorageLimitRunTest : RunnerFixture() {
         videoPart().writeBytes(video.copyOf(RANGE.toInt()))
         room = whole
 
-        run()
+        runApp()
 
         assertEquals(RANGE + audioBytes + MAX_IMAGE_BYTES, reserves.first())
         assertEquals(QueueState.DOWNLOADED, queue.row(FIRST).state)
@@ -161,7 +162,7 @@ internal class StorageLimitRunTest : RunnerFixture() {
         queue.add(FakeRow(FIRST, FIRST.value + "-folder", youtubeTries = 2, byApp = true))
         room = whole - 1
 
-        run()
+        runApp()
 
         assertEquals(QueueState.WAITING, queue.row(FIRST).state)
         assertEquals(2, queue.row(FIRST).youtubeTries)
@@ -173,14 +174,14 @@ internal class StorageLimitRunTest : RunnerFixture() {
         routed = media(1, video = media)
         room = whole
         waiting(FIRST, byApp = true)
-        runner().run { progress ->
+        runner().runForApp { progress ->
             reports += progress
             if (progress.downloadedBytes >= RANGE) room = 0
         }
         assertEquals(RANGE, videoPart().length())
 
         room = whole
-        assertEquals(RunOutcome.DONE, run())
+        assertEquals(RunOutcome.DONE, runApp())
 
         assertEquals(QueueState.DOWNLOADED, queue.row(FIRST).state)
         assertEquals("bytes=$RANGE-${2 * RANGE - 1}", media.ranges[1])
@@ -210,7 +211,7 @@ internal class StorageLimitRunTest : RunnerFixture() {
         audioFile().writeBytes(audio)
         unreadable = true
 
-        run()
+        runApp()
 
         assertEquals(QueueState.WAITING, queue.row(FIRST).state)
         assertFalse(thumbnail(FIRST).exists())
@@ -226,7 +227,7 @@ internal class StorageLimitRunTest : RunnerFixture() {
         room = audioBytes + MAX_IMAGE_BYTES + RANGE + RANGE / 2
         waiting(FIRST, byApp = true)
 
-        run()
+        runApp()
 
         assertEquals(QueueState.WAITING, queue.row(FIRST).state)
         assertEquals(RANGE + RANGE / 2, videoPart().length())
@@ -239,7 +240,7 @@ internal class StorageLimitRunTest : RunnerFixture() {
             room = whole
             waiting(FIRST, thumbnails = THUMBNAILS, byApp = true)
 
-            runner().run { progress ->
+            runner().runForApp { progress ->
                 reports += progress
                 // The user lowers the limit to the files alone as the last range ends.
                 if (progress.downloadedBytes >= videoBytes + audioBytes) {
@@ -259,7 +260,7 @@ internal class StorageLimitRunTest : RunnerFixture() {
         room = whole
         waiting(FIRST, thumbnails = THUMBNAILS, byApp = true)
 
-        runner().run { progress ->
+        runner().runForApp { progress ->
             reports += progress
             if (progress.downloadedBytes >= videoBytes + audioBytes) unreadable = true
         }
@@ -273,7 +274,7 @@ internal class StorageLimitRunTest : RunnerFixture() {
         room = whole
         waiting(FIRST, thumbnails = THUMBNAILS, byApp = true)
 
-        run()
+        runApp()
 
         assertEquals(QueueState.DOWNLOADED, queue.row(FIRST).state)
         assertTrue(thumbnail(FIRST).exists())

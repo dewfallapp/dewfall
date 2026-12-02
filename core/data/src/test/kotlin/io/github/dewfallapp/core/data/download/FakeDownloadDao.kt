@@ -3,6 +3,7 @@ package io.github.dewfallapp.core.data.download
 import io.github.dewfallapp.core.database.DownloadDao
 import io.github.dewfallapp.core.database.DownloadEntity
 import io.github.dewfallapp.core.database.DownloadFolderDao
+import io.github.dewfallapp.core.database.DownloadHistoryEntity
 import io.github.dewfallapp.core.database.DownloadState
 import io.github.dewfallapp.core.model.DownloadFailure
 import io.github.dewfallapp.core.model.VideoKind
@@ -113,7 +114,7 @@ internal class FakeDownloadDao(
 
     override suspend fun insertIfAbsent(download: DownloadEntity) = error("Not used")
 
-    override suspend fun requeue(videoId: String, now: Instant) = error("Not used")
+    override suspend fun insertHistory(history: DownloadHistoryEntity) = error("Not used")
 
-    override suspend fun pauseQueued(now: Instant) = error("Not used")
+    override suspend fun requeue(videoId: String, now: Instant) = error("Not used")
 }

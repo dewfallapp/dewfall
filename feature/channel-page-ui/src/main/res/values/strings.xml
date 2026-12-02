@@ -5,12 +5,12 @@
     <string name="channel_page_more">More</string>
     <string name="channel_page_less">Less</string>
 
-    <!-- The subscription card. Until overnight downloads exist (Phase 7, #60), it speaks of the inbox. -->
+    <!-- The subscription card, with the design's words now that new videos download overnight (#60). -->
     <string name="channel_page_subscribed">Subscribed</string>
-    <string name="channel_page_subscribed_body">New videos show in your inbox.</string>
+    <string name="channel_page_subscribed_body">New videos download overnight while your phone charges.</string>
     <string name="channel_page_unsubscribe">Unsubscribe</string>
     <string name="channel_page_not_subscribed">Not subscribed</string>
-    <string name="channel_page_not_subscribed_body">Subscribe to see this channel\'s new videos in your inbox.</string>
+    <string name="channel_page_not_subscribed_body">Subscribe and this channel\'s new videos download overnight with the rest.</string>
     <string name="channel_page_subscribe">Subscribe</string>
     <!-- What a screen reader says for the card's state, and again when it changes. %1$s is the channel's name. -->
     <string name="channel_page_subscribed_to">Subscribed to %1$s</string>

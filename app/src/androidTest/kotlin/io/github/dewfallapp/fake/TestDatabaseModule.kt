@@ -10,6 +10,7 @@ import dagger.hilt.components.SingletonComponent
 import dagger.hilt.testing.TestInstallIn
 import io.github.dewfallapp.core.data.database.ApplicationScope
 import io.github.dewfallapp.core.data.database.DatabaseModule
+import io.github.dewfallapp.core.database.AppDownloadDao
 import io.github.dewfallapp.core.database.ChannelDao
 import io.github.dewfallapp.core.database.DewfallDatabase
 import io.github.dewfallapp.core.database.DownloadDao
@@ -61,6 +62,9 @@ object TestDatabaseModule {
 
     @Provides
     fun provideKeptVideoDao(database: DewfallDatabase): KeptVideoDao = database.keptVideoDao()
+
+    @Provides
+    fun provideAppDownloadDao(database: DewfallDatabase): AppDownloadDao = database.appDownloadDao()
 
     @Provides fun provideClock(): Clock = Clock.System
 

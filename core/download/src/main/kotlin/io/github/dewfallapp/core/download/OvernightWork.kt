@@ -11,16 +11,26 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import dagger.hilt.android.qualifiers.ApplicationContext
 import io.github.dewfallapp.core.data.database.ApplicationScope
+import io.github.dewfallapp.core.data.download.AppDownloadQueue
+import io.github.dewfallapp.core.data.subscriptions.CheckOutcome
 import io.github.dewfallapp.core.data.subscriptions.UploadsChecker
 import io.github.dewfallapp.core.logging.LogField
 import io.github.dewfallapp.core.logging.Logger
+import java.io.File
+import java.io.IOException
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
+import kotlin.time.Clock
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.hours
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * The unique name of the overnight work in WorkManager. A later version that drops it cancels it.
@@ -105,39 +115,174 @@ internal constructor(
     }
 }
 
+/** The app's own downloads, as the overnight work runs them. A seam for the worker's tests. */
+internal interface AppDownloads {
+    /** Queues the inbox's videos that never had a download, and returns how many. */
+    suspend fun queue(): Int
+
+    /** Runs the app's own downloads, as [DownloadRunner.runForApp] does. */
+    suspend fun run(): RunOutcome
+}
+
+/** [AppDownloads] over the queue and the runner. */
+internal class QueueAppDownloads
+@Inject
+constructor(private val queue: AppDownloadQueue, private val runner: DownloadRunner) :
+    AppDownloads {
+    override suspend fun queue(): Int = queue.queueForApp()
+
+    override suspend fun run(): RunOutcome = runner.runForApp()
+}
+
 /**
- * The overnight work's WorkManager worker. It runs the check for new videos for the background, and
- * WorkManager stops it when the phone is unplugged or leaves the unmetered network, which cancels
- * the check. It is a plain job, with no foreground service and no notification. See ADR 0012.
+ * When the overnight work's own check last ended and queued its videos, so a run that Android ended
+ * during the downloads goes straight back to them. A seam for the worker's tests.
+ */
+internal interface CheckEnded {
+    /** Whether the work's check ended less than [OVERNIGHT_INTERVAL] ago, and not in the future. */
+    suspend fun isRecent(): Boolean
+
+    /** Records that the work's check and its queueing ended now. */
+    suspend fun mark()
+}
+
+/**
+ * [CheckEnded] as the time in milliseconds in the file `overnight-check-ended` in noBackupFilesDir,
+ * which backups and transfers leave out. A file that can't be read or written counts as no check,
+ * which costs one more check and queueing, and queues no video twice. It holds no user data.
+ */
+internal class FileCheckEnded
+@Inject
+constructor(
+    @ApplicationContext context: Context,
+    private val clock: Clock,
+    @DownloadDispatcher private val dispatcher: CoroutineDispatcher,
+    logger: Logger,
+) : CheckEnded {
+    private val file = File(context.noBackupFilesDir, "overnight-check-ended")
+    private val log = logger.withTag("Overnight")
+
+    override suspend fun isRecent(): Boolean =
+        withContext(dispatcher) {
+            val ended =
+                try {
+                    if (file.exists()) file.readText().trim().toLongOrNull() else null
+                } catch (_: IOException) {
+                    log.warn("Overnight check time not read")
+                    null
+                }
+            ended != null && isRecentCheck(ended, clock.now().toEpochMilliseconds())
+        }
+
+    override suspend fun mark() {
+        withContext(dispatcher) {
+            try {
+                file.writeText(clock.now().toEpochMilliseconds().toString())
+            } catch (_: IOException) {
+                log.warn("Overnight check time not written")
+            }
+        }
+    }
+}
+
+/**
+ * Whether a check that ended at [endedMillis] belongs to the period of [nowMillis]: less than
+ * [OVERNIGHT_INTERVAL] before it. A new period starts 12 hours or more after a run that succeeded,
+ * which came after its check. A time after [nowMillis], after a change of the clock, counts as no
+ * check.
+ */
+internal fun isRecentCheck(endedMillis: Long, nowMillis: Long): Boolean =
+    endedMillis <= nowMillis && nowMillis - endedMillis < OVERNIGHT_INTERVAL.inWholeMilliseconds
+
+/**
+ * The overnight work's WorkManager worker. It runs the check for new videos for the background,
+ * queues the inbox's videos that never had a download, and downloads them, and WorkManager stops it
+ * when the phone is unplugged or leaves the unmetered network, which cancels what runs. It is a
+ * plain job, with no foreground service and no notification. See ADR 0012.
  */
 internal class OvernightWorker(
     context: Context,
     params: WorkerParameters,
     private val checker: UploadsChecker,
+    private val downloads: AppDownloads,
+    private val checkEnded: CheckEnded,
     logger: Logger,
 ) : CoroutineWorker(context, params) {
     private val log = logger.withTag("Overnight")
 
-    override suspend fun doWork(): Result = overnightRun(checker, log)
+    override suspend fun doWork(): Result = overnightRun(checker, downloads, checkEnded, log)
 }
 
 /**
- * Runs the check, and logs how it ended. Every end is a success, so a check that failed waits for
- * the next period, as the background-sync spec says, until #61 adds retries. A cancel, when
- * WorkManager stops the worker, is thrown on, so WorkManager runs the work again once its
- * constraints hold. Nothing else escapes it.
+ * Runs the check, unless the work's own check already ended in this period, then queues the inbox's
+ * videos that never had a download, only after a check that ran and ended, and runs the app's own
+ * downloads. Every end is a success, so the next period starts 12 hours later, as the
+ * background-sync spec says, until #61 adds retries. A cancel, when WorkManager stops the worker,
+ * is thrown on, so WorkManager runs the work again once its constraints hold, and that run goes
+ * straight to the downloads. Nothing else escapes it. See the background-sync spec.
+ */
+internal suspend fun overnightRun(
+    checker: UploadsChecker,
+    downloads: AppDownloads,
+    checkEnded: CheckEnded,
+    log: Logger,
+): ListenableWorker.Result {
+    if (!checkEnded.isRecent()) {
+        checkThenQueue(checker, downloads, checkEnded, log)
+    }
+    runDownloads(downloads, log)
+    return ListenableWorker.Result.success()
+}
+
+/**
+ * Runs the check, and when it ended, however it ended, but not by a stop, queues the inbox's videos
+ * and records the time, both under NonCancellable, so a stop can't fall between them.
  */
 @Suppress("TooGenericExceptionCaught")
-internal suspend fun overnightRun(checker: UploadsChecker, log: Logger): ListenableWorker.Result {
+private suspend fun checkThenQueue(
+    checker: UploadsChecker,
+    downloads: AppDownloads,
+    checkEnded: CheckEnded,
+    log: Logger,
+) {
     log.info("Background check started")
+    val ended =
+        try {
+            val outcome = checker.runInBackground()
+            log.info("Background check ended", LogField.state("outcome", outcome))
+            // A check that was stopped didn't end, so it queues nothing; its caller's cancel is
+            // thrown on here, and a stop while the run goes on leaves the queueing to the next run.
+            if (outcome == CheckOutcome.STOPPED) currentCoroutineContext().ensureActive()
+            outcome != CheckOutcome.STOPPED
+        } catch (e: CancellationException) {
+            log.info("Background check stopped")
+            throw e
+        } catch (e: Exception) {
+            log.warn("Background check failed", error = e)
+            true
+        }
+    if (!ended) return
+    withContext(NonCancellable) {
+        try {
+            val queued = downloads.queue()
+            log.info("App downloads queued", LogField.count("queued", queued))
+        } catch (e: Exception) {
+            log.warn("App downloads not queued", error = e)
+        }
+        checkEnded.mark()
+    }
+}
+
+/** Runs the app's own downloads, and logs how they ended. */
+@Suppress("TooGenericExceptionCaught")
+private suspend fun runDownloads(downloads: AppDownloads, log: Logger) {
     try {
-        val outcome = checker.runInBackground()
-        log.info("Background check ended", LogField.state("outcome", outcome))
+        val outcome = downloads.run()
+        log.info("App downloads ended", LogField.flag("done", outcome == RunOutcome.DONE))
     } catch (e: CancellationException) {
-        log.info("Background check stopped")
+        log.info("App downloads stopped")
         throw e
     } catch (e: Exception) {
-        log.warn("Background check failed", error = e)
+        log.warn("App downloads failed", error = e)
     }
-    return ListenableWorker.Result.success()
 }

@@ -12,6 +12,7 @@ import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Qualifier
 import javax.inject.Singleton
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.sync.Mutex
 
 /** Marks the dispatcher that the download's file and network work runs on, Dispatchers.IO. */
@@ -118,6 +119,21 @@ internal class DownloadRunState @Inject constructor() {
     /** Held for a whole run, its cleanup included, so a second run waits for the first to end. */
     val runLock = Mutex()
     var phase = RunPhase.IDLE
+
+    /**
+     * How many of the user's runs wait for [runLock] or hold it, which [DownloadRunner.run] raises
+     * before it asks for the lock and lowers once it is done with it. The app's own run, which
+     * doesn't touch [phase], yields the lock whenever it is above 0, so the user's downloads go
+     * first. See the background-sync spec's "The user's downloads go first".
+     */
+    val userRunsWaiting = MutableStateFlow(0)
+
+    /**
+     * Whether the app's own run holds [runLock] and may have a row DOWNLOADING, from before its
+     * first claim until after its last write, set and read under [mutex]. While it is true, the
+     * scheduler's reset outside the run lock leaves the app's rows alone.
+     */
+    var appRunActive = false
 
     /**
      * Whether a start came while the phase was RUNNING, after the run's last claim, so the run

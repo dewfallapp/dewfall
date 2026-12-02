@@ -116,4 +116,50 @@ internal class RunRecordTest : RunnerFixture() {
         assertFalse(record.active)
         assertEquals(QueueState.WAITING, queue.row(FIRST).state)
     }
+
+    @Test
+    fun `a Stop that ended an app's download pauses nothing`() = runTest {
+        queue.add(FakeRow(FIRST, "a", state = QueueState.DOWNLOADING, byApp = true))
+        queue.add(FakeRow(SECOND, "b", byApp = true))
+        val afterStop =
+            DownloadsAfterStop(queue, StopHistory(record), backgroundScope, Logger.Silent)
+
+        afterStop.check()
+        afterStop.await()
+
+        assertEquals(QueueState.DOWNLOADING, queue.row(FIRST).state)
+        assertEquals(QueueState.WAITING, queue.row(SECOND).state)
+        assertEquals(0, queue.pauses)
+    }
+
+    @Test
+    fun `a Stop during the user's download pauses only the user's`() = runTest {
+        queue.add(FakeRow(FIRST, "a", state = QueueState.DOWNLOADING))
+        queue.add(FakeRow(SECOND, "b", byApp = true))
+        val afterStop =
+            DownloadsAfterStop(queue, StopHistory(record), backgroundScope, Logger.Silent)
+
+        afterStop.check()
+        afterStop.await()
+
+        assertEquals(QueueState.PAUSED, queue.row(FIRST).state)
+        assertEquals(QueueState.WAITING, queue.row(SECOND).state)
+    }
+
+    @Test
+    fun `a Stop during an app's download pauses no waiting download of the user's`() = runTest {
+        // The user's download waits for the app's run to step aside, or for its next try, so no
+        // run of the user's has recorded itself: as before #60 when nothing ran, nothing pauses.
+        queue.add(FakeRow(FIRST, "a", state = QueueState.DOWNLOADING, byApp = true))
+        queue.add(FakeRow(SECOND, "b"))
+        val afterStop =
+            DownloadsAfterStop(queue, StopHistory(record), backgroundScope, Logger.Silent)
+
+        afterStop.check()
+        afterStop.await()
+
+        assertEquals(QueueState.WAITING, queue.row(SECOND).state)
+        assertEquals(QueueState.DOWNLOADING, queue.row(FIRST).state)
+        assertEquals(0, queue.pauses)
+    }
 }

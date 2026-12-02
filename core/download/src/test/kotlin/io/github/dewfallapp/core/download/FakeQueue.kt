@@ -1,5 +1,6 @@
 package io.github.dewfallapp.core.download
 
+import io.github.dewfallapp.core.data.download.AppDownloadQueue
 import io.github.dewfallapp.core.data.download.ChosenFormats
 import io.github.dewfallapp.core.data.download.DownloadFolders
 import io.github.dewfallapp.core.data.download.DownloadQueue
@@ -24,15 +25,19 @@ internal data class FakeRow(
     val youtubeTries: Int = 0,
     val failure: DownloadFailure? = null,
     val thumbnails: List<Thumbnail> = emptyList(),
+    /** Whether the app queued it by itself. */
     val byApp: Boolean = false,
+    /** The video's publish time, which orders the app's rows, newest first; null sorts last. */
+    val published: Long? = null,
 )
 
 /**
- * The download queue in memory, with the table's rules: the queue's order is the order of [add],
+ * The download queue in memory, with the table's rules: the user's order is the order of [add], the
+ * app's is the newest [FakeRow.published] first, the user's claims and states skip the app's rows,
  * and every write but the reset and the pause changes only a DOWNLOADING row. It counts the
  * progress writes.
  */
-internal class FakeQueue : DownloadQueue, DownloadFolders {
+internal class FakeQueue : DownloadQueue, AppDownloadQueue, DownloadFolders {
     private val rows = MutableStateFlow<List<FakeRow>>(emptyList())
     var progressWrites = 0
 
@@ -61,9 +66,18 @@ internal class FakeQueue : DownloadQueue, DownloadFolders {
     /** Like [afterClaim], after the reset of the rows left DOWNLOADING. */
     var afterReset: (suspend () -> Unit)? = null
 
+    /** The rows that the next [queueForApp] queues, as the inbox's videos that never had one. */
+    val candidates = mutableListOf<FakeRow>()
+
+    /** The videos that have left the inbox and aren't kept, which [removeLeftInbox] removes. */
+    val leftInbox = mutableSetOf<VideoId>()
+
     fun add(row: FakeRow) {
         rows.value += row
     }
+
+    /** Every row, in the order added. */
+    fun all(): List<FakeRow> = rows.value
 
     fun row(videoId: VideoId): FakeRow = rows.value.single { it.videoId == videoId }
 
@@ -101,13 +115,18 @@ internal class FakeQueue : DownloadQueue, DownloadFolders {
 
     override suspend fun queuedStates() =
         rows.value
+            .filterNot { it.byApp }
             .map { it.state }
             .filter { it == QueueState.WAITING || it == QueueState.DOWNLOADING }
 
-    override suspend fun resetDownloading() {
+    override suspend fun resetDownloading(appRows: Boolean) {
         rows.value =
             rows.value.map {
-                if (it.state == QueueState.DOWNLOADING) it.copy(state = QueueState.WAITING) else it
+                if (it.state == QueueState.DOWNLOADING && (appRows || !it.byApp)) {
+                    it.copy(state = QueueState.WAITING)
+                } else {
+                    it
+                }
             }
         afterReset?.let {
             it()
@@ -121,7 +140,10 @@ internal class FakeQueue : DownloadQueue, DownloadFolders {
         onPause?.invoke()
         rows.value =
             rows.value.map {
-                if (it.state == QueueState.WAITING || it.state == QueueState.DOWNLOADING) {
+                if (
+                    !it.byApp &&
+                        (it.state == QueueState.WAITING || it.state == QueueState.DOWNLOADING)
+                ) {
                     it.copy(state = QueueState.PAUSED)
                 } else {
                     it
@@ -129,8 +151,39 @@ internal class FakeQueue : DownloadQueue, DownloadFolders {
             }
     }
 
-    override suspend fun claimNext(): QueuedDownload? {
-        val next = rows.value.firstOrNull { it.state == QueueState.WAITING } ?: return null
+    override suspend fun claimNext(): QueuedDownload? =
+        claim(rows.value.firstOrNull { it.state == QueueState.WAITING && !it.byApp })
+
+    override suspend fun claimNextForApp(): QueuedDownload? =
+        claim(
+            rows.value
+                .filter { it.state == QueueState.WAITING && it.byApp }
+                .sortedByDescending { it.published ?: Long.MIN_VALUE }
+                .firstOrNull(),
+        )
+
+    override suspend fun queueForApp(): Int {
+        val owned = rows.value.map { it.videoId }.toSet()
+        val queued = candidates.filterNot { it.videoId in owned }.map { it.copy(byApp = true) }
+        candidates.clear()
+        rows.value += queued
+        return queued.size
+    }
+
+    override suspend fun removeLeftInbox(): Int {
+        val gone =
+            rows.value.filter {
+                it.byApp && it.state == QueueState.WAITING && it.videoId in leftInbox
+            }
+        rows.value -= gone.toSet()
+        return gone.size
+    }
+
+    override suspend fun failure(videoId: VideoId): DownloadFailure? =
+        rows.value.firstOrNull { it.videoId == videoId && it.state == QueueState.FAILED }?.failure
+
+    private suspend fun claim(next: FakeRow?): QueuedDownload? {
+        next ?: return null
         update(next.videoId, QueueState.WAITING) { it.copy(state = QueueState.DOWNLOADING) }
         afterClaim?.let {
             it()

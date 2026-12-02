@@ -7,10 +7,24 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 
 private val VIDEO = VideoId("aaaaaaaaaaa")
+
+/** How long a lock test may take before it fails instead of hanging. */
+private val LOCK_LIMIT = 10.seconds
+
+/** How long a lock test waits for a cancelled wait to give the lock back. */
+private val LOCK_SETTLE = 200.milliseconds
 
 class QueueSchedulerTest {
     private val queue = FakeQueue()
@@ -97,6 +111,63 @@ class QueueSchedulerTest {
 
         assertEquals(QueueState.WAITING, queue.row(VIDEO).state)
         assertEquals(1, launcher.launches)
+    }
+
+    @Test
+    fun `while the app's run is active, a start resets only the user's rows`() = runTest {
+        queue.add(FakeRow(VIDEO, "f", state = QueueState.DOWNLOADING))
+        val app = VideoId("bbbbbbbbbbb")
+        queue.add(FakeRow(app, "g", state = QueueState.DOWNLOADING, byApp = true))
+        runState.appRunActive = true
+
+        scheduler(backgroundScope).startNow()
+
+        assertEquals(QueueState.WAITING, queue.row(VIDEO).state)
+        assertEquals(QueueState.DOWNLOADING, queue.row(app).state)
+        assertEquals(1, launcher.launches)
+    }
+
+    @Test
+    fun `with no app's run active, a start resets the app's rows too, and schedules none`() =
+        runTest {
+            val app = VideoId("bbbbbbbbbbb")
+            queue.add(FakeRow(app, "g", state = QueueState.DOWNLOADING, byApp = true))
+
+            scheduler(backgroundScope).startNow()
+
+            assertEquals(QueueState.WAITING, queue.row(app).state)
+            assertEquals(0, launcher.launches)
+        }
+
+    @Test
+    fun `a cancel during the start's reset keeps the lock until the reset ends`() = runTest {
+        queue.add(FakeRow(VIDEO, "f", state = QueueState.DOWNLOADING))
+        val resetting = CompletableDeferred<Unit>()
+        val resetEnds = CompletableDeferred<Unit>()
+        queue.afterReset = {
+            resetting.complete(Unit)
+            resetEnds.await()
+        }
+
+        withContext(Dispatchers.Default) {
+            withTimeout(LOCK_LIMIT) {
+                val start = launch { scheduler(this).startNow() }
+                try {
+                    resetting.await()
+                    start.cancel()
+                    // A cancelled wait would give the lock back within this time.
+                    delay(LOCK_SETTLE)
+                    assertTrue(runState.mutex.isLocked)
+                } finally {
+                    // Always, so a failed check or a timeout fails the test instead of hanging it.
+                    resetEnds.complete(Unit)
+                }
+                start.join()
+            }
+        }
+
+        assertFalse(runState.mutex.isLocked)
+        assertEquals(QueueState.WAITING, queue.row(VIDEO).state)
     }
 
     @Test

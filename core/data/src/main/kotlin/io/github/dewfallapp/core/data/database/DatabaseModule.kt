@@ -6,6 +6,7 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
+import io.github.dewfallapp.core.database.AppDownloadDao
 import io.github.dewfallapp.core.database.ChannelDao
 import io.github.dewfallapp.core.database.DewfallDatabase
 import io.github.dewfallapp.core.database.DownloadDao
@@ -57,6 +58,9 @@ object DatabaseModule {
 
     @Provides
     fun provideKeptVideoDao(database: DewfallDatabase): KeptVideoDao = database.keptVideoDao()
+
+    @Provides
+    fun provideAppDownloadDao(database: DewfallDatabase): AppDownloadDao = database.appDownloadDao()
 
     @Provides fun provideClock(): Clock = Clock.System
 

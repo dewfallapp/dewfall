@@ -174,6 +174,7 @@ internal abstract class RunnerFixture {
             )
         return DownloadRunner(
             queue,
+            queue,
             downloader,
             files,
             queue,
@@ -189,6 +190,9 @@ internal abstract class RunnerFixture {
 
     protected suspend fun run(stopCheck: StopCheck = StopCheck {}) =
         runner(stopCheck).run { reports += it }
+
+    /** Runs the app's own downloads, as the overnight work does, recording the progress. */
+    protected suspend fun runApp() = runner().runForApp { reports += it }
 
     protected fun waiting(
         id: VideoId,
