@@ -12,6 +12,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -25,6 +26,9 @@ import kotlinx.coroutines.withTimeout
 
 /** How long a test of the run lock waits in real time before it fails. */
 private val LIMIT = 10.seconds
+
+/** How long a test waits for a lock that it expects to stay held. */
+private val SETTLE = 200.milliseconds
 
 private val THIRD = VideoId("ccccccccccc")
 
@@ -221,6 +225,34 @@ internal class AppRunTest : RunnerFixture() {
         assertFalse(record.active)
         assertFalse(runState.appRunActive)
         assertTrue("App downloads run ended done=false yielded=false" in lines)
+    }
+
+    @Test
+    fun `a cancel during the reset keeps the run lock until the reset ends`() = runTest {
+        appRow(FIRST)
+        val resetting = CompletableDeferred<Unit>()
+        val resetEnds = CompletableDeferred<Unit>()
+        queue.afterReset = {
+            resetting.complete(Unit)
+            resetEnds.await()
+        }
+
+        withContext(Dispatchers.Default) {
+            withTimeout(LIMIT) {
+                val app = launch { runner().runForApp() }
+                resetting.await()
+                app.cancel()
+                // A cancelled wait would give the lock back within this time.
+                delay(SETTLE)
+                assertTrue(runState.runLock.isLocked)
+                resetEnds.complete(Unit)
+                app.join()
+            }
+        }
+
+        assertFalse(runState.runLock.isLocked)
+        assertFalse(runState.appRunActive)
+        assertEquals(QueueState.WAITING, queue.row(FIRST).state)
     }
 
     @Test

@@ -13,6 +13,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -30,6 +31,9 @@ import kotlinx.coroutines.withTimeout
 
 /** How long a test of the run lock waits in real time before it fails. */
 private val LOCK_TEST_LIMIT = 10.seconds
+
+/** How long a test waits for a lock that it expects to stay held. */
+private val LOCK_SETTLE = 200.milliseconds
 
 /** How a run of the queue stops: pauses, stops by Android or the user, and a second run. */
 internal class RunnerStopsTest : RunnerFixture() {
@@ -569,5 +573,33 @@ internal class RunnerStopsTest : RunnerFixture() {
         assertEquals(RunOutcome.DONE, run(afterStop))
 
         assertEquals(QueueState.DOWNLOADED, queue.row(FIRST).state)
+    }
+
+    @Test
+    fun `a cancel during the reset keeps the run lock until the reset ends`() = runTest {
+        waiting(FIRST)
+        val resetting = CompletableDeferred<Unit>()
+        val resetEnds = CompletableDeferred<Unit>()
+        queue.afterReset = {
+            resetting.complete(Unit)
+            resetEnds.await()
+        }
+
+        withContext(Dispatchers.Default) {
+            withTimeout(LOCK_TEST_LIMIT) {
+                val run = launch { runner().run(report = {}) }
+                resetting.await()
+                run.cancel()
+                // A cancelled wait would give the lock back within this time.
+                delay(LOCK_SETTLE)
+                assertTrue(runState.runLock.isLocked)
+                resetEnds.complete(Unit)
+                run.join()
+            }
+        }
+
+        assertFalse(runState.runLock.isLocked)
+        assertEquals(QueueState.WAITING, queue.row(FIRST).state)
+        assertFalse(record.active)
     }
 }

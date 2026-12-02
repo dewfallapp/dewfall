@@ -186,8 +186,10 @@ internal constructor(
         var outcome: RunOutcome? = null
         var yielded = false
         try {
-            // Under the run lock no other run downloads, so a running row is left over.
-            queue.resetDownloading()
+            // Under the run lock no other run downloads, so a running row is left over. The reset
+            // finishes in the app's scope, so a cancel must not give the run lock back before it
+            // ends, or it could reset the row of the run that took the lock next.
+            withContext(NonCancellable) { queue.resetDownloading() }
             deleteUnownedFolders()
             log.info("App downloads run started")
             outcome = appQueue(report)
@@ -279,7 +281,8 @@ internal constructor(
             // Inside the try, so the end below always deletes it, and before the reset and the
             // first claim, so from here on a Stop that ends the process pauses at the next start.
             record.begin()
-            queue.resetDownloading()
+            // Not cancellable, as in the app's turn: the run lock stays held until it ends.
+            withContext(NonCancellable) { queue.resetDownloading() }
             deleteUnownedFolders()
             log.info("Downloads run started")
             outcome = runQueue(report, stoppedByUser, marks)
