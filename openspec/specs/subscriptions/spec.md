@@ -191,11 +191,11 @@ Under the channel, the page SHALL show a card that says in words whether the use
 
 #### Scenario: A channel the user follows
 - **WHEN** the user opens the page of a channel they subscribed to
-- **THEN** the card shows a check glyph, "Subscribed", "New videos show in your inbox.", and a text button "Unsubscribe"
+- **THEN** the card shows a check glyph, "Subscribed", "New videos download overnight while your phone charges.", and a text button "Unsubscribe"
 
 #### Scenario: A channel the user doesn't follow
 - **WHEN** the user opens the page of a channel they didn't subscribe to
-- **THEN** the card shows an add glyph, "Not subscribed", "Subscribe to see this channel's new videos in your inbox.", and a filled button "Subscribe" with the add glyph
+- **THEN** the card shows an add glyph, "Not subscribed", "Subscribe and this channel's new videos download overnight with the rest.", and a filled button "Subscribe" with the add glyph
 
 #### Scenario: Before the page knows
 - **WHEN** the page is still loading the channel, or hasn't yet read whether the user is subscribed
