@@ -17,7 +17,9 @@ import io.github.dewfallapp.feature.settings.logic.SettingsState
 
 @Composable
 private fun Preview(state: SettingsState, dynamicColor: Boolean = false) {
-    DewfallTheme(dynamicColor = dynamicColor) { SettingsScreen(state = state, onIntent = {}) }
+    DewfallTheme(dynamicColor = dynamicColor) {
+        SettingsScreen(state = state, onIntent = {}, onOpenBatterySetting = {})
+    }
 }
 
 @Composable

@@ -8,12 +8,12 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 
 /**
  * The Settings screen, with its ViewModel: today the "Overnight downloads" card with the storage
- * limit. Nothing on it opens another screen yet, so it takes no actions. See the settings spec in
- * openspec/.
+ * limit and the battery setting. [onOpenBatterySetting] runs when the user taps "Battery setting".
+ * See the settings spec in openspec/.
  */
 @Composable
-fun Settings(modifier: Modifier = Modifier) {
-    SettingsRoute(modifier = modifier)
+fun Settings(onOpenBatterySetting: () -> Unit, modifier: Modifier = Modifier) {
+    SettingsRoute(onOpenBatterySetting = onOpenBatterySetting, modifier = modifier)
 }
 
 /**
@@ -23,9 +23,15 @@ fun Settings(modifier: Modifier = Modifier) {
  */
 @Composable
 internal fun SettingsRoute(
+    onOpenBatterySetting: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: SettingsViewModel = viewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    SettingsScreen(state = state, onIntent = viewModel::dispatch, modifier = modifier)
+    SettingsScreen(
+        state = state,
+        onIntent = viewModel::dispatch,
+        onOpenBatterySetting = onOpenBatterySetting,
+        modifier = modifier,
+    )
 }

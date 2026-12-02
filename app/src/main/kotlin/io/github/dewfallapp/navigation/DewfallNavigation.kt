@@ -52,6 +52,7 @@ import io.github.dewfallapp.feature.channelpage.ui.ChannelPage
 import io.github.dewfallapp.feature.channels.ui.Channels
 import io.github.dewfallapp.feature.downloads.ui.Downloads
 import io.github.dewfallapp.feature.inbox.ui.Inbox
+import io.github.dewfallapp.feature.onboarding.ui.BatterySetting
 import io.github.dewfallapp.feature.player.ui.MiniPlayer
 import io.github.dewfallapp.feature.player.ui.PlayerRoute
 import io.github.dewfallapp.feature.settings.ui.Settings
@@ -313,7 +314,12 @@ private fun EntryProviderScope<NavKey>.screens(navigation: AppNavigation) {
             onOpenSettings = { navigation.select(Destination.SETTINGS) },
         )
     }
-    entry<SettingsKey>(metadata = mapOf(SHOWS_NAVIGATION_BAR to true)) { Settings() }
+    entry<SettingsKey>(metadata = mapOf(SHOWS_NAVIGATION_BAR to true)) {
+        Settings(onOpenBatterySetting = { navigation.current.openBatterySetting() })
+    }
+    entry<BatterySettingKey>(clazzContentKey = { key -> key.entryId }) { key ->
+        BatterySetting(onBack = { navigation.close(key) })
+    }
     entry<SearchKey>(clazzContentKey = { key -> key.entryId }) { key ->
         YouTubeSearch(
             onOpenVideo = { videoId -> navigation.openVideo(videoId) },

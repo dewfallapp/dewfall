@@ -317,4 +317,65 @@ class AppNavigationTest {
         assertEquals(Destination.SETTINGS, navigation.selected)
         assertEquals(listOf<NavKey>(DownloadsKey), downloads)
     }
+
+    @Test
+    fun `Battery setting opens the step once over Settings, without the bar`() {
+        navigation.select(Destination.SETTINGS)
+
+        navigation.current.openBatterySetting()
+        navigation.current.openBatterySetting()
+
+        assertEquals(2, settings.size)
+        assertIs<BatterySettingKey>(settings.last())
+        assertFalse(navigation.showsNavigationBar())
+        assertTrue(navigation.showsMiniPlayer())
+    }
+
+    @Test
+    fun `the step's back arrow returns to Settings, and a second tap keeps Settings`() {
+        navigation.select(Destination.SETTINGS)
+        navigation.current.openBatterySetting()
+        val step = settings.last()
+
+        navigation.close(step)
+        navigation.close(step)
+        navigation.close(SettingsKey)
+
+        assertEquals(listOf<NavKey>(SettingsKey), settings)
+        assertEquals(Destination.SETTINGS, navigation.selected)
+        assertTrue(navigation.showsNavigationBar())
+    }
+
+    @Test
+    fun `the back gesture on the step returns to Settings`() {
+        navigation.select(Destination.SETTINGS)
+        navigation.current.openBatterySetting()
+
+        navigation.goBack()
+
+        assertEquals(listOf<NavKey>(SettingsKey), settings)
+        assertEquals(Destination.SETTINGS, navigation.selected)
+    }
+
+    @Test
+    fun `a quick reopen gets a new entry`() {
+        navigation.select(Destination.SETTINGS)
+        navigation.current.openBatterySetting()
+        val first = settings.last()
+        navigation.close(first)
+
+        navigation.current.openBatterySetting()
+
+        assertNotEquals(first, settings.last())
+    }
+
+    @Test
+    fun `Battery setting opens nothing from another screen`() {
+        navigation.select(Destination.SETTINGS)
+        settings.add(BatterySettingKey("held"))
+
+        navigation.current.openBatterySetting()
+
+        assertEquals(listOf(SettingsKey, BatterySettingKey("held")), settings)
+    }
 }

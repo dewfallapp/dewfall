@@ -9,4 +9,8 @@
     <string name="settings_limit_title">Storage limit</string>
     <string name="settings_limit_text">Downloads pause when it is full.</string>
     <string name="settings_limit_cancel">Cancel</string>
+    <string name="settings_battery_title">Battery setting</string>
+    <string name="settings_battery_text">Lets Dewfall run at night.</string>
+    <!-- The battery row's click label and its chevron's description, for screen readers. -->
+    <string name="settings_battery_open">Open battery setting</string>
 </resources>
