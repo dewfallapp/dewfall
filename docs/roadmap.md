@@ -271,6 +271,7 @@ Keep the download logic separate from the screens. Phase 7 reuses the same code 
 - Tests for the background jobs using the WorkManager test helpers.
 - Opening a video fetches its page once, for the details and the stream links (#181).
 - Thumbnails of downloaded videos kept on the phone, so their rows show them offline (#256).
+- Pictures of subscribed channels kept on the phone, so the inbox's cards show them offline (#297).
 
 ### Your guide
 

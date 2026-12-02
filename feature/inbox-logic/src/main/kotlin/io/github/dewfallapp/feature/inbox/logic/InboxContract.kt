@@ -13,14 +13,16 @@ import io.github.dewfallapp.core.mvi.MviState
 /**
  * One card of the inbox: a channel and its videos in the inbox, newest first. The name is the one
  * its newest video was saved with, which every save refreshes. The avatars are the subscribed
- * channel's saved ones, every size, or none before a save of its uploads brings them. The IDs,
- * name, titles and image links are user data, so never log them.
+ * channel's saved ones, every size, or none before a save of its uploads brings them. The saved
+ * picture is the path of the channel's picture that a check saved, or null. The IDs, name, titles,
+ * image links and path are user data, so never log them.
  */
 data class InboxGroup(
     val channelId: ChannelId,
     val channelName: String,
     val channelAvatars: List<Thumbnail>,
     val videos: List<VideoSummary>,
+    val channelSavedPicture: String? = null,
 )
 
 /** What the inbox shows, once the phone has answered. */
@@ -91,13 +93,14 @@ sealed interface InboxIntent : MviIntent {
 
     /**
      * The phone answered: the user subscribes to [subscribedCount] channels, whose saved avatars
-     * are [avatars] by channel ID, and [videos] are the inbox's videos, newest first across every
-     * channel.
+     * are [avatars] by channel ID, and the paths of whose saved pictures are [savedPictures], and
+     * [videos] are the inbox's videos, newest first across every channel.
      */
     data class Loaded(
         val subscribedCount: Int,
         val avatars: Map<ChannelId, List<Thumbnail>>,
         val videos: List<VideoSummary>,
+        val savedPictures: Map<ChannelId, String> = emptyMap(),
     ) : InboxIntent
 
     /** One of the two reads threw, such as on a damaged database. */

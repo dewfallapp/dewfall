@@ -86,13 +86,17 @@ object FakeYouTubeModule {
         }
     }
 
-    /** The test channel, with its two videos. Every other channel is unavailable. */
+    /**
+     * The test channel, with its two videos, and ChannelPictureTest's channel, with none. Every
+     * other channel is unavailable.
+     */
     @Provides
     fun provideChannelUploads(network: FakeNetwork): ChannelUploadsRemoteDataSource =
         ChannelUploadsRemoteDataSource { id ->
             when {
                 !network.youTubeReachable -> unreachable
                 id == TestVideo.channelId -> YouTubeResult.Success(TestVideo.uploads)
+                id == PictureChannel.id -> YouTubeResult.Success(PictureChannel.uploads)
                 else -> unavailable
             }
         }

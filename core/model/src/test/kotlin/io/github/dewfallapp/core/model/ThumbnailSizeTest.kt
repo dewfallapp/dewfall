@@ -68,4 +68,14 @@ class ThumbnailSizeTest {
         assertEquals(290, savedThumbnailWidthPx(density = 2.01f))
         assertEquals(large, listOf(small, medium, large).forWidth(savedThumbnailWidthPx(2.625f)))
     }
+
+    @Test
+    fun `a saved channel picture is picked for a card's emblem at twice the font size`() {
+        assertEquals(210, savedChannelPictureWidthPx(density = 2.625f))
+        assertEquals(80, savedChannelPictureWidthPx(density = 1f))
+        // A check's answer gives channel pictures at 72, 120 and 160 pixels, so the widest wins.
+        val avatars = listOf(size("s72", 72), size("s120", 120), size("s160", 160))
+        assertEquals(avatars[2], avatars.forWidth(savedChannelPictureWidthPx(2.625f)))
+        assertEquals(avatars[1], avatars.forWidth(savedChannelPictureWidthPx(1.5f)))
+    }
 }

@@ -6,6 +6,7 @@ import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
+import io.github.dewfallapp.core.data.subscriptions.ChannelPictureSaver
 import javax.inject.Provider
 import kotlin.time.TimeSource
 import kotlinx.coroutines.CoroutineDispatcher
@@ -15,7 +16,9 @@ import kotlinx.coroutines.Dispatchers
  * Binds the download engine's parts, which the scheduler that DownloadSchedulerModule binds uses.
  * The run launcher is the user-initiated data transfer job on Android 14 and later, and the
  * WorkManager worker below, with the backup jobs beside the user-initiated job. See ADR 0010. It
- * also binds how the overnight work is enqueued, which ADR 0012 describes.
+ * also binds how the overnight work is enqueued, which ADR 0012 describes, and the request that the
+ * check saves a subscribed channel's picture with, which shares the thumbnail saver's
+ * ImageFileFetch.
  */
 @Module
 @InstallIn(SingletonComponent::class)
@@ -29,6 +32,8 @@ internal interface DownloadEngineModule {
     @Binds fun bindFreeSpace(freeSpace: StorageFreeSpace): FreeSpace
 
     @Binds fun bindDensity(density: DisplayScreenDensity): ScreenDensity
+
+    @Binds fun bindChannelPictureSaver(saver: FetchChannelPictureSaver): ChannelPictureSaver
 
     @Binds fun bindMarker(marker: FileBackupMarker): BackupMarker
 

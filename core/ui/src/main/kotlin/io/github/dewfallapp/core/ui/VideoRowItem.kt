@@ -133,7 +133,7 @@ private fun ThumbnailBox(
             thumbnails = thumbnails,
             width = ThumbnailWidth,
             modifier = Modifier.matchParentSize(),
-            savedThumbnail = savedThumbnail,
+            savedImage = savedThumbnail,
         )
         val label = lengthLabel(duration, kind)
         if (label != null) {

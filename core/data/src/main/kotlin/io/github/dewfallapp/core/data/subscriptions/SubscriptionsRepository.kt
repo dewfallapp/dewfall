@@ -14,7 +14,10 @@ import kotlinx.coroutines.flow.Flow
  * channels and their IDs are user data, so never log them.
  */
 interface SubscriptionsRepository {
-    /** Every subscribed channel, by name. It emits again when one is added, changed or removed. */
+    /**
+     * Every subscribed channel, by name, each with the path of its saved picture, if any. It emits
+     * again when one is added, changed or removed.
+     */
     fun subscribedChannels(): Flow<List<SubscribedChannel>>
 
     /**
@@ -44,8 +47,10 @@ interface SubscriptionsRepository {
     suspend fun subscribeAll(channels: List<Channel>): Int
 
     /**
-     * Unsubscribes from the channel with [channelId]. Its saved videos and what the user watched of
-     * them stay. A channel that isn't subscribed stays that way.
+     * Unsubscribes from the channel with [channelId], and deletes its saved picture. Its saved
+     * videos and what the user watched of them stay. A channel that isn't subscribed stays that
+     * way. It returns once the picture is deleted, which waits for a picture that a check is saving
+     * meanwhile, up to its request's 30-second limit, so a screen launches it and doesn't wait.
      */
     suspend fun unsubscribe(channelId: ChannelId)
 
@@ -53,7 +58,7 @@ interface SubscriptionsRepository {
      * Moves the subscription with [from] to [to]'s ID, after YouTube sent the channel on to [to],
      * keeping the time of subscribing. If [to] is already subscribed, it stays as it is, and the
      * subscription with [from] goes. If [from] isn't subscribed, nothing changes, so this never
-     * subscribes to a channel the user left.
+     * subscribes to a channel the user left. The old subscription's saved picture is deleted.
      */
     suspend fun moveSubscription(from: ChannelId, to: Channel)
 }

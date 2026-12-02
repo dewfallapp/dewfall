@@ -20,43 +20,44 @@ internal fun imageLink(thumbnails: List<Thumbnail>, widthPx: Int): String? =
     thumbnails.forWidth(widthPx)?.url
 
 /**
- * What to load: the [savedThumbnail]'s file while it hasn't [savedFailed], else the link of the
- * size of [thumbnails] that fits a space [widthPx] wide, or null for neither. See
+ * What to load: the [savedImage]'s file while it hasn't [savedFailed], else the link of the size of
+ * [thumbnails] that fits a space [widthPx] wide, or null for neither. See
  * openspec/specs/list-images/spec.md.
  */
 internal fun imageModel(
-    savedThumbnail: String?,
+    savedImage: String?,
     savedFailed: Boolean,
     thumbnails: List<Thumbnail>,
     widthPx: Int,
 ): Any? =
-    if (savedThumbnail != null && !savedFailed) {
-        File(savedThumbnail)
+    if (savedImage != null && !savedFailed) {
+        File(savedImage)
     } else {
         imageLink(thumbnails, widthPx)
     }
 
 /**
- * A download's [savedThumbnail], when there is one, or else the size of [thumbnails] that fits a
- * space [width] wide at the default font size, drawn to fill the space and cut to it, over whatever
- * placeholder lies under it. While it loads, and when it can't, it draws nothing, so the
- * placeholder shows. A saved thumbnail that fails, such as a file whose save failed, gives way to
- * the links. The failure is remembered only while the image stays composed, so a row that scrolls
- * back into view tries the file once more. It asks for nothing when there is neither. It is hidden
- * from screen readers: the row's text says what it shows.
+ * A [savedImage], the path of a download's saved thumbnail or a subscribed channel's saved picture,
+ * when there is one, or else the size of [thumbnails] that fits a space [width] wide at the default
+ * font size, drawn to fill the space and cut to it, over whatever placeholder lies under it. While
+ * it loads, and when it can't, it draws nothing, so the placeholder shows. A saved image that
+ * fails, such as a missing file, gives way to the links. The failure is remembered only while the
+ * image stays composed, so a row that scrolls back into view tries the file once more. It asks for
+ * nothing when there is neither. It is hidden from screen readers: the row's text says what it
+ * shows.
  */
 @Composable
 internal fun RemoteImage(
     thumbnails: List<Thumbnail>,
     width: Dp,
     modifier: Modifier = Modifier,
-    savedThumbnail: String? = null,
+    savedImage: String? = null,
 ) {
     val density = LocalDensity.current
-    var savedFailed by remember(savedThumbnail) { mutableStateOf(false) }
+    var savedFailed by remember(savedImage) { mutableStateOf(false) }
     val model =
         imageModel(
-            savedThumbnail,
+            savedImage,
             savedFailed,
             thumbnails,
             imageWidthPx(width.value, density.fontScale, density.density),

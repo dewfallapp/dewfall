@@ -7,6 +7,9 @@ import dagger.Provides
 import dagger.hilt.components.SingletonComponent
 import dagger.hilt.testing.TestInstallIn
 import io.github.dewfallapp.core.data.media.ImageCalls
+import io.github.dewfallapp.core.model.Channel
+import io.github.dewfallapp.core.model.ChannelId
+import io.github.dewfallapp.core.model.ChannelUploads
 import io.github.dewfallapp.core.model.Thumbnail
 import io.github.dewfallapp.images.ImageCallsModule
 import java.io.ByteArrayOutputStream
@@ -24,6 +27,33 @@ import okhttp3.ResponseBody.Companion.toResponseBody
  */
 const val TEST_THUMBNAIL_LINK = "https://i.ytimg.com/vi/test-thumb/hqdefault.jpg"
 
+/**
+ * The channel that only ChannelPictureTest subscribes to, with [TEST_AVATAR_LINK] as its picture
+ * and no videos, so the inbox never shows a card for it. No other test lists or subscribes to it.
+ */
+object PictureChannel {
+    val id = ChannelId("UCdewfallPictureChannel0")
+
+    val channel: Channel
+        get() =
+            Channel(
+                id = id,
+                name = "Dewfall picture channel",
+                avatars = listOf(Thumbnail(TEST_AVATAR_LINK, width = 160, height = 160)),
+                description = "",
+            )
+
+    val uploads: ChannelUploads
+        get() = ChannelUploads(channel = channel, videos = emptyList())
+}
+
+/**
+ * A made-up channel picture link on YouTube's host for channel pictures, which only
+ * ChannelPictureTest's channel, [PictureChannel], has. The fake answers it, and no screen ever
+ * shows that channel, so Coil never asks for it.
+ */
+const val TEST_AVATAR_LINK = "https://yt3.ggpht.com/made-up-test-avatar=s160"
+
 /** The made-up thumbnail's one size. */
 val TestThumbnails = listOf(Thumbnail(TEST_THUMBNAIL_LINK, width = 480, height = 360))
 
@@ -39,10 +69,11 @@ val TestThumbnailImage: ByteArray by lazy {
 
 /**
  * Replaces the download job's image calls in every emulator test. Its interceptor answers every
- * request itself and never calls `chain.proceed`: [TestThumbnailImage] for [TEST_THUMBNAIL_LINK],
- * and 404 for any other link, so no emulator test reaches YouTube's image hosts. It replaces only
- * the download job's calls: the image loader, which App Startup builds outside Hilt, keeps the real
- * client. See docs/testing.md#emulator-tests.
+ * request itself and never calls `chain.proceed`: [TestThumbnailImage] for [TEST_THUMBNAIL_LINK]
+ * and [TEST_AVATAR_LINK], and 404 for any other link, so no emulator test reaches YouTube's image
+ * hosts. It replaces the calls of the download job and of the check's channel pictures only: the
+ * image loader, which App Startup builds outside Hilt, keeps the real client. See
+ * docs/testing.md#emulator-tests.
  */
 @Module
 @TestInstallIn(components = [SingletonComponent::class], replaces = [ImageCallsModule::class])
@@ -53,7 +84,7 @@ object FakeImageCallsModule {
         OkHttpClient.Builder()
             .addInterceptor { chain ->
                 val request = chain.request()
-                val found = request.url.toString() == TEST_THUMBNAIL_LINK
+                val found = request.url.toString() in setOf(TEST_THUMBNAIL_LINK, TEST_AVATAR_LINK)
                 Response.Builder()
                     .request(request)
                     .protocol(Protocol.HTTP_1_1)

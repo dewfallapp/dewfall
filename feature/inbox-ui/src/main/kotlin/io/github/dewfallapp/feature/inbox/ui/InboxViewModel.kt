@@ -126,12 +126,23 @@ constructor(
                         Subscribed(
                             count = channels.size,
                             avatars = channels.associate { it.channel.id to it.channel.avatars },
+                            savedPictures =
+                                channels
+                                    .mapNotNull { channel ->
+                                        channel.savedPicture?.let { channel.channel.id to it }
+                                    }
+                                    .toMap(),
                         )
                     }
                     .distinctUntilChanged(),
                 storedVideos.inboxVideos(),
             ) { subscribed, videos ->
-                InboxIntent.Loaded(subscribed.count, subscribed.avatars, videos)
+                InboxIntent.Loaded(
+                    subscribed.count,
+                    subscribed.avatars,
+                    videos,
+                    subscribed.savedPictures,
+                )
             }
             // The inbox is the first screen, so a read that throws must not crash the app.
             .catch { emit(InboxIntent.ReadFailed) }
@@ -147,7 +158,12 @@ constructor(
 }
 
 /**
- * What the inbox reads of the subscriptions: how many there are, and each channel's saved avatars,
- * for its card. A change of anything else, such as a description, reads nothing again.
+ * What the inbox reads of the subscriptions: how many there are, and each channel's saved avatars
+ * and the path of its saved picture, for its card. A change of anything else, such as a
+ * description, reads nothing again.
  */
-private data class Subscribed(val count: Int, val avatars: Map<ChannelId, List<Thumbnail>>)
+private data class Subscribed(
+    val count: Int,
+    val avatars: Map<ChannelId, List<Thumbnail>>,
+    val savedPictures: Map<ChannelId, String>,
+)

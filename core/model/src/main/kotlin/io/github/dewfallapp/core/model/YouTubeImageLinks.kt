@@ -50,3 +50,16 @@ const val YOUTUBE_THUMBNAIL_HOST = "i.ytimg.com"
  */
 fun isYouTubeThumbnailLink(link: String): Boolean =
     isYouTubeImageLink(link) && URI(link).host.equals(YOUTUBE_THUMBNAIL_HOST, ignoreCase = true)
+
+/**
+ * The hosts that YouTube serves channel pictures from, the only hosts that a check saves a
+ * subscribed channel's picture from. See openspec/specs/subscriptions/spec.md.
+ */
+val YouTubeAvatarHosts: Set<String> = setOf("yt3.ggpht.com", "yt3.googleusercontent.com")
+
+/**
+ * Whether [link] is a YouTube image link, as [isYouTubeImageLink] says, on one of
+ * [YouTubeAvatarHosts], the only hosts that a check saves a channel's picture from.
+ */
+fun isYouTubeAvatarLink(link: String): Boolean =
+    isYouTubeImageLink(link) && URI(link).host.lowercase() in YouTubeAvatarHosts

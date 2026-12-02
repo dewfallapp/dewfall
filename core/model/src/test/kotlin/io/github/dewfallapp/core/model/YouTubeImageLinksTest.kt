@@ -67,4 +67,18 @@ class YouTubeImageLinksTest {
         assertFalse(isYouTubeThumbnailLink("https://i.ytimg.com.example.invalid/hqdefault.jpg"))
         assertFalse(isYouTubeThumbnailLink("not a link"))
     }
+
+    @Test
+    fun `only yt3 links are avatar links`() {
+        assertTrue(isYouTubeAvatarLink("https://yt3.ggpht.com/aaaaaaaaaaa=s88"))
+        assertTrue(isYouTubeAvatarLink("https://yt3.googleusercontent.com/aaaaaaaaaaa=s160"))
+        assertTrue(isYouTubeAvatarLink("https://YT3.GGPHT.COM/aaaaaaaaaaa=s88"))
+        assertTrue(isYouTubeAvatarLink("https://Yt3.GoogleUserContent.com/aaaaaaaaaaa=s88"))
+        assertFalse(isYouTubeAvatarLink("https://i.ytimg.com/vi/aaaaaaaaaaa/hqdefault.jpg"))
+        assertFalse(isYouTubeAvatarLink("http://yt3.ggpht.com/aaaaaaaaaaa=s88"))
+        assertFalse(isYouTubeAvatarLink("https://a.yt3.ggpht.com/aaaaaaaaaaa=s88"))
+        assertFalse(isYouTubeAvatarLink("https://yt3.ggpht.com.example.invalid/a=s88"))
+        assertFalse(isYouTubeAvatarLink("https://lh3.googleusercontent.com/a=s88"))
+        assertFalse(isYouTubeAvatarLink("not a link"))
+    }
 }

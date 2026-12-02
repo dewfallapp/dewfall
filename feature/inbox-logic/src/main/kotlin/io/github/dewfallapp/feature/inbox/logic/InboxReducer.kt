@@ -1,7 +1,6 @@
 package io.github.dewfallapp.feature.inbox.logic
 
 import io.github.dewfallapp.core.model.ChannelId
-import io.github.dewfallapp.core.model.Thumbnail
 import io.github.dewfallapp.core.model.VideoSummary
 import io.github.dewfallapp.core.mvi.Next
 import io.github.dewfallapp.core.mvi.Reducer
@@ -36,28 +35,26 @@ object InboxReducer : Reducer<InboxState, InboxIntent, Nothing> {
 
 private fun content(loaded: InboxIntent.Loaded): InboxContent =
     when {
-        loaded.videos.isNotEmpty() -> InboxContent.Videos(grouped(loaded.videos, loaded.avatars))
+        loaded.videos.isNotEmpty() -> InboxContent.Videos(grouped(loaded))
         loaded.subscribedCount <= 0 -> InboxContent.NoChannels
         else -> InboxContent.CaughtUp(loaded.subscribedCount)
     }
 
 /**
- * [videos] grouped by channel, each group where its channel's first video was, with the channel's
- * [avatars], or none when it has no saved ones.
+ * [loaded]'s videos grouped by channel, each group where its channel's first video was, with the
+ * channel's avatars, or none when it has no saved ones, and the path of its saved picture, if any.
  */
-private fun grouped(
-    videos: List<VideoSummary>,
-    avatars: Map<ChannelId, List<Thumbnail>>,
-): List<InboxGroup> {
+private fun grouped(loaded: InboxIntent.Loaded): List<InboxGroup> {
     val groups = LinkedHashMap<ChannelId, MutableList<VideoSummary>>()
-    for (video in videos) {
+    for (video in loaded.videos) {
         groups.getOrPut(video.channelId) { mutableListOf() } += video
     }
     return groups.map { (channelId, channelVideos) ->
         InboxGroup(
             channelId = channelId,
             channelName = channelVideos.first().channelName,
-            channelAvatars = avatars[channelId].orEmpty(),
+            channelAvatars = loaded.avatars[channelId].orEmpty(),
+            channelSavedPicture = loaded.savedPictures[channelId],
             videos = channelVideos,
         )
     }

@@ -95,6 +95,20 @@ class InboxReducerTest {
     }
 
     @Test
+    fun `a card has its channel's saved picture, or none`() {
+        val path = "/data/pictures/0b4f5c1e-7d2a-4f6b-9c3d-2e1f0a9b8c7d"
+        val state =
+            reduce(
+                InboxState(),
+                InboxIntent.Loaded(2, emptyMap(), listOf(a1, b1), mapOf(KETTLE to path)),
+            )
+
+        val groups = (state.content as InboxContent.Videos).groups
+        assertEquals(path, groups.single { it.channelId == KETTLE }.channelSavedPicture)
+        assertNull(groups.single { it.channelId == ORBIT }.channelSavedPicture)
+    }
+
+    @Test
     fun `a card takes its name from its newest video`() {
         val renamed = a2.copy(channelName = "Kettle & Crumb")
         val state = reduce(InboxState(), InboxIntent.Loaded(1, emptyMap(), listOf(a1, renamed)))

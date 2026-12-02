@@ -28,6 +28,10 @@ internal class CheckTally {
     var skipped = 0
         private set
 
+    /** Channel pictures saved, new or replacing an older one. */
+    var pictures = 0
+        private set
+
     /** Channels whose answer the app read, as uploads or as an error about that channel. */
     private var understood = 0
     private var broken = 0
@@ -39,6 +43,11 @@ internal class CheckTally {
         if (wasMoved) moved++
         understood++
         brokenInARow = 0
+    }
+
+    /** A channel's picture was saved. */
+    fun onPictureSaved() {
+        pictures++
     }
 
     /** A channel's read failed with [error]. Returns why the check stops now, or null to go on. */

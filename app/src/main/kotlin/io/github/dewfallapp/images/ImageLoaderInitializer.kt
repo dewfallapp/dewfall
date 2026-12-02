@@ -9,6 +9,7 @@ import coil3.disk.DiskCache
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import coil3.serviceLoaderEnabled
 import io.github.dewfallapp.core.data.download.downloadFiles
+import io.github.dewfallapp.core.data.subscriptions.channelPictureFiles
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -22,10 +23,11 @@ private const val IMAGE_CACHE_BYTES = 64L * 1024 * 1024
 
 /**
  * The app's image loader: [ImageLinkRule] before anything else, which also lets a download's saved
- * thumbnail through, so Coil's own file fetcher reads it, no fetcher that Coil finds on its own,
- * the network fetcher with [sharedImageClient], a disk cache of 64 MiB in the app's cache folder,
- * and Coil's default memory cache. [filesDispatcher] finds the downloads' folder for ImageLinkRule.
- * It sets no logger, so Coil writes nothing to logcat. See ADR 0011.
+ * thumbnail and a subscribed channel's saved picture through, so Coil's own file fetcher reads
+ * them, no fetcher that Coil finds on its own, the network fetcher with [sharedImageClient], a disk
+ * cache of 64 MiB in the app's cache folder, and Coil's default memory cache. [filesDispatcher]
+ * finds the folders of the saved images for ImageLinkRule. It sets no logger, so Coil writes
+ * nothing to logcat. See ADR 0011.
  */
 internal fun dewfallImageLoader(
     context: PlatformContext,
@@ -33,7 +35,7 @@ internal fun dewfallImageLoader(
 ): ImageLoader {
     // Read once, off the main thread, and only when a row asks for a File, because finding
     // noBackupFilesDir creates the folder when it is missing.
-    val savedFiles = lazy { downloadFiles(context) }
+    val savedFiles = lazy { SavedImageFiles(downloadFiles(context), channelPictureFiles(context)) }
     return ImageLoader.Builder(context)
         .serviceLoaderEnabled(false)
         .components {

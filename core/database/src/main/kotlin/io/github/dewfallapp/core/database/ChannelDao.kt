@@ -105,6 +105,18 @@ interface ChannelDao {
         unsubscribe(fromId)
     }
 
+    /**
+     * Records that the subscribed channel with [id] has its picture saved as [file], from [link].
+     * Returns how many rows changed: 1, or 0 when the channel isn't subscribed, such as after the
+     * user unsubscribed during the save. The row keeps everything else.
+     */
+    @Query("UPDATE channels SET picture_file = :file, picture_link = :link WHERE id = :id")
+    suspend fun setPicture(id: String, file: String, link: String): Int
+
+    /** The names of every saved channel picture that a subscription names. */
+    @Query("SELECT picture_file FROM channels WHERE picture_file IS NOT NULL")
+    suspend fun pictureFiles(): List<String>
+
     /** Moves every video saved under the channel [fromId] to the channel [toId]. */
     @Query("UPDATE videos SET channel_id = :toId WHERE channel_id = :fromId")
     suspend fun moveVideos(fromId: String, toId: String)

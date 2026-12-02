@@ -99,6 +99,24 @@ class InboxViewModelTest {
     }
 
     @Test
+    fun `a saved picture reaches the channel's card when a check saves it`() = runTest {
+        val viewModel = InboxViewModel(subscriptions, storedVideos, checker, downloads)
+        backgroundScope.launch { viewModel.state.collect {} }
+        subscriptions.channels.value = listOf(SubscribedChannel(KETTLE, SUBSCRIBED_AT))
+        storedVideos.inbox.value = listOf(VIDEO)
+        runCurrent()
+
+        val path = "/data/pictures/0b4f5c1e-7d2a-4f6b-9c3d-2e1f0a9b8c7d"
+        subscriptions.channels.value =
+            listOf(SubscribedChannel(KETTLE, SUBSCRIBED_AT, savedPicture = path))
+        runCurrent()
+
+        val group = (viewModel.state.value.content as InboxContent.Videos).groups.single()
+        assertEquals(path, group.channelSavedPicture)
+        assertEquals(KETTLE.avatars, group.channelAvatars)
+    }
+
+    @Test
     fun `reading stops 5 seconds after the last collector leaves and starts again`() = runTest {
         val viewModel = InboxViewModel(subscriptions, storedVideos, checker, downloads)
         val shown = backgroundScope.launch { viewModel.state.collect {} }

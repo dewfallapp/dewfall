@@ -2,11 +2,11 @@
   "formatVersion": 1,
   "database": {
     "version": 1,
-    "identityHash": "9ed311364bc13e39b0a8d410f392d87f",
+    "identityHash": "c7b6a938daa6b72cef522925a73ba81c",
     "entities": [
       {
         "tableName": "channels",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `name` TEXT NOT NULL, `description` TEXT NOT NULL, `avatars` TEXT NOT NULL, `subscribed_at` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `name` TEXT NOT NULL, `description` TEXT NOT NULL, `avatars` TEXT NOT NULL, `subscribed_at` INTEGER NOT NULL, `picture_file` TEXT, `picture_link` TEXT, PRIMARY KEY(`id`))",
         "fields": [
           {
             "fieldPath": "id",
@@ -37,6 +37,16 @@
             "columnName": "subscribed_at",
             "affinity": "INTEGER",
             "notNull": true
+          },
+          {
+            "fieldPath": "pictureFile",
+            "columnName": "picture_file",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "pictureLink",
+            "columnName": "picture_link",
+            "affinity": "TEXT"
           }
         ],
         "primaryKey": {
@@ -352,7 +362,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '9ed311364bc13e39b0a8d410f392d87f')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'c7b6a938daa6b72cef522925a73ba81c')"
     ]
   }
 }

@@ -115,7 +115,7 @@ class ThumbnailSaverTest {
 
     @Test
     fun `an answer over 1 MiB keeps nothing, with a length or without`() = runTest {
-        val tooLarge = (MAX_THUMBNAIL_BYTES + 1).toInt()
+        val tooLarge = (MAX_IMAGE_BYTES + 1).toInt()
         val answers =
             listOf(
                 FakeImages { _, chain -> imageAnswer(chain, body = ByteArray(tooLarge)) },
@@ -134,12 +134,12 @@ class ThumbnailSaverTest {
 
     @Test
     fun `an answer of exactly 1 MiB is saved`() = runTest {
-        val size = MAX_THUMBNAIL_BYTES.toInt()
+        val size = MAX_IMAGE_BYTES.toInt()
         val images = FakeImages { _, chain -> unsizedImage(chain, size) }
 
         assertTrue(saver(images).save(download()))
 
-        assertEquals(MAX_THUMBNAIL_BYTES, saved.length())
+        assertEquals(MAX_IMAGE_BYTES, saved.length())
     }
 
     @Test
