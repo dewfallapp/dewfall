@@ -1037,7 +1037,7 @@ The Settings screen's reducer, ViewModel and screenshot tests, the storage limit
 - **The Downloads card.** With a download on the phone, the card says the space against the limit with its bar. Choose a limit below the space: the bar is full, and the card says "New videos won't download overnight until there's room." with "Raise limit", which opens Settings with "Settings" selected.
 - **A save that fails.** Make the app's datastore folder unwritable with `adb shell run-as io.github.dewfallapp chmod 500 files/datastore`, choose another limit, and check that the dialog closes and the row keeps the old limit, and that `adb logcat` shows "Storage limit not saved". Put it back with `chmod 700`.
 - **TalkBack.** The Wi-Fi row reads as one item with no action; "Storage limit" as one item with its text and limit that can be activated; the dialog's choices as a radio group with the chosen one selected; the card as "Offline storage" and the space "of" the limit "used", with "Raise limit" its own control.
-- **Layout.** Light, dark, dynamic color, the largest font size, with the dialog open too, because the screenshot tests can't scale a dialog's text, and a tablet-sized window: everything shows and scrolls above the mini player and the navigation bar.
+- **Layout.** Light, dark, dynamic color, the largest font size, with the dialog open too, because the screenshot tests draw the dialog's body without its window and its scrim, and a tablet-sized window: everything shows and scrolls above the mini player and the navigation bar.
 - **The log.** `adb logcat` shows "Storage limit changed" once for each choice, and never a limit.
 
 ## The pre-push gate
