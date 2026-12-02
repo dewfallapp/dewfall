@@ -22,10 +22,11 @@ class AppNavigationTest {
     private val inbox = mutableListOf<NavKey>(InboxKey)
     private val channels = mutableListOf<NavKey>(ChannelsKey)
     private val downloads = mutableListOf<NavKey>(DownloadsKey)
+    private val settings = mutableListOf<NavKey>(SettingsKey)
     private val navigation =
-        AppNavigation(inbox, channels, downloads, mutableStateOf(Destination.INBOX))
+        AppNavigation(inbox, channels, downloads, settings, mutableStateOf(Destination.INBOX))
 
-    private fun shown() = navigation.shown(inbox, channels, downloads)
+    private fun shown() = navigation.shown(inbox, channels, downloads, settings)
 
     @Test
     fun `the app starts on the inbox, with only the inbox shown`() {
@@ -200,7 +201,7 @@ class AppNavigationTest {
     }
 
     @Test
-    fun `each of the three destinations keeps its own history`() {
+    fun `each destination keeps its own history`() {
         navigation.select(Destination.CHANNELS)
         navigation.openChannel(ChannelsKey, CHANNEL)
         val channelsPage = channels.last()
@@ -270,6 +271,50 @@ class AppNavigationTest {
 
         navigation.close(DownloadsKey)
 
+        assertEquals(listOf<NavKey>(DownloadsKey), downloads)
+    }
+
+    @Test
+    fun `selecting Settings shows it over the inbox, with the navigation bar`() {
+        navigation.select(Destination.DOWNLOADS)
+        navigation.select(Destination.SETTINGS)
+
+        assertEquals(Destination.SETTINGS, navigation.selected)
+        assertEquals(listOf<NavKey>(InboxKey, SettingsKey), shown())
+        assertTrue(navigation.showsNavigationBar())
+        assertTrue(navigation.showsMiniPlayer())
+    }
+
+    @Test
+    fun `back on the Settings screen shows the inbox destination as it was`() {
+        navigation.openChannel(InboxKey, CHANNEL)
+        navigation.select(Destination.SETTINGS)
+
+        navigation.goBack()
+
+        assertEquals(Destination.INBOX, navigation.selected)
+        assertEquals(2, inbox.size)
+        assertEquals(listOf<NavKey>(SettingsKey), settings)
+    }
+
+    @Test
+    fun `reselecting Settings on its first screen changes nothing`() {
+        navigation.select(Destination.SETTINGS)
+        navigation.select(Destination.SETTINGS)
+
+        assertEquals(Destination.SETTINGS, navigation.selected)
+        assertEquals(listOf<NavKey>(SettingsKey), settings)
+    }
+
+    @Test
+    fun `Raise limit on the Downloads screen selects Settings and keeps Downloads as it was`() {
+        navigation.select(Destination.DOWNLOADS)
+        navigation.openVideo(VIDEO)
+        navigation.close(downloads.last())
+
+        navigation.select(Destination.SETTINGS)
+
+        assertEquals(Destination.SETTINGS, navigation.selected)
         assertEquals(listOf<NavKey>(DownloadsKey), downloads)
     }
 }

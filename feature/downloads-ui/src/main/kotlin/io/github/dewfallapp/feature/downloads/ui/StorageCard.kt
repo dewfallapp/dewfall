@@ -2,55 +2,161 @@ package io.github.dewfallapp.feature.downloads.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
 import io.github.dewfallapp.core.designsystem.theme.DewfallSpacing
+import io.github.dewfallapp.core.model.StorageLimit
 import io.github.dewfallapp.core.ui.fileSizeText
 import io.github.dewfallapp.feature.downloads.logic.BytesInUse
 
+/** The bar's height, as the design system's StorageMeter notes have it. */
+private val BarHeight = 6.dp
+
 /**
- * The "Offline storage" card at the top of the Downloads screen: its heading at the start and the
- * space that downloads take at the end, such as "3.6 GB", as in the "Downloads" frame. It has no
- * bar and no limit until Phase 7 adds the storage limit. Before the first read, and when the space
- * can't be read, it shows the heading with no amount, so the list under it doesn't move when the
- * amount comes. The amount goes under the heading when the two don't fit on one line, such as at a
- * large font in a narrow window. A screen reader reads the card as one item.
+ * The "Offline storage" card at the top of the Downloads screen, after the design system's
+ * StorageMeter notes and the "Downloads" frame: its heading at the start and the space that
+ * downloads take against the [limit] at the end, such as "3.6 GB / 10 GB", and a bar of the part in
+ * use under them, full above the limit. Before the limit is read it shows the space alone with no
+ * bar, and when the space can't be read, or before its first read, the heading alone, so the list
+ * under it doesn't move when the amount comes. When [limitReached], it adds that new videos won't
+ * download overnight and "Raise limit", which runs [onRaiseLimit].
+ *
+ * The amount goes under the heading when the two don't fit on one line. A screen reader reads the
+ * card as one item. Once the limit is read, the item's description says the heading, the amount as
+ * "3.6 GB of 10 GB used" instead of the slash, and the message, because TalkBack reads a merged
+ * node's description in place of its text. The bar has no semantics of its own, because the words
+ * say more, a departure from the StorageMeter notes' stateDescription that the add-storage-limit
+ * change's design explains. "Raise limit" is a control of its own.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun StorageCard(bytesInUse: BytesInUse, modifier: Modifier = Modifier) {
-    FlowRow(
+internal fun StorageCard(
+    bytesInUse: BytesInUse,
+    limit: StorageLimit?,
+    limitReached: Boolean,
+    onRaiseLimit: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(
         modifier =
             modifier
                 .fillMaxWidth()
                 .clip(MaterialTheme.shapes.medium)
                 .background(MaterialTheme.colorScheme.surfaceContainerLow)
-                .padding(DewfallSpacing.md)
-                .semantics(mergeDescendants = true) {},
-        horizontalArrangement = Arrangement.SpaceBetween,
-        itemVerticalAlignment = Alignment.CenterVertically,
+                .padding(DewfallSpacing.md),
     ) {
-        Text(
-            text = stringResource(R.string.downloads_storage),
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        if (bytesInUse is BytesInUse.Read) {
-            Text(
-                text = fileSizeText(bytesInUse.bytes),
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
+        val spoken = spokenCard(bytesInUse, limit, limitReached)
+        Column(
+            modifier =
+                Modifier.semantics(mergeDescendants = true) {
+                    if (spoken != null) contentDescription = spoken
+                },
+            verticalArrangement = Arrangement.spacedBy(DewfallSpacing.sm),
+        ) {
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                itemVerticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = stringResource(R.string.downloads_storage),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                if (bytesInUse is BytesInUse.Read) Amount(bytesInUse.bytes, limit)
+            }
+            if (bytesInUse is BytesInUse.Read && limit != null) Bar(bytesInUse.bytes, limit)
+            if (limitReached) {
+                Text(
+                    text = stringResource(R.string.downloads_limit_reached),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        if (limitReached) {
+            TextButton(
+                onClick = onRaiseLimit,
+                modifier = Modifier.align(Alignment.End),
+            ) {
+                Text(text = stringResource(R.string.downloads_raise_limit))
+            }
         }
     }
+}
+
+/**
+ * What a screen reader says for the card once the space and the [limit] are read: the heading, the
+ * space "of" the limit "used", and the message when [limitReached]. Null before, when the card's
+ * text says it all.
+ */
+@Composable
+private fun spokenCard(
+    bytesInUse: BytesInUse,
+    limit: StorageLimit?,
+    limitReached: Boolean,
+): String? {
+    if (bytesInUse !is BytesInUse.Read || limit == null) return null
+    val heading = stringResource(R.string.downloads_storage)
+    val amount =
+        stringResource(
+            R.string.downloads_storage_spoken,
+            fileSizeText(bytesInUse.bytes),
+            fileSizeText(limit.bytes),
+        )
+    return if (limitReached) {
+        val message = stringResource(R.string.downloads_limit_reached)
+        stringResource(R.string.downloads_storage_card_full, heading, amount, message)
+    } else {
+        stringResource(R.string.downloads_storage_card, heading, amount)
+    }
+}
+
+/** The space that downloads take, against the [limit] once it is read. */
+@Composable
+private fun Amount(bytes: Long, limit: StorageLimit?) {
+    val used = fileSizeText(bytes)
+    Text(
+        text =
+            if (limit == null) {
+                used
+            } else {
+                stringResource(R.string.downloads_storage_of, used, fileSizeText(limit.bytes))
+            },
+        style = MaterialTheme.typography.labelLarge,
+        color = MaterialTheme.colorScheme.onSurface,
+    )
+}
+
+/** The bar of the part of [limit] in use, full at and above it, with no gap and no stop dot. */
+@Composable
+private fun Bar(bytes: Long, limit: StorageLimit) {
+    val fraction = (bytes.toDouble() / limit.bytes).coerceIn(0.0, 1.0).toFloat()
+    LinearProgressIndicator(
+        progress = { fraction },
+        modifier = Modifier.fillMaxWidth().height(BarHeight).clearAndSetSemantics {},
+        color = MaterialTheme.colorScheme.primary,
+        trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+        strokeCap = StrokeCap.Round,
+        gapSize = 0.dp,
+        drawStopIndicator = {},
+    )
 }

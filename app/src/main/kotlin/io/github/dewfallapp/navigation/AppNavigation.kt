@@ -12,6 +12,7 @@ internal enum class Destination {
     INBOX,
     CHANNELS,
     DOWNLOADS,
+    SETTINGS,
 }
 
 /**
@@ -22,14 +23,15 @@ internal enum class Destination {
  * the inbox. The changes on one stack are BackStack.kt's functions, which this class calls on the
  * selected destination's stack. See docs/architecture.md#navigation.
  *
- * [inbox] starts with InboxKey, [channels] with ChannelsKey and [downloads] with DownloadsKey, and
- * none ever loses its first key. [selection] holds the destination that shows, so the caller can
- * save it.
+ * [inbox] starts with InboxKey, [channels] with ChannelsKey, [downloads] with DownloadsKey and
+ * [settings] with SettingsKey, and none ever loses its first key. [selection] holds the destination
+ * that shows, so the caller can save it.
  */
 internal class AppNavigation(
     val inbox: MutableList<NavKey>,
     val channels: MutableList<NavKey>,
     val downloads: MutableList<NavKey>,
+    val settings: MutableList<NavKey>,
     selection: MutableState<Destination>,
 ) {
     /** The destination that shows. */
@@ -45,19 +47,26 @@ internal class AppNavigation(
             Destination.INBOX -> inbox
             Destination.CHANNELS -> channels
             Destination.DOWNLOADS -> downloads
+            Destination.SETTINGS -> settings
         }
 
     /**
-     * What NavDisplay shows, in order, from [inboxItems], [channelsItems] and [downloadsItems], the
-     * stacks' keys or their decorated entries: the inbox's, then those of the selected destination
-     * when it isn't the inbox. So the inbox sits under the Channels and Downloads screens, and
-     * going back from either shows the inbox.
+     * What NavDisplay shows, in order, from [inboxItems], [channelsItems], [downloadsItems] and
+     * [settingsItems], the stacks' keys or their decorated entries: the inbox's, then those of the
+     * selected destination when it isn't the inbox. So the inbox sits under the other destinations'
+     * screens, and going back from any of them shows the inbox.
      */
-    fun <T> shown(inboxItems: List<T>, channelsItems: List<T>, downloadsItems: List<T>): List<T> =
+    fun <T> shown(
+        inboxItems: List<T>,
+        channelsItems: List<T>,
+        downloadsItems: List<T>,
+        settingsItems: List<T>,
+    ): List<T> =
         when (selected) {
             Destination.INBOX -> inboxItems
             Destination.CHANNELS -> inboxItems + channelsItems
             Destination.DOWNLOADS -> inboxItems + downloadsItems
+            Destination.SETTINGS -> inboxItems + settingsItems
         }
 
     /**
@@ -96,7 +105,7 @@ internal class AppNavigation(
 
     /**
      * Goes back one screen for the system's back gesture: the selected stack's top screen, or, on
-     * the Channels or Downloads screen itself, back to the inbox's destination as it was.
+     * the first screen of another destination, back to the inbox's destination as it was.
      */
     fun goBack() {
         val stack = current

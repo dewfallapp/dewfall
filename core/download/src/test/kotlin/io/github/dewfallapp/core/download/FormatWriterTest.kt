@@ -1,5 +1,6 @@
 package io.github.dewfallapp.core.download
 
+import io.github.dewfallapp.core.data.download.SpaceBudget
 import java.io.File
 import java.nio.file.Files
 import kotlin.test.Test
@@ -30,7 +31,7 @@ class FormatWriterTest {
         media: FakeMedia,
         knownLength: Long?,
         progress: WriteProgress = WriteProgress { _, _ -> },
-    ) = writer.write(LINK, part, knownLength, media.calls, progress)
+    ) = writer.write(LINK, part, knownLength, media.calls, progress = progress)
 
     @Test
     fun `a new file comes in ranges`() = runTest {
@@ -290,5 +291,83 @@ class FormatWriterTest {
         write(FakeMedia(bytes), knownLength = 1_000)
 
         assertContentEquals(bytes, part.readBytes())
+    }
+
+    @Test
+    fun `a budget stops the write before the range that could pass it, sending nothing more`() =
+        runTest {
+            val bytes = fileOf(250 * 1024)
+            val media = FakeMedia(bytes)
+
+            assertFailsWith<BudgetReached> {
+                writer.write(LINK, part, null, media.calls, SpaceBudget { RANGE + 1 }) { _, _ -> }
+            }
+
+            assertEquals(listOf<String?>("bytes=0-102399"), media.ranges)
+            assertEquals(RANGE, part.length())
+        }
+
+    @Test
+    fun `a known file within its budget writes whole`() = runTest {
+        val bytes = fileOf(250 * 1024)
+        val media = FakeMedia(bytes)
+        val length = bytes.size.toLong()
+
+        writer.write(LINK, part, length, media.calls, SpaceBudget { length }) { _, _ -> }
+
+        assertContentEquals(bytes, part.readBytes())
+    }
+
+    @Test
+    fun `a 200 with the whole file writes no more than the budget, keeping what it wrote`() =
+        runTest {
+            val bytes = fileOf(250 * 1024)
+            val media = FakeMedia(bytes) { _, chain -> status(chain, 200, bytes) }
+
+            assertFailsWith<BudgetReached> {
+                writer.write(LINK, part, null, media.calls, SpaceBudget { RANGE + 1 }) { _, _ -> }
+            }
+
+            assertEquals(RANGE + 1, part.length())
+            assertContentEquals(bytes.copyOfRange(0, (RANGE + 1).toInt()), part.readBytes())
+        }
+
+    @Test
+    fun `a 200 with a whole file that fits the budget writes whole`() = runTest {
+        val bytes = fileOf(250 * 1024)
+        val media = FakeMedia(bytes) { _, chain -> status(chain, 200, bytes) }
+
+        writer.write(LINK, part, null, media.calls, SpaceBudget { 1_000_000 }) { _, _ -> }
+
+        assertContentEquals(bytes, part.readBytes())
+    }
+
+    @Test
+    fun `a 200 with a whole file of known length past the budget stops at the budget`() = runTest {
+        val bytes = fileOf(250 * 1024)
+        val media = FakeMedia(bytes) { _, chain -> status(chain, 200, bytes) }
+        val length = bytes.size.toLong()
+
+        assertFailsWith<BudgetReached> {
+            writer.write(LINK, part, length, media.calls, SpaceBudget { RANGE + 1 }) { _, _ -> }
+        }
+
+        assertEquals(RANGE + 1, part.length())
+    }
+
+    @Test
+    fun `a budget lowered during a whole-file answer stops it within a buffer`() = runTest {
+        val bytes = fileOf(250 * 1024)
+        val media = FakeMedia(bytes) { _, chain -> status(chain, 200, bytes) }
+        var left = 1_000_000L
+
+        assertFailsWith<BudgetReached> {
+            writer.write(LINK, part, null, media.calls, SpaceBudget { left }) { written, _ ->
+                // The user lowers the limit once the first 64 KiB are on the phone.
+                if (written >= 64 * 1024) left = written
+            }
+        }
+
+        assertEquals(64L * 1024, part.length())
     }
 }

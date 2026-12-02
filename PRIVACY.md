@@ -4,7 +4,7 @@ Dewfall collects no data about you.
 
 - There are no accounts. You never sign in.
 - There are no analytics, no ads and no tracking.
-- Everything the app stores stays on your device. This includes your channels, watch history, the videos you keep, downloaded videos, saved subtitles and your settings, such as whether you finished the setup the app shows on its first launch.
+- Everything the app stores stays on your device. This includes your channels, watch history, the videos you keep, downloaded videos, saved subtitles and your settings, such as whether you finished the setup the app shows on its first launch and the storage limit you chose.
 - Android's backups to Google Drive and transfers to a new phone leave all of it out.
 - A video you download is kept in the app's own storage, where no other app can read it, with its title, channel, length, publish time and thumbnail links in the app's database, and one copy of its thumbnail image in its folder, so its row shows the image without a connection. Its folder's name is random, not the video's ID. Removing the download deletes the image with the video.
 - For each channel you subscribe to, the app keeps one copy of the channel's picture in its own storage, so the channel's card shows it without a connection. The file's name is random, not the channel's ID. Unsubscribing deletes it.

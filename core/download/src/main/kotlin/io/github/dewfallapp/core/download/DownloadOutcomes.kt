@@ -43,6 +43,17 @@ constructor(
         return Step.RETRY
     }
 
+    /**
+     * A download the app started by itself whose next file, or next range, could take the space
+     * past the storage limit: it keeps its bytes and its tries, waits, and the run ends, as the
+     * downloads spec's "The storage limit stops the app's own downloads" says.
+     */
+    suspend fun waitForSpace(item: QueuedDownload): Step {
+        log.info("Download waits for space")
+        queue.backToWaiting(item.videoId, item.youtubeTries)
+        return Step.WAIT_FOR_SPACE
+    }
+
     /** One more try that YouTube blocked or broke: the job runs again, or after three, fails. */
     suspend fun youTubeTrouble(item: QueuedDownload): Step {
         val tries = item.youtubeTries + 1

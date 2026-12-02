@@ -7,6 +7,16 @@
 
     <!-- The heading of the card at the top that says the space downloads take on this phone, such as "3.6 GB". -->
     <string name="downloads_storage">Offline storage</string>
+    <!-- The space downloads take against the storage limit, such as "3.6 GB / 10 GB". -->
+    <string name="downloads_storage_of">%1$s / %2$s</string>
+    <!-- What a screen reader says for downloads_storage_of, such as "3.6 GB of 10 GB used". -->
+    <string name="downloads_storage_spoken">%1$s of %2$s used</string>
+    <!-- What a screen reader says for the storage card: its heading, then downloads_storage_spoken. -->
+    <string name="downloads_storage_card">%1$s, %2$s</string>
+    <!-- The same at the limit, with downloads_limit_reached after them. -->
+    <string name="downloads_storage_card_full">%1$s, %2$s. %3$s</string>
+    <string name="downloads_limit_reached">New videos won\'t download overnight until there\'s room.</string>
+    <string name="downloads_raise_limit">Raise limit</string>
 
     <!-- The section of every download that isn't finished. -->
     <string name="downloads_section_downloading">Downloading</string>

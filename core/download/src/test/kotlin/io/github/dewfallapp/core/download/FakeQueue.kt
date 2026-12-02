@@ -24,6 +24,7 @@ internal data class FakeRow(
     val youtubeTries: Int = 0,
     val failure: DownloadFailure? = null,
     val thumbnails: List<Thumbnail> = emptyList(),
+    val byApp: Boolean = false,
 )
 
 /**
@@ -142,6 +143,7 @@ internal class FakeQueue : DownloadQueue, DownloadFolders {
             next.downloadedBytes,
             next.youtubeTries,
             next.thumbnails,
+            next.byApp,
         )
     }
 

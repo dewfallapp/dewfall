@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The Settings screen. See the settings spec in openspec/. -->
+    <string name="settings_app_name">Dewfall</string>
+    <string name="settings_title">Settings</string>
+    <string name="settings_overnight">Overnight downloads</string>
+    <string name="settings_wifi_title">Downloads wait for Wi-Fi and charging</string>
+    <string name="settings_wifi_text">Every night, Dewfall waits until your phone is charging on Wi-Fi. It never uses mobile data that counts against your plan.</string>
+    <string name="settings_limit_title">Storage limit</string>
+    <string name="settings_limit_text">Downloads pause when it is full.</string>
+    <string name="settings_limit_cancel">Cancel</string>
+</resources>

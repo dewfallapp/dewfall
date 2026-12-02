@@ -45,6 +45,14 @@ internal enum class Step {
 
     /** End the run, and run again later. */
     RETRY,
+
+    /**
+     * A download the app started by itself waits for space under the storage limit: end the run as
+     * done, with no backoff, until the app's next run. Only the app's own run may meet it,
+     * because #60's claims keep the app's downloads out of the run of the user's: in that run, the
+     * user's downloads after it would wait with no run scheduled.
+     */
+    WAIT_FOR_SPACE,
 }
 
 /**

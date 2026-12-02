@@ -82,6 +82,7 @@ class NavigationBarLargeFontTest {
                     R.string.navigation_inbox,
                     R.string.navigation_channels,
                     R.string.navigation_downloads,
+                    R.string.navigation_settings,
                 )
             for (label in labels) {
                 val text = context.getString(label)

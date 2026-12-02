@@ -1,6 +1,7 @@
 package io.github.dewfallapp.feature.downloads.logic
 
 import io.github.dewfallapp.core.model.Download
+import io.github.dewfallapp.core.model.StorageLimit
 import io.github.dewfallapp.core.model.VideoId
 import io.github.dewfallapp.core.model.VideoSummary
 import io.github.dewfallapp.core.mvi.MviEffect
@@ -58,14 +59,26 @@ val KeptMarks.ids: Set<VideoId>
     get() = (this as? KeptMarks.Read)?.ids.orEmpty()
 
 /**
- * The Downloads screen's state: its [list], the space downloads take, [bytesInUse], and which
- * videos are [kept].
+ * The Downloads screen's state: its [list], the space downloads take, [bytesInUse], which videos
+ * are [kept], and the storage [limit], null until it is read.
  */
 data class DownloadsState(
     val list: DownloadsList = DownloadsList.Loading,
     val bytesInUse: BytesInUse = BytesInUse.Reading,
     val kept: KeptMarks = KeptMarks.Reading,
+    val limit: StorageLimit? = null,
 ) : MviState
+
+/**
+ * Whether the space downloads take is at or above the storage limit, so the card says that new
+ * videos won't download overnight. False while either is unknown.
+ */
+val DownloadsState.limitReached: Boolean
+    get() {
+        val bytes = (bytesInUse as? BytesInUse.Read)?.bytes ?: return false
+        val limit = limit ?: return false
+        return bytes >= limit.bytes
+    }
 
 /** What happens to the Downloads screen. */
 sealed interface DownloadsIntent : MviIntent {
@@ -80,6 +93,9 @@ sealed interface DownloadsIntent : MviIntent {
 
     /** The read of the space threw, so the card shows no amount instead of crashing the app. */
     data object BytesInUseUnreadable : DownloadsIntent
+
+    /** The phone answered that the storage limit is [limit]. */
+    data class LimitRead(val limit: StorageLimit) : DownloadsIntent
 
     /** The phone answered that the videos [ids] are kept. */
     data class KeptRead(val ids: Set<VideoId>) : DownloadsIntent

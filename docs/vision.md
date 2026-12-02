@@ -33,7 +33,7 @@ Downloads run as background jobs, and only while the phone is on Wi-Fi and charg
 
 A video counts as watched at about 90 percent, and the next night's cleanup deletes it. You can change this to right away, after a week, or never. You can also mark any video as "keep".
 
-When the storage limit is reached, the app stops downloading. It does not delete unwatched videos to make room. Clearing unwatched videos after two weeks is an optional setting.
+When the storage limit is reached, the app stops downloading. It does not delete unwatched videos to make room. A download the user taps still runs and counts toward the limit, as [ADR 0005](adr/0005-download-deletion-rules.md)'s note of December 2, 2026 says. Clearing unwatched videos after two weeks is an optional setting.
 
 ### Subtitle search
 

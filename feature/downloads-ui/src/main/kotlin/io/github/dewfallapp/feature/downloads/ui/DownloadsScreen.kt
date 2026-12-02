@@ -47,19 +47,23 @@ import io.github.dewfallapp.core.designsystem.theme.ReadableWidth
 import io.github.dewfallapp.core.model.Download
 import io.github.dewfallapp.core.model.VideoId
 import io.github.dewfallapp.core.ui.rowGroupShape
-import io.github.dewfallapp.feature.downloads.logic.BytesInUse
 import io.github.dewfallapp.feature.downloads.logic.DownloadsIntent
 import io.github.dewfallapp.feature.downloads.logic.DownloadsList
 import io.github.dewfallapp.feature.downloads.logic.DownloadsState
 import io.github.dewfallapp.feature.downloads.logic.ids
+import io.github.dewfallapp.feature.downloads.logic.limitReached
 
 /** The round badge behind a message's glyph, as on the Channels screen. */
 private val MessageBadgeSize = 64.dp
 
-/** What the Downloads screen reports: a row's tap, the search button's, and the rows' buttons. */
+/**
+ * What the Downloads screen reports: a row's tap, the search button's, the storage card's "Raise
+ * limit", and the rows' buttons.
+ */
 internal class DownloadsActions(
     val onOpenVideo: (VideoId) -> Unit,
     val onOpenSearch: () -> Unit,
+    val onOpenSettings: () -> Unit,
     val onIntent: (DownloadsIntent) -> Unit,
 )
 
@@ -92,18 +96,18 @@ internal fun DownloadsScreen(
                     is DownloadsList.Shown -> {
                         DownloadList(
                             list = list,
-                            bytesInUse = state.bytesInUse,
+                            state = state,
                             kept = state.kept.ids,
                             actions = actions,
                             modifier = Modifier.weight(1f),
                         )
                     }
                     DownloadsList.NoDownloads -> {
-                        TopStorageCard(bytesInUse = state.bytesInUse)
+                        TopStorageCard(state = state, onRaiseLimit = actions.onOpenSettings)
                         NoDownloads(modifier = Modifier.weight(1f))
                     }
                     DownloadsList.Unreadable -> {
-                        TopStorageCard(bytesInUse = state.bytesInUse)
+                        TopStorageCard(state = state, onRaiseLimit = actions.onOpenSettings)
                         Unreadable(modifier = Modifier.weight(1f))
                     }
                 }
@@ -153,9 +157,16 @@ private fun TopBar(onOpenSearch: () -> Unit, modifier: Modifier = Modifier) {
  * downloads yet" still shows a space of zero.
  */
 @Composable
-private fun TopStorageCard(bytesInUse: BytesInUse, modifier: Modifier = Modifier) {
+private fun TopStorageCard(
+    state: DownloadsState,
+    onRaiseLimit: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     StorageCard(
-        bytesInUse = bytesInUse,
+        bytesInUse = state.bytesInUse,
+        limit = state.limit,
+        limitReached = state.limitReached,
+        onRaiseLimit = onRaiseLimit,
         modifier =
             modifier.padding(horizontal = DewfallSpacing.margin).padding(top = DewfallSpacing.sm),
     )
@@ -171,7 +182,7 @@ private fun TopStorageCard(bytesInUse: BytesInUse, modifier: Modifier = Modifier
 @Composable
 private fun DownloadList(
     list: DownloadsList.Shown,
-    bytesInUse: BytesInUse,
+    state: DownloadsState,
     kept: Set<VideoId>,
     actions: DownloadsActions,
     modifier: Modifier = Modifier,
@@ -182,7 +193,14 @@ private fun DownloadList(
         contentPadding =
             PaddingValues(horizontal = DewfallSpacing.margin, vertical = DewfallSpacing.sm),
     ) {
-        item(key = "storage") { StorageCard(bytesInUse = bytesInUse) }
+        item(key = "storage") {
+            StorageCard(
+                bytesInUse = state.bytesInUse,
+                limit = state.limit,
+                limitReached = state.limitReached,
+                onRaiseLimit = actions.onOpenSettings,
+            )
+        }
         section(
             key = "downloading",
             title = R.string.downloads_section_downloading,

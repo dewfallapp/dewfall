@@ -13,16 +13,23 @@ import io.github.dewfallapp.feature.downloads.logic.DownloadsEffect
 
 /**
  * The Downloads screen, with its ViewModel: every download, with its progress, Pause, Resume,
- * Cancel and Remove download. [onOpenVideo] runs when the user taps a row, and [onOpenSearch] when
- * they tap the search button. See the downloads spec in openspec/.
+ * Cancel and Remove download. [onOpenVideo] runs when the user taps a row, [onOpenSearch] when they
+ * tap the search button, and [onOpenSettings] when they tap the storage card's "Raise limit". See
+ * the downloads spec in openspec/.
  */
 @Composable
 fun Downloads(
     onOpenVideo: (VideoId) -> Unit,
     onOpenSearch: () -> Unit,
+    onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    DownloadsRoute(onOpenVideo = onOpenVideo, onOpenSearch = onOpenSearch, modifier = modifier)
+    DownloadsRoute(
+        onOpenVideo = onOpenVideo,
+        onOpenSearch = onOpenSearch,
+        onOpenSettings = onOpenSettings,
+        modifier = modifier,
+    )
 }
 
 /**
@@ -35,6 +42,7 @@ fun Downloads(
 internal fun DownloadsRoute(
     onOpenVideo: (VideoId) -> Unit,
     onOpenSearch: () -> Unit,
+    onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: DownloadsViewModel = viewModel(),
 ) {
@@ -54,6 +62,7 @@ internal fun DownloadsRoute(
             DownloadsActions(
                 onOpenVideo = onOpenVideo,
                 onOpenSearch = onOpenSearch,
+                onOpenSettings = onOpenSettings,
                 onIntent = viewModel::dispatch,
             ),
         modifier = modifier,
