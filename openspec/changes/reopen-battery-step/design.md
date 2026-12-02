@@ -29,7 +29,7 @@
 
 ### The state
 
-`:feature:onboarding-logic` gets BatterySettingState (`canRunOvernight: Boolean?`, null before the first read), BatterySettingIntent (`Shown`, `BatteryRead(use)`), and BatterySettingReducer, apart from OnboardingState, whose Reading, BatteryStep and Ended don't fit a screen that never ends anything. `:feature:onboarding-ui` gets BatterySettingViewModel, which reads BatteryUseReader on Shown, as OnboardingViewModel does on StepShown. It takes no dispatcher: the reader makes two short calls into the system, once per resume, as OnboardingViewModel's does.
+`:feature:onboarding-logic` gets BatterySettingState (`canRunOvernight: Boolean?`, null before the first read), BatterySettingIntent (`Shown`, `BatteryRead(use)`), and BatterySettingReducer, apart from OnboardingState, whose Reading, BatteryStep and Ended don't fit a screen that never ends anything. `:feature:onboarding-ui` gets BatterySettingViewModel, which extends MviViewModel, as AGENTS.md asks, and reads BatteryUseReader on Shown, as OnboardingViewModel does on StepShown. It takes no dispatcher: the reader makes two short calls into the system, once per resume, as OnboardingViewModel's does.
 
 ### The screen
 
@@ -41,7 +41,7 @@ SettingsScreen's card gets a third row, a `clickable` Row with `Role.Button` and
 
 ### Navigation
 
-BatterySettingKey, a `@Serializable data object`, goes on the Settings stack through `openBatterySetting`, which adds it only while SettingsKey is on top, so a double tap opens one. `showsNavigationBar` is false for it, as for Search YouTube. Its back arrow, like the back gesture, calls `navigation.close(key)`, as the other back arrows do, so a second tap can't remove SettingsKey, which `close` doesn't guard as it guards the other destinations' first keys. The mini player shows under it while a video plays, as under any screen but the video screen, so the step keeps the mini player's height at its bottom, as every entry does.
+BatterySettingKey, a `@Serializable data class` with an `entryId`, a random UUID's text and the entry's content key, as SearchKey's and TakeoutImportKey's are, so a quick reopen during the exit animation gets a new entry with a new ViewModel, goes on the Settings stack through `openBatterySetting`, which adds it only while SettingsKey is on top, so a double tap opens one. `showsNavigationBar` is false for it, as for Search YouTube. Its back arrow calls `navigation.close(key)`, as the other back arrows do, and the back gesture `goBack()`; both return to Settings. `close` in BackStack.kt gains SettingsKey among the first keys it never removes, so a second tap can't remove Settings itself. The mini player shows under it while a video plays, as under any screen but the video screen, so the step keeps the mini player's height at its bottom, as every entry does.
 
 ## Risks / Trade-offs
 
