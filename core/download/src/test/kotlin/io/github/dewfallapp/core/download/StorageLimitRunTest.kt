@@ -232,4 +232,50 @@ internal class StorageLimitRunTest : RunnerFixture() {
         assertEquals(RANGE + RANGE / 2, videoPart().length())
         assertEquals(videoPart().length(), queue.row(FIRST).downloadedBytes)
     }
+
+    @Test
+    fun `a limit lowered during the last file leaves no room for the thumbnail, so it waits`() =
+        runTest {
+            room = whole
+            waiting(FIRST, thumbnails = THUMBNAILS, byApp = true)
+
+            runner().run { progress ->
+                reports += progress
+                // The user lowers the limit to the files alone as the last range ends.
+                if (progress.downloadedBytes >= videoBytes + audioBytes) {
+                    room = videoBytes + audioBytes
+                }
+            }
+
+            assertEquals(QueueState.WAITING, queue.row(FIRST).state)
+            assertTrue(videoFile().exists())
+            assertTrue(audioFile().exists())
+            assertFalse(thumbnail(FIRST).exists())
+            assertEquals(emptyList(), images.requests)
+        }
+
+    @Test
+    fun `a limit that becomes unreadable during the last file saves no thumbnail`() = runTest {
+        room = whole
+        waiting(FIRST, thumbnails = THUMBNAILS, byApp = true)
+
+        runner().run { progress ->
+            reports += progress
+            if (progress.downloadedBytes >= videoBytes + audioBytes) unreadable = true
+        }
+
+        assertEquals(QueueState.WAITING, queue.row(FIRST).state)
+        assertFalse(thumbnail(FIRST).exists())
+    }
+
+    @Test
+    fun `with room for the thumbnail, the app's own download finishes and keeps it`() = runTest {
+        room = whole
+        waiting(FIRST, thumbnails = THUMBNAILS, byApp = true)
+
+        run()
+
+        assertEquals(QueueState.DOWNLOADED, queue.row(FIRST).state)
+        assertTrue(thumbnail(FIRST).exists())
+    }
 }
