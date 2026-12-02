@@ -354,4 +354,20 @@ class FormatWriterTest {
 
         assertEquals(RANGE + 1, part.length())
     }
+
+    @Test
+    fun `a budget lowered during a whole-file answer stops it within a buffer`() = runTest {
+        val bytes = fileOf(250 * 1024)
+        val media = FakeMedia(bytes) { _, chain -> status(chain, 200, bytes) }
+        var left = 1_000_000L
+
+        assertFailsWith<BudgetReached> {
+            writer.write(LINK, part, null, media.calls, SpaceBudget { left }) { written, _ ->
+                // The user lowers the limit once the first 64 KiB are on the phone.
+                if (written >= 64 * 1024) left = written
+            }
+        }
+
+        assertEquals(64L * 1024, part.length())
+    }
 }

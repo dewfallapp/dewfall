@@ -119,7 +119,8 @@ internal class FormatWriter(
                         val asked = rangeEnd(offset, total) - offset + 1
                         if (asked > room) throw BudgetReached()
                     }
-                    val range = nextRange(url, offset, total, calls, out, progress, room)
+                    val range =
+                        nextRange(url, offset, total, calls, out, progress, budget, offset - first)
                     offset = range.reached
                     total = range.total
                     progress.onBytes(offset, rangeEnded = true)
@@ -133,9 +134,10 @@ internal class FormatWriter(
         }
 
     /**
-     * Asks for the range from [start] and appends its answer to [out]. With a budget's [room], a
-     * 200 with the whole file, which can be longer than the range asked, writes at most [room]
-     * bytes, and throws [BudgetReached] when it has more.
+     * Asks for the range from [start] and appends its answer to [out]. With a [budget], of which
+     * this call already wrote [used] bytes, a 200 with the whole file, which can be longer than the
+     * range asked, writes only while the budget, read again before each buffer, has room, and
+     * throws [BudgetReached] when the answer has more.
      */
     private suspend fun nextRange(
         url: String,
@@ -144,7 +146,8 @@ internal class FormatWriter(
         calls: Call.Factory,
         out: FileOutputStream,
         progress: WriteProgress,
-        room: Long?,
+        budget: SpaceBudget?,
+        used: Long,
     ): RangeWritten {
         val end = rangeEnd(start, total)
         val request = Request.Builder().url(url).header("Range", "bytes=$start-$end").build()
@@ -159,8 +162,8 @@ internal class FormatWriter(
                     val written =
                         when {
                             answer.pastTheEnd -> 0L
-                            answer.whole && room != null && (limit == null || limit > room) -> {
-                                copyWithin(response, out, start, room, progress)
+                            answer.whole && budget != null -> {
+                                copyWithin(response, out, start, limit, budget, used, progress)
                             }
                             else -> copy(response, out, start, limit, progress)
                         }
@@ -222,29 +225,46 @@ internal class FormatWriter(
 }
 
 /**
- * Copies at most [room] bytes of [response] into [out], as `copy` does, and throws [BudgetReached]
- * when the answer has more, so a 200 with a whole file never writes past the storage limit's
- * budget. The bytes written stay.
+ * Copies [response] into [out], as `copy` does, at most [limit] bytes when it isn't null, but only
+ * while [budget], read again before each buffer, leaves room beyond the [used] bytes this write
+ * already took, and throws [BudgetReached] when the answer has more. So a 200 with the whole file
+ * never writes past the storage limit's budget, and a limit the user lowers meanwhile stops it
+ * within one buffer. The bytes written stay.
  */
+@Suppress("LongParameterList")
 private suspend fun copyWithin(
     response: Response,
     out: FileOutputStream,
     start: Long,
-    room: Long,
+    limit: Long?,
+    budget: SpaceBudget,
+    used: Long,
     progress: WriteProgress,
 ): Long {
     val buffer = ByteArray(BUFFER_BYTES)
     var written = 0L
     response.body.byteStream().use { input ->
-        while (written < room) {
+        var ended = false
+        while (!ended && (limit == null || written < limit)) {
             currentCoroutineContext().ensureActive()
-            val read = input.read(buffer, 0, minOf(buffer.size.toLong(), room - written).toInt())
-            if (read < 0) return written
-            out.write(buffer, 0, read)
-            written += read
-            progress.onBytes(start + written, rangeEnded = false)
+            val room = budget.left() - used - written
+            if (room <= 0) {
+                // No room left: an answer with more bytes passes the budget.
+                if (input.read() >= 0) throw BudgetReached()
+                ended = true
+            } else {
+                var wanted = minOf(buffer.size.toLong(), room)
+                if (limit != null) wanted = minOf(wanted, limit - written)
+                val read = input.read(buffer, 0, wanted.toInt())
+                if (read < 0) {
+                    ended = true
+                } else {
+                    out.write(buffer, 0, read)
+                    written += read
+                    progress.onBytes(start + written, rangeEnded = false)
+                }
+            }
         }
-        if (input.read() >= 0) throw BudgetReached()
     }
     return written
 }
