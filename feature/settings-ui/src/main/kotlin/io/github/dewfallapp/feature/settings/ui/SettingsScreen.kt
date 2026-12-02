@@ -281,7 +281,9 @@ internal fun LimitDialogContent(
         color = AlertDialogDefaults.containerColor,
         tonalElevation = AlertDialogDefaults.TonalElevation,
     ) {
-        Column(modifier = Modifier.padding(DialogPadding)) {
+        // The body scrolls in a window too short for it, such as a phone in landscape at the
+        // largest font, so "Cancel" stays in reach.
+        Column(modifier = Modifier.verticalScroll(rememberScrollState()).padding(DialogPadding)) {
             Text(
                 text = stringResource(R.string.settings_limit_title),
                 style = MaterialTheme.typography.headlineSmall,

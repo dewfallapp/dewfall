@@ -699,7 +699,7 @@ The deletion of a running download's folder, the sweep and a remove that races a
 SettingsTest is #63's test. It runs the real StorageLimitRepository on TestSettingsModule's store, which is new for each test, so every test starts at the default limit.
 
 - **Choosing a limit.** "Settings" in the navigation bar opens the Settings screen, whose "Storage limit" row says "10 GB". The row opens the dialog, "20 GB" closes it, the row says "20 GB", the repository holds it, and the Downloads card then says "/ 20 GB".
-- **Cancel.** The dialog marks "10 GB", and "Cancel" closes it with the limit unchanged.
+- **Cancel.** The dialog marks "10 GB", its body can scroll, and "Cancel" closes it with the limit unchanged.
 - **The Wi-Fi row and back.** The Wi-Fi row has no click action, and the back gesture on Settings shows the inbox, with "Inbox" selected.
 
 The engine's side of the limit, which no download of the app's own reaches until #60, runs in the JVM tests StorageLimitRunTest and FormatWriterTest, and the TalkBack reading and a save that fails are checked by hand, as [Checking Settings and the storage limit by hand](#checking-settings-and-the-storage-limit-by-hand) lists.

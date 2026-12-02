@@ -2,7 +2,9 @@ package io.github.dewfallapp
 
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.isSelected
@@ -94,6 +96,8 @@ class SettingsTest {
         compose.onNode(hasText(limitTitle, substring = true) and hasClickAction()).performClick()
         waitFor(hasText(cancel))
         compose.onNode(hasText(gigabytes(10)) and isSelectable()).assertIsSelected()
+        // The dialog's body scrolls, so a window too short for it keeps "Cancel" in reach.
+        compose.onNode(hasScrollAction() and hasAnyDescendant(hasText(cancel))).assertExists()
 
         compose.onNode(hasText(cancel)).performClick()
 
