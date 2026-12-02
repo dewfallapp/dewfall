@@ -54,10 +54,10 @@ internal enum class Step {
     RETRY,
 
     /**
-     * A download the app started by itself waits for space under the storage limit: end the run as
-     * done, with no backoff, until the app's next run. Only the app's own run may meet it,
-     * because #60's claims keep the app's downloads out of the run of the user's: in that run, the
-     * user's downloads after it would wait with no run scheduled.
+     * A download the app started by itself waits for space under the storage limit: end the app's
+     * run with RETRY, with no backoff, until the app's next run. Only the app's own run may meet
+     * it, because #60's claims keep the app's downloads out of the run of the user's: in that run,
+     * the user's downloads after it would wait with no run scheduled.
      */
     WAIT_FOR_SPACE,
 }
@@ -158,15 +158,16 @@ internal constructor(
 
     /**
      * Runs the app's own downloads, which the overnight work queued, until none waits, and says
-     * whether one waits for the network or for YouTube. It takes the run lock only while no run of
-     * the user's waits for it, and gives it back within one buffer when one comes, with its
-     * download back to waiting and its bytes kept, then waits for its turn again, so the user's
-     * downloads go first. It claims only the app's rows, newest first, and before each claim it
-     * deletes the app's waiting rows whose video left the inbox. It writes no run record and never
-     * pauses, so no stop or end of the process pauses the app's downloads. Cancelling it puts its
-     * download back to waiting. It ends the night at a download that fails for want of room, since
-     * every later one would fail too, and at one that waits for space under the storage limit.
-     * [report] hears its progress, which nothing shows until #62. See the background-sync spec.
+     * whether one waits for the network, for YouTube or for space under the storage limit, or
+     * failed for want of room. It takes the run lock only while no run of the user's waits for it,
+     * and gives it back within one buffer when one comes, with its download back to waiting and its
+     * bytes kept, then waits for its turn again, so the user's downloads go first. It claims only
+     * the app's rows, newest first, and before each claim it deletes the app's waiting rows whose
+     * video left the inbox. It writes no run record and never pauses, so no stop or end of the
+     * process pauses the app's downloads. Cancelling it puts its download back to waiting. It ends
+     * the night at a download that fails for want of room, since every later one would fail too,
+     * and at one that waits for space under the storage limit. [report] hears its progress, which
+     * nothing shows until #62. See the background-sync spec.
      */
     suspend fun runForApp(report: RunReport = NO_REPORT): RunOutcome =
         withContext(dispatcher) {
@@ -206,7 +207,8 @@ internal constructor(
 
     /**
      * Downloads the app's rows one after another, and returns DONE when none waits, RETRY when one
-     * waits for the network or for YouTube or found no room, or null when a run of the user's came.
+     * waits for the network, for YouTube or for space under the storage limit, or failed with
+     * NO_SPACE, or null when a run of the user's came.
      */
     private suspend fun appQueue(report: RunReport): RunOutcome? {
         val yieldWhen = runState.userRunsWaiting.filter { it > 0 }.map {}
