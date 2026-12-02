@@ -5,7 +5,7 @@ When a check that the app runs by itself ends, the app SHALL queue every video t
 
 #### Scenario: Overnight on Wi-Fi
 - **WHEN** the user subscribes to channels, plugs the phone in at night on home Wi-Fi and leaves the app closed
-- **THEN** the night's check saves the channels' new videos, the app downloads every video the inbox shows, and in the morning they play without internet
+- **THEN** the night's check saves the channels' new videos, the app downloads every video the inbox shows that never had a download, and in the morning they play without internet
 
 #### Scenario: Newest first
 - **WHEN** the app queues a video published yesterday and one published a week ago
