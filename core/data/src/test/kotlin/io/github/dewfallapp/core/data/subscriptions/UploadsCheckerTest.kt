@@ -147,12 +147,13 @@ private class FakeProgress(
 /**
  * Keeps no picture by itself: it records each channel asked for and each cleanup, in [events] with
  * the writes and progress saves that came before, and answers from [answers], UNCHANGED by default.
- * It can hold the keep of the channels in [gates] until each completes, and records a keep that a
- * cancellation ended.
+ * It can hold the keep of the channels in [gates] until each completes, records a keep that a
+ * cancellation ended, and throws for the channels in [throwsFor], as a database that fails does.
  */
 private class CheckedPictures(
     private val answers: Map<ChannelId, PictureKeep> = emptyMap(),
     private val gates: Map<ChannelId, CompletableDeferred<Unit>> = emptyMap(),
+    private val throwsFor: Set<ChannelId> = emptySet(),
 ) : ChannelPictures {
     val kept = mutableListOf<ChannelId>()
     val cancelled = mutableListOf<ChannelId>()
@@ -171,6 +172,7 @@ private class CheckedPictures(
             cancelled += channelId
             throw e
         }
+        if (channelId in throwsFor) throw IOException("disk full")
         return answers[channelId] ?: PictureKeep.UNCHANGED
     }
 
@@ -1045,4 +1047,22 @@ class CheckPicturesTest {
         assertEquals(ids(1, 2, 3), s.uploads.asked)
         assertEquals(ids(1, 2, 3), pictures.kept)
     }
+
+    @Test
+    fun `a picture keep that throws ends the check quietly, and the next run goes on after it`() =
+        runTest {
+            val pictures = CheckedPictures(throwsFor = setOf(id(1)))
+            val s = setup(subscribed(1, 2, 3), allOk(3), pictures = pictures)
+
+            // A database failure in the keep ends the check through its handler, as a failed
+            // save does, after the channel's uploads and progress were kept.
+            assertEquals(CheckOutcome.PHONE_FAILED, s.checker.runInBackground())
+            assertEquals(ids(1), s.uploads.asked)
+            assertEquals(place(1), s.progress.last)
+            assertEquals(UploadsCheck(), s.checker.state.value)
+            assertTrue(s.lines.any { it.startsWith("Uploads check failed on the phone") })
+
+            assertEquals(CheckOutcome.FINISHED, s.checker.runInBackground())
+            assertEquals(ids(1, 2, 3), s.uploads.asked)
+        }
 }
