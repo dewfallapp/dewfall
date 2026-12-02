@@ -263,7 +263,7 @@ Onboarding, which stands in front of the app on its first launch, has this pair:
 | Module | Folder | Type | Namespace or package | What it holds | Depends on |
 |---|---|---|---|---|---|
 | `:feature:onboarding-logic` | feature/onboarding-logic/ | Kotlin/JVM | io.github.dewfallapp.feature.onboarding.logic | OnboardingState, OnboardingIntent, the reducer, `batterySetupFor`, which gives each Android version's steps, pages and done line, `openFirst`, which tries the pages in order, and their tests | `:core:mvi`, `:core:model`, both as api dependencies |
-| `:feature:onboarding-ui` | feature/onboarding-ui/ | Android library | io.github.dewfallapp.feature.onboarding.ui | Onboarding, the gate that `:app` wraps its navigation in, the battery step's Compose screen and its previews, the previews' screenshot tests in src/screenshotTest with their reference images, OnboardingViewModel and its tests, and string resources | `:feature:onboarding-logic`, `:core:data`, `:core:designsystem`, `:core:model`, `:core:mvi`, core-ktx |
+| `:feature:onboarding-ui` | feature/onboarding-ui/ | Android library | io.github.dewfallapp.feature.onboarding.ui | Onboarding, the gate that `:app` wraps its navigation in, BatterySetting, the battery step opened from Settings with its BatterySettingViewModel, the battery step's Compose screen, with its StepMode, and its previews, the previews' screenshot tests in src/screenshotTest with their reference images, OnboardingViewModel and its tests, and string resources | `:feature:onboarding-logic`, `:core:data`, `:core:designsystem`, `:core:model`, `:core:mvi`, core-ktx |
 
 See [Onboarding](#onboarding).
 
@@ -1012,6 +1012,14 @@ The words were read on November 30, 2026, on emulators with Google APIs images, 
 - **Android 13 and 14** (Dewfall_Pixel_6_API_33 and _34, the first 14 release, UE1A.230829.050): App info's "App battery usage" opens Unrestricted, Optimized and Restricted.
 - **Android 14 QPR2 and later, and 15**: "App battery usage" opens "Allow background usage" with a switch, whose words open Optimized and Unrestricted. AOSP's strings at android-14.0.0_r29, r50 and r75 and at android-15.0.0_r1 have `manager_battery_usage_allow_background_usage_title`, and at android-14.0.0_r20 and android-13.0.0_r83 don't. [9to5Google, March 15, 2024](https://9to5google.com/2024/03/15/android-14-qpr2-app-battery-usage/) reports the change on Pixels. Every Android 14 build reports API 34, so the Android 14 steps cover both pages.
 - **Android 16 and 17** (Medium_Phone_API_36.0 and Dewfall_Pixel_6_API_37): as 15. The switch turns background use off (Restricted) or on (Optimized), so the step says to tap the words. While the switch is off, the page that its words open greys out Optimized and Unrestricted until its own "Allow background usage" switch is on, so the last step on 14 and later says to turn it on first (answer 8 of the OpenSpec change).
+
+### The step from Settings
+
+Settings' "Battery setting" row opens the same step again, #296. `:feature:onboarding-ui` exposes `BatterySetting(onBack)`, which `:app` puts on the Settings destination's back stack under BatterySettingKey, whose `entryId` is the entry's content key, as SearchKey's is. It is the third exception to one public composable for a screen on the back stack, as [ADR 0002](adr/0002-mvi-with-playback-state-outside.md)'s note of December 2, 2026 records.
+
+- **The screen.** BatteryStepScreen takes a StepMode: `Onboarding(onEnd)`, with "Skip for now" and Finish, or `FromSettings(onBack)`, with the frame's back arrow at its top left, "Open battery setting" alone under the steps, and no button under the done card. The heading, text, cards, steps by version and pages are the same, and both routes open Android's pages through `openBatteryPage`.
+- **The state.** BatterySettingState, BatterySettingIntent and BatterySettingReducer in `:feature:onboarding-logic`, apart from OnboardingState, because the step from Settings ends nothing. BatterySettingViewModel extends MviViewModel and reads BatteryUseReader on each Shown, which the route sends on each resume, as OnboardingRoute does. It never touches OnboardingRepository.
+- **The navigation.** `openBatterySetting` adds the key only while SettingsKey is on top. The navigation bar hides on it, and the mini player shows under it. The back arrow calls `close(key)` and the back gesture `goBack()`; `close` never removes SettingsKey, as it never removes the other destinations' first keys.
 
 ### Reading the setting
 
