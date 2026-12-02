@@ -99,3 +99,14 @@ Tapping a running download's control SHALL pause it, and the files it has so far
 #### Scenario: Going on
 - **WHEN** the user taps the download button of a video paused at 42 percent
 - **THEN** it says "Waiting to download" or "Downloading, 42%", and goes on from there
+
+### Requirement: Cancelling a download
+"Cancel" SHALL end the download, whatever its state, and delete every file it has so far, without asking first. A running download SHALL stop within a few seconds, and the next one in the queue that can run SHALL start: a download the app queued by itself runs only as the background-sync spec says. The video SHALL then show the "Download" button wherever it shows a download control.
+
+#### Scenario: Cancelling a running download
+- **WHEN** a download is at 42 percent and the user taps its "Cancel"
+- **THEN** its row goes, its files are deleted from the phone, the next waiting download that can run starts, and the video's screen shows "Download"
+
+#### Scenario: Cancelling a failed download
+- **WHEN** a download failed with its partial files kept and the user taps "Cancel"
+- **THEN** its row goes and its partial files are deleted
