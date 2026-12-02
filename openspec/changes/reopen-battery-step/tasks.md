@@ -10,8 +10,8 @@ One pull request on branch `feat/296-battery-setting-row`. It closes #296 and ar
 
 ## 2. Settings and navigation
 
-- [ ] 2.1 SettingsScreen's "Battery setting" row with its string and chevron, `Settings(onOpenBatterySetting)`, previews recorded again with three rows; verify `./gradlew :feature:settings-ui:testDebugScreenshotTestDefaultTestSuite` passes after the images are looked at
-- [ ] 2.2 BatterySettingKey, `openBatterySetting`, the bar hidden on it, and AppNavigationTest cases (opens once over Settings, hides the bar, back returns to Settings); verify `./gradlew :app:testDebugUnitTest` passes
+- [ ] 2.1 SettingsScreen's "Battery setting" row with its strings, its onClickLabel, and its chevron with a content description that clearAndSetSemantics hides, as the Channels rows do, `Settings(onOpenBatterySetting)`, previews recorded again with three rows; verify `./gradlew :feature:settings-ui:testDebugScreenshotTestDefaultTestSuite` passes after the images are looked at
+- [ ] 2.2 BatterySettingKey, `openBatterySetting`, the bar hidden on it, and AppNavigationTest cases (opens once over Settings, hides the bar, back returns to Settings, a second close never removes SettingsKey); verify `./gradlew :app:testDebugUnitTest` passes
 - [ ] 2.3 An emulator test with a fixed BatteryUseReader: the row opens the step with its back arrow and no "Skip for now", and the back arrow returns to Settings; docs/testing.md; verify it on Android 10 and 17 on emulator-5556, or in CI's emulator jobs
 - [ ] 2.4 Hand check: the row, the step's buttons and Android's page, the done card after choosing Unrestricted, the back gesture, the largest font, dark mode, and with a video minimized, "Open battery setting" fully above the mini player; record it in the pull request
 

@@ -25,7 +25,7 @@
 
 - **Why not a new feature module:** a `:feature:battery-*` pair would have to move BatteryStepScreen, its strings and BatterySetup out of onboarding, which then depends on it, and features can't depend on each other. Or it would copy them, and the two would drift.
 - **Why not `:core:ui`:** the step is a whole screen with its own ViewModel, which AGENTS.md keeps in feature modules.
-- **The rule.** This is a third exception to "one public composable on the back stack", after the mini player and onboarding's gate, so ADR 0002 gets a dated note and AGENTS.md's Modules rule names it.
+- **The rule.** This is a third exception to "one public composable on the back stack", after the mini player and onboarding's gate, so ADR 0002 gets a dated note and AGENTS.md's Modules rule names it, each quoting answer 3 word for word with its delegation mark, as #66's note does.
 
 ### The state
 
@@ -37,13 +37,14 @@ BatteryStepScreen takes a `mode`: `StepMode.Onboarding(onEnd)`, as today, or `St
 
 ### Settings
 
-SettingsScreen's card gets a third row, a `clickable` Row with `Role.Button` and an `onClickLabel`, "Open battery setting", as the Channels screen's rows have their own so a screen reader says what the chevron means, merged, "Battery setting" and "Lets Dewfall run at night.", and the `chevron_right` glyph at its end with no content description, as the Channels screen's rows show theirs. `Settings(onOpenBatterySetting)` takes the action; the screen reports it with no intent, because opening a screen changes no state, as AGENTS.md's MVI rule says.
+SettingsScreen's card gets a third row, a `clickable` Row with `Role.Button` and an `onClickLabel`, "Open battery setting", merged, with "Battery setting" and "Lets Dewfall run at night.", and the `chevron_right` glyph at its end. The chevron doesn't sit next to its own word, so it has a content description, the same "Open battery setting", and `clearAndSetSemantics {}` keeps a screen reader from reading it, as the Channels screen's rows do with their chevron and `channels_open_channel` (ChannelsScreen.kt). `Settings(onOpenBatterySetting)` takes the action; the screen reports it with no intent, because opening a screen changes no state, as AGENTS.md's MVI rule says.
 
 ### Navigation
 
-BatterySettingKey, a `@Serializable data object`, goes on the Settings stack through `openBatterySetting`, which adds it only while SettingsKey is on top, so a double tap opens one. `showsNavigationBar` is false for it, as for Search YouTube. Its entry's back closes it. The mini player shows under it while a video plays, as under any screen but the video screen, so the step keeps the mini player's height at its bottom, as every entry does.
+BatterySettingKey, a `@Serializable data object`, goes on the Settings stack through `openBatterySetting`, which adds it only while SettingsKey is on top, so a double tap opens one. `showsNavigationBar` is false for it, as for Search YouTube. Its back arrow, like the back gesture, calls `navigation.close(key)`, as the other back arrows do, so a second tap can't remove SettingsKey, which `close` doesn't guard as it guards the other destinations' first keys. The mini player shows under it while a video plays, as under any screen but the video screen, so the step keeps the mini player's height at its bottom, as every entry does.
 
 ## Risks / Trade-offs
 
 - [A third exception to the module rule] → It is the same screen, and the alternatives copy it or move onboarding's code out; ADR 0002's note records it.
+- ["The card of steps and its buttons SHALL show again" when the setting changes back] → the buttons are those of the step's mode: "Open battery setting" alone from Settings, as "Steps opened from Settings" says. A ViewModel test and the screenshot of the steps from Settings cover it.
 - [The emulator's battery setting is whatever the AVD holds] → the emulator test binds a fixed BatteryUseReader with `@BindValue`, as OnboardingTest does.
