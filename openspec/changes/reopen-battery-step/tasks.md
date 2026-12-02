@@ -22,5 +22,5 @@ One pull request on branch `feat/296-battery-setting-row`. It closes #296 and ar
 
 ## Workflow follow-up
 
-- At the archive, the onboarding spec's Purpose names the way back from Settings, edited in openspec/specs/onboarding/spec.md.
+- At the archive, the onboarding spec's Purpose stays as it is, as /opsx:archive keeps an established spec's Purpose untouched; the added requirements name the way back from Settings.
 - Reviewer until Ready, the gate's PASS, the pull request, CodeRabbit, `/opsx:archive` as the last commit, the reviewer again, then the merge desk.
