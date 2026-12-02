@@ -244,8 +244,12 @@ internal class AppRunTest : RunnerFixture() {
                 app.cancel()
                 // A cancelled wait would give the lock back within this time.
                 delay(SETTLE)
-                assertTrue(runState.runLock.isLocked)
-                resetEnds.complete(Unit)
+                try {
+                    assertTrue(runState.runLock.isLocked)
+                } finally {
+                    // Always, so a failed check fails the test instead of hanging it.
+                    resetEnds.complete(Unit)
+                }
                 app.join()
             }
         }
