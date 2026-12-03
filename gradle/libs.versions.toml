@@ -31,7 +31,7 @@ ksp = "2.3.12"
 room3 = "3.0.3"
 lifecycle = "2.11.0"
 # The app's navigation between screens. See docs/architecture.md#navigation.
-navigation3 = "1.2.1"
+navigation3 = "1.2.2"
 # The player: ExoPlayer in a media session service. See docs/architecture.md#the-player.
 media3 = "1.11.1"
 # Media3 1.11.1 brings Guava 33.3.1-android, which has the high-severity advisory
