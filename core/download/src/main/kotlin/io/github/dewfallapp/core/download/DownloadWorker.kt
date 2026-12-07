@@ -9,10 +9,12 @@ import androidx.work.ForegroundInfo
 import androidx.work.ListenableWorker
 import androidx.work.WorkerFactory
 import androidx.work.WorkerParameters
+import io.github.dewfallapp.core.data.cleanup.Cleanup
 import io.github.dewfallapp.core.data.subscriptions.UploadsChecker
 import io.github.dewfallapp.core.logging.Logger
 import io.github.dewfallapp.core.model.DownloadProgress
 import javax.inject.Inject
+import kotlin.time.Clock
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
@@ -135,6 +137,8 @@ internal constructor(
     private val checker: UploadsChecker,
     private val appDownloads: AppDownloads,
     private val checkEnded: CheckEnded,
+    private val cleanup: Cleanup,
+    private val clock: Clock,
     private val logger: Logger,
 ) : WorkerFactory() {
     override fun createWorker(
@@ -159,6 +163,8 @@ internal constructor(
                     checker,
                     appDownloads,
                     checkEnded,
+                    cleanup,
+                    clock,
                     logger,
                 )
             else -> null

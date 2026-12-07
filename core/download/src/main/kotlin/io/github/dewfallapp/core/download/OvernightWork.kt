@@ -10,12 +10,14 @@ import androidx.work.PeriodicWorkRequest
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import dagger.hilt.android.qualifiers.ApplicationContext
+import io.github.dewfallapp.core.data.cleanup.Cleanup
 import io.github.dewfallapp.core.data.database.ApplicationScope
 import io.github.dewfallapp.core.data.download.AppDownloadQueue
 import io.github.dewfallapp.core.data.subscriptions.CheckOutcome
 import io.github.dewfallapp.core.data.subscriptions.UploadsChecker
 import io.github.dewfallapp.core.logging.LogField
 import io.github.dewfallapp.core.logging.Logger
+import io.github.dewfallapp.core.model.CleanupRun
 import java.io.File
 import java.io.IOException
 import java.util.concurrent.TimeUnit
@@ -23,6 +25,7 @@ import javax.inject.Inject
 import kotlin.time.Clock
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.hours
+import kotlin.time.Instant
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -196,9 +199,10 @@ internal fun isRecentCheck(endedMillis: Long, nowMillis: Long): Boolean =
 
 /**
  * The overnight work's WorkManager worker. It runs the check for new videos for the background,
- * queues the inbox's videos that never had a download, and downloads them, and WorkManager stops it
- * when the phone is unplugged or leaves the unmetered network, which cancels what runs. It is a
- * plain job, with no foreground service and no notification. See ADR 0012.
+ * queues the inbox's videos that never had a download, deletes the downloads that cleanup says are
+ * due, and downloads, and WorkManager stops it when the phone is unplugged or leaves the unmetered
+ * network, which cancels what runs. It is a plain job, with no foreground service and no
+ * notification. See ADR 0012.
  */
 internal class OvernightWorker(
     context: Context,
@@ -206,32 +210,70 @@ internal class OvernightWorker(
     private val checker: UploadsChecker,
     private val downloads: AppDownloads,
     private val checkEnded: CheckEnded,
+    private val cleanup: Cleanup,
+    private val clock: Clock,
     logger: Logger,
 ) : CoroutineWorker(context, params) {
     private val log = logger.withTag("Overnight")
 
-    override suspend fun doWork(): Result = overnightRun(checker, downloads, checkEnded, log)
+    override suspend fun doWork(): Result =
+        overnightRun(checker, downloads, checkEnded, cleanup, clock.now(), log)
 }
 
 /**
- * Runs the check, unless the work's own check already ended in this period, then queues the inbox's
- * videos that never had a download, only after a check that ran and ended, and runs the app's own
- * downloads. Every end is a success, so the next period starts 12 hours later, as the
- * background-sync spec says, until #61 adds retries. A cancel, when WorkManager stops the worker,
- * is thrown on, so WorkManager runs the work again once its constraints hold, and that run goes
- * straight to the downloads. Nothing else escapes it. See the background-sync spec.
+ * Records when the night began for cleanup, first of all, so a run stopped during its check still
+ * marks it. Then it runs the check, unless the work's own check already ended in this period,
+ * queues the inbox's videos that never had a download, only after a check that ran and ended,
+ * deletes the downloads that cleanup says are due, counting from [runStart] or the night's first
+ * run, and runs the app's own downloads. Every end is a success, so the next period starts 12 hours
+ * later, as the background-sync spec says, until #61 adds retries. A cancel, when WorkManager stops
+ * the worker, is thrown on, so WorkManager runs the work again once its constraints hold, and that
+ * run goes straight to cleanup and the downloads. Nothing else escapes it. See the background-sync
+ * and cleanup specs.
  */
 internal suspend fun overnightRun(
     checker: UploadsChecker,
     downloads: AppDownloads,
     checkEnded: CheckEnded,
+    cleanup: Cleanup,
+    runStart: Instant,
     log: Logger,
 ): ListenableWorker.Result {
+    val night = startNight(cleanup, runStart, log)
     if (!checkEnded.isRecent()) {
         checkThenQueue(checker, downloads, checkEnded, log)
     }
+    runCleanup(cleanup, night, log)
     runDownloads(downloads, log)
     return ListenableWorker.Result.success()
+}
+
+/** The run's start for cleanup, or null, so cleanup deletes nothing, when it can't be had. */
+@Suppress("TooGenericExceptionCaught")
+private suspend fun startNight(
+    cleanup: Cleanup,
+    runStart: Instant,
+    log: Logger,
+): CleanupRun.Overnight? =
+    try {
+        cleanup.startNight(runStart)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        log.warn("Cleanup night failed", error = e)
+        null
+    }
+
+/** Deletes what cleanup says is due. A failure is logged, and the downloads still run. */
+@Suppress("TooGenericExceptionCaught")
+private suspend fun runCleanup(cleanup: Cleanup, night: CleanupRun.Overnight?, log: Logger) {
+    try {
+        cleanup.runOvernight(night)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        log.warn("Cleanup failed", error = e)
+    }
 }
 
 /**
