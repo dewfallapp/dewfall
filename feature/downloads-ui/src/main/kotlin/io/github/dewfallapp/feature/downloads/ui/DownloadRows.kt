@@ -36,6 +36,7 @@ import io.github.dewfallapp.core.ui.KeptBadge
 import io.github.dewfallapp.core.ui.VideoRowItem
 import io.github.dewfallapp.core.ui.downloadFailedText
 import io.github.dewfallapp.core.ui.downloadPausedText
+import io.github.dewfallapp.core.ui.downloadWaitingForSpaceText
 import io.github.dewfallapp.core.ui.downloadWaitingText
 import io.github.dewfallapp.core.ui.downloadingText
 import io.github.dewfallapp.core.ui.fileSizeOfText
@@ -244,6 +245,15 @@ private fun StatusLine(status: DownloadStatus) {
                 modifier = Modifier.size(ButtonDefaults.IconSize),
             )
         }
+        if (status is DownloadStatus.Waiting && status.forSpace) {
+            Icon(
+                painter = painterResource(DesignR.drawable.ic_pause_circle),
+                // The words next to it say that it waits for space.
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(ButtonDefaults.IconSize),
+            )
+        }
         Text(
             text = statusWords(status),
             style = MaterialTheme.typography.bodySmall,
@@ -256,7 +266,9 @@ private fun StatusLine(status: DownloadStatus) {
 private fun statusWords(status: DownloadStatus): String =
     when (status) {
         is DownloadStatus.Downloading -> runningWords(status.progress)
-        is DownloadStatus.Waiting -> downloadWaitingText()
+        is DownloadStatus.Waiting -> {
+            if (status.forSpace) downloadWaitingForSpaceText() else downloadWaitingText()
+        }
         is DownloadStatus.Paused -> downloadPausedText(status.progress.percent)
         is DownloadStatus.Failed -> downloadFailedText(status.reason == DownloadFailure.NO_SPACE)
         DownloadStatus.NotDownloaded,

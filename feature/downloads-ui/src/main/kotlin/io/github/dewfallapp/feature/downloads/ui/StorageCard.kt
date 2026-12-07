@@ -5,9 +5,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -17,11 +19,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import io.github.dewfallapp.core.designsystem.R as DesignR
 import io.github.dewfallapp.core.designsystem.theme.DewfallSpacing
 import io.github.dewfallapp.core.model.StorageLimit
 import io.github.dewfallapp.core.ui.fileSizeText
@@ -36,8 +40,9 @@ private val BarHeight = 6.dp
  * downloads take against the [limit] at the end, such as "3.6 GB / 10 GB", and a bar of the part in
  * use under them, full above the limit. Before the limit is read it shows the space alone with no
  * bar, and when the space can't be read, or before its first read, the heading alone, so the list
- * under it doesn't move when the amount comes. When [limitReached], it adds that new videos won't
- * download overnight and "Raise limit", which runs [onRaiseLimit].
+ * under it doesn't move when the amount comes. When [limitReached], at or above the limit or below
+ * it while the app's own downloads wait for space, it adds the `pause_circle` glyph and that new
+ * videos won't download overnight, and "Raise limit", which runs [onRaiseLimit].
  *
  * The amount goes under the heading when the two don't fit on one line. A screen reader reads the
  * card as one item. Once the limit is read, the item's description says the heading, the amount as
@@ -85,11 +90,22 @@ internal fun StorageCard(
             }
             if (bytesInUse is BytesInUse.Read && limit != null) Bar(bytesInUse.bytes, limit)
             if (limitReached) {
-                Text(
-                    text = stringResource(R.string.downloads_limit_reached),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(DewfallSpacing.sm),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        painter = painterResource(DesignR.drawable.ic_pause_circle),
+                        // The words next to it say that downloads wait.
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Text(
+                        text = stringResource(R.string.downloads_limit_reached),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
         }
         if (limitReached) {

@@ -9,6 +9,8 @@ import io.github.dewfallapp.core.model.Download
 import io.github.dewfallapp.core.model.DownloadFailure
 import io.github.dewfallapp.core.model.DownloadProgress
 import io.github.dewfallapp.core.model.DownloadStatus
+import io.github.dewfallapp.core.model.SpaceRoom
+import io.github.dewfallapp.core.model.SpaceWait
 import io.github.dewfallapp.core.model.StorageLimit
 import io.github.dewfallapp.core.model.VideoId
 import io.github.dewfallapp.core.model.VideoKind
@@ -146,6 +148,37 @@ private fun read(
     return DownloadsReducer.reduce(limited, DownloadsIntent.KeptRead(kept)).state
 }
 
+/**
+ * The app's own downloads wait for space at a full 10 GB limit: two that wait for space, and the
+ * finished ones that take the space.
+ */
+private val waitingForSpace: DownloadsState
+    get() {
+        val forSpace = DownloadStatus.Waiting(DownloadProgress(0, null), forSpace = true)
+        val downloads =
+            listOf(
+                download(
+                    8,
+                    "The tides of a shallow estuary, hour by hour",
+                    "Orbit Hour",
+                    31.minutes,
+                    forSpace,
+                ),
+                download(
+                    9,
+                    "Restoring a cast iron skillet",
+                    "Kettle and Crumb",
+                    22.minutes,
+                    forSpace,
+                ),
+                previewDownloads[1],
+                previewDownloads[6],
+            )
+        val read = read(downloads, bytesInUse = 10_200 * MB)
+        val wait = SpaceWait(videos = 2, SpaceRoom.AtLimit(StorageLimit.DEFAULT))
+        return DownloadsReducer.reduce(read, DownloadsIntent.SpaceWaitRead(wait)).state
+    }
+
 /** The list can't be read, and neither can the space, as with a damaged database. */
 private val unreadable =
     DownloadsState(DownloadsList.Unreadable, BytesInUse.Unreadable, limit = StorageLimit.DEFAULT)
@@ -177,6 +210,16 @@ internal fun DownloadsPreview() {
 @Composable
 internal fun DownloadsDynamicPreview() {
     Preview(read(previewDownloads, PREVIEW_BYTES_IN_USE, previewKept), dynamicColor = true)
+}
+
+@Composable
+internal fun WaitingForSpacePreview() {
+    Preview(waitingForSpace)
+}
+
+@Composable
+internal fun WaitingForSpaceDynamicPreview() {
+    Preview(waitingForSpace, dynamicColor = true)
 }
 
 @Composable

@@ -7,6 +7,8 @@ import io.github.dewfallapp.core.model.ChannelId
 import io.github.dewfallapp.core.model.Download
 import io.github.dewfallapp.core.model.DownloadProgress
 import io.github.dewfallapp.core.model.DownloadStatus
+import io.github.dewfallapp.core.model.SpaceRoom
+import io.github.dewfallapp.core.model.SpaceWait
 import io.github.dewfallapp.core.model.StorageLimit
 import io.github.dewfallapp.core.model.VideoId
 import io.github.dewfallapp.core.model.VideoKind
@@ -55,7 +57,11 @@ private val WAITING =
 private class FakeDownloads : DownloadsRepository {
     val downloads = MutableStateFlow<List<Download>>(emptyList())
     val bytesInUse = MutableStateFlow(0L)
+    val spaceWait = MutableStateFlow<SpaceWait?>(null)
     val writes = mutableListOf<String>()
+
+    /** When true, the read of the wait for space throws, as a damaged database would. */
+    var failSpaceWait = false
 
     /** When true, the read throws, as a damaged database would. */
     var failReads = false
@@ -89,6 +95,9 @@ private class FakeDownloads : DownloadsRepository {
         writes += "remove ${videoId.value}"
         check(!failWrites) { "The disk is full" }
     }
+
+    override fun spaceWait(): Flow<SpaceWait?> =
+        if (failSpaceWait) flow { throw IllegalStateException("Damaged database") } else spaceWait
 
     override fun statuses() = error("The Downloads screen reads the downloads")
 
@@ -265,6 +274,25 @@ class DownloadsViewModelTest {
     }
 
     @Test
+    fun `a shown screen follows the wait for space, and a read that throws shows none`() = runTest {
+        val wait = SpaceWait(videos = 2, SpaceRoom.BelowLimit(StorageLimit.GB_10))
+        val viewModel = DownloadsViewModel(repository, kept, limits)
+        backgroundScope.launch { viewModel.state.collect {} }
+        runCurrent()
+        assertEquals(null, viewModel.state.value.spaceWait)
+
+        repository.spaceWait.value = wait
+        runCurrent()
+        assertEquals(wait, viewModel.state.value.spaceWait)
+
+        repository.failSpaceWait = true
+        val failing = DownloadsViewModel(repository, kept, limits)
+        backgroundScope.launch { failing.state.collect {} }
+        runCurrent()
+        assertEquals(null, failing.state.value.spaceWait)
+    }
+
+    @Test
     fun `the space is read only while the state has a collector`() = runTest {
         val viewModel = DownloadsViewModel(repository, kept, limits)
         runCurrent()
@@ -296,6 +324,27 @@ class DownloadsViewModelTest {
         assertEquals(DownloadsList.Shown(listOf(WAITING), emptyList()), viewModel.state.value.list)
         assertEquals(1, readers())
     }
+
+    @Test
+    fun `after a failed read of the wait for space, a screen that shows again reads it again`() =
+        runTest {
+            repository.failSpaceWait = true
+            val viewModel = DownloadsViewModel(repository, kept, limits)
+            val shown = backgroundScope.launch { viewModel.state.collect {} }
+            runCurrent()
+            assertEquals(null, viewModel.state.value.spaceWait)
+            shown.cancel()
+            advanceTimeBy(1_000)
+            runCurrent()
+
+            val wait = SpaceWait(videos = 2, SpaceRoom.BelowLimit(StorageLimit.GB_10))
+            repository.failSpaceWait = false
+            repository.spaceWait.value = wait
+            backgroundScope.launch { viewModel.state.collect {} }
+            runCurrent()
+
+            assertEquals(wait, viewModel.state.value.spaceWait)
+        }
 
     @Test
     fun `after a failed read of the space, a screen that shows again reads it again`() = runTest {

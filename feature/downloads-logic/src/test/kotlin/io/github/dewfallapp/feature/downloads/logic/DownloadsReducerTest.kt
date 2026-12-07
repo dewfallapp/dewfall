@@ -5,6 +5,8 @@ import io.github.dewfallapp.core.model.Download
 import io.github.dewfallapp.core.model.DownloadFailure
 import io.github.dewfallapp.core.model.DownloadProgress
 import io.github.dewfallapp.core.model.DownloadStatus
+import io.github.dewfallapp.core.model.SpaceRoom
+import io.github.dewfallapp.core.model.SpaceWait
 import io.github.dewfallapp.core.model.StorageLimit
 import io.github.dewfallapp.core.model.VideoId
 import io.github.dewfallapp.core.model.VideoKind
@@ -299,5 +301,55 @@ class DownloadsReducerTest {
         assertFalse(DownloadsState(bytesInUse = BytesInUse.Read(limit.bytes)).limitReached)
         assertFalse(DownloadsState(bytesInUse = BytesInUse.Unreadable, limit = limit).limitReached)
         assertFalse(DownloadsState(bytesInUse = BytesInUse.Reading, limit = limit).limitReached)
+    }
+
+    @Test
+    fun `a read of the wait for space replaces only it`() {
+        val wait = SpaceWait(videos = 3, SpaceRoom.AtLimit(StorageLimit.GB_10))
+        val state = DownloadsState(limit = StorageLimit.GB_10, bytesInUse = BytesInUse.Read(5))
+
+        assertEquals(
+            Next(state.copy(spaceWait = wait)),
+            reduce(state, DownloadsIntent.SpaceWaitRead(wait)),
+        )
+        assertEquals(
+            Next(state),
+            reduce(state.copy(spaceWait = wait), DownloadsIntent.SpaceWaitRead(null)),
+        )
+    }
+
+    @Test
+    fun `a failed read of the wait for space shows none until a read answers`() {
+        val wait = SpaceWait(videos = 3, SpaceRoom.BelowLimit(StorageLimit.GB_10))
+        val state = DownloadsState(limit = StorageLimit.GB_10, bytesInUse = BytesInUse.Read(5))
+        val failed = state.copy(spaceWaitUnreadable = true)
+
+        assertEquals(
+            Next(failed),
+            reduce(state.copy(spaceWait = wait), DownloadsIntent.SpaceWaitUnreadable),
+        )
+        assertEquals(
+            Next(state.copy(spaceWait = wait)),
+            reduce(failed, DownloadsIntent.SpaceWaitRead(wait)),
+        )
+    }
+
+    @Test
+    fun `the card speaks below the limit while the app's downloads wait for space there`() {
+        val limit = StorageLimit.GB_10
+        val below = DownloadsState(bytesInUse = BytesInUse.Read(limit.bytes - 1), limit = limit)
+
+        assertTrue(
+            below.copy(spaceWait = SpaceWait(2, SpaceRoom.BelowLimit(limit))).limitReached,
+        )
+        assertFalse(below.copy(spaceWait = SpaceWait(2, SpaceRoom.Unreadable)).limitReached)
+        assertFalse(
+            below
+                .copy(
+                    bytesInUse = BytesInUse.Unreadable,
+                    spaceWait = SpaceWait(2, SpaceRoom.BelowLimit(limit)),
+                )
+                .limitReached,
+        )
     }
 }

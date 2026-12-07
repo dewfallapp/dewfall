@@ -37,11 +37,12 @@ private const val STOP_TIMEOUT_MS = 5_000L
 /**
  * Reads every download from the phone, and dispatches each answer as
  * [DownloadsIntent.DownloadsRead], the space they take, as [DownloadsIntent.BytesInUseRead], and
- * which videos are kept, for the rows' badges, as [DownloadsIntent.KeptRead], and the storage
- * limit, for the storage card, as [DownloadsIntent.LimitRead]. It reads only while the screen
- * collects its state, and for [STOP_TIMEOUT_MS] after, so the queries don't run for every progress
- * write while another screen covers a hidden Downloads screen. A read that fails shows that the
- * downloads or the space can't be shown, and the next time the screen shows, it reads again.
+ * which videos are kept, for the rows' badges, as [DownloadsIntent.KeptRead], and the storage limit
+ * and the app's own downloads' wait for space, for the storage card, as [DownloadsIntent.LimitRead]
+ * and [DownloadsIntent.SpaceWaitRead]. It reads only while the screen collects its state, and for
+ * [STOP_TIMEOUT_MS] after, so the queries don't run for every progress write while another screen
+ * covers a hidden Downloads screen. A read that fails shows that the downloads or the space can't
+ * be shown, and the next time the screen shows, it reads again.
  *
  * It pauses, resumes, cancels and removes downloads through the repository. A write that throws
  * leaves the row as it was, so it shows what the phone holds, and a finished download's removal
@@ -91,8 +92,8 @@ constructor(
     /**
      * Reads while the screen shows, and for [STOP_TIMEOUT_MS] after. A read that failed has ended,
      * and a collector that comes back within [STOP_TIMEOUT_MS] doesn't change the sharing command,
-     * so each return of a collector while the list, the space or the marks are Unreadable starts
-     * new reads too.
+     * so each return of a collector while the list, the space or the marks are Unreadable, or after
+     * the wait for space's read failed, starts new reads too.
      */
     // flatMapLatest is still marked experimental.
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -111,7 +112,13 @@ constructor(
             merge(command, returnAfterFailure)
                 .flatMapLatest { read ->
                     if (read) {
-                        merge(downloadsRead(), bytesInUseRead(), keptRead(), limitRead())
+                        merge(
+                            downloadsRead(),
+                            bytesInUseRead(),
+                            keptRead(),
+                            limitRead(),
+                            spaceWaitRead(),
+                        )
                     } else {
                         emptyFlow()
                     }
@@ -139,6 +146,13 @@ constructor(
     private fun limitRead(): Flow<DownloadsIntent> =
         limits.limit.map<_, DownloadsIntent> { DownloadsIntent.LimitRead(it) }
 
+    private fun spaceWaitRead(): Flow<DownloadsIntent> =
+        downloads
+            .spaceWait()
+            .map<_, DownloadsIntent> { DownloadsIntent.SpaceWaitRead(it) }
+            // A read that throws must not crash the app, so the card says what the space says.
+            .catch { emit(DownloadsIntent.SpaceWaitUnreadable) }
+
     private fun keptRead(): Flow<DownloadsIntent> =
         keptVideos
             .keptIds()
@@ -149,5 +163,6 @@ constructor(
     private fun aReadFailed(): Boolean =
         state.value.list == DownloadsList.Unreadable ||
             state.value.bytesInUse == BytesInUse.Unreadable ||
-            state.value.kept == KeptMarks.Unreadable
+            state.value.kept == KeptMarks.Unreadable ||
+            state.value.spaceWaitUnreadable
 }
