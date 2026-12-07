@@ -13,4 +13,12 @@
     <string name="settings_battery_text">Lets Dewfall run at night.</string>
     <!-- The battery row's click label and its chevron's description, for screen readers. -->
     <string name="settings_battery_open">Open battery setting</string>
+    <string name="settings_cleanup">Cleanup</string>
+    <string name="settings_cleanup_watched">Delete watched videos</string>
+    <string name="settings_cleanup_next_night">The next night</string>
+    <string name="settings_cleanup_right_away">Right away</string>
+    <string name="settings_cleanup_after_a_week">After a week</string>
+    <string name="settings_cleanup_never">Never</string>
+    <string name="settings_cleanup_unwatched_title">Clear unwatched videos after two weeks</string>
+    <string name="settings_cleanup_unwatched_text">Removes downloads you haven\'t opened in 14 days.</string>
 </resources>

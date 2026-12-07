@@ -29,8 +29,74 @@ private fun SettingsDynamicScreenshot() = SettingsDynamicPreview()
 
 @PreviewTest
 @Preview(name = "Light")
+@Preview(
+    name = "Dark",
+    uiMode = Configuration.UI_MODE_NIGHT_YES or Configuration.UI_MODE_TYPE_NORMAL,
+)
 @Composable
 private fun SettingsNotReadYetScreenshot() = SettingsNotReadYetPreview()
+
+@PreviewTest
+@Preview(name = "DynamicLight", wallpaper = Wallpapers.BLUE_DOMINATED_EXAMPLE)
+@Preview(
+    name = "DynamicDark",
+    uiMode = Configuration.UI_MODE_NIGHT_YES or Configuration.UI_MODE_TYPE_NORMAL,
+    wallpaper = Wallpapers.BLUE_DOMINATED_EXAMPLE,
+)
+@Composable
+private fun SettingsNotReadYetDynamicScreenshot() = SettingsNotReadYetDynamicPreview()
+
+@PreviewTest
+@Preview(name = "Light")
+@Preview(
+    name = "Dark",
+    uiMode = Configuration.UI_MODE_NIGHT_YES or Configuration.UI_MODE_TYPE_NORMAL,
+)
+@Composable
+private fun SettingsRightAwayScreenshot() = SettingsRightAwayPreview()
+
+@PreviewTest
+@Preview(name = "Light")
+@Preview(
+    name = "Dark",
+    uiMode = Configuration.UI_MODE_NIGHT_YES or Configuration.UI_MODE_TYPE_NORMAL,
+)
+@Composable
+private fun SettingsAfterAWeekScreenshot() = SettingsAfterAWeekPreview()
+
+@PreviewTest
+@Preview(name = "Light")
+@Preview(
+    name = "Dark",
+    uiMode = Configuration.UI_MODE_NIGHT_YES or Configuration.UI_MODE_TYPE_NORMAL,
+)
+@Composable
+private fun SettingsNeverAndClearScreenshot() = SettingsNeverAndClearPreview()
+
+@PreviewTest
+@Preview(name = "DynamicLight", wallpaper = Wallpapers.BLUE_DOMINATED_EXAMPLE)
+@Preview(
+    name = "DynamicDark",
+    uiMode = Configuration.UI_MODE_NIGHT_YES or Configuration.UI_MODE_TYPE_NORMAL,
+    wallpaper = Wallpapers.BLUE_DOMINATED_EXAMPLE,
+)
+@Composable
+private fun SettingsNeverAndClearDynamicScreenshot() = SettingsNeverAndClearDynamicPreview()
+
+@PreviewTest
+@Preview(name = "LargeFont", fontScale = 2f)
+@Preview(
+    name = "LargeFontDark",
+    uiMode = Configuration.UI_MODE_NIGHT_YES or Configuration.UI_MODE_TYPE_NORMAL,
+    fontScale = 2f,
+)
+@Composable
+private fun CleanupCardNeverAndClearScreenshot() = CleanupCardNeverAndClearPreview()
+
+@PreviewTest
+@Preview(name = "LargeFont", fontScale = 2f)
+@Composable
+private fun CleanupCardNotReadYetScreenshot() = CleanupCardNotReadYetPreview()
 
 @PreviewTest
 @Preview(name = "Light")
