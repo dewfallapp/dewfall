@@ -2,7 +2,7 @@
 
 ## Why
 
-Until #60, Dewfall couldn't download by itself, so three screens tell a new user that a channel's new videos "show" in the inbox, where the design says they download overnight. #60 merged on December 2, 2026, and the app now downloads the inbox's new videos overnight while the phone charges on an unmetered network. The three screens should make that promise again, in the design's words (#311).
+Until #60, Dewfall couldn't download by itself, so three screens tell a new user that a channel's new videos "show" in the inbox, where the design says they download overnight. #60 merged on December 2, 2026 (UTC), and the app now downloads the inbox's new videos overnight while the phone charges on an unmetered network. The three screens should make that promise again, in the design's words (#311).
 
 ## What Changes
 
