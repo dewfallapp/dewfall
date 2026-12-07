@@ -27,11 +27,12 @@
 
 ### The model
 
-`:core:model` gets `WatchedCleanup`, an enum of NEXT_NIGHT, RIGHT_AWAY, AFTER_A_WEEK and NEVER in the order the card shows, with `DEFAULT = NEXT_NIGHT`, and `CleanupSettings(watched: WatchedCleanup, clearUnwatched: Boolean)` with `DEFAULT = CleanupSettings(NEXT_NIGHT, false)`. A pure function in `:core:model`, `cleanupCutoffs(settings, now, overnight: Boolean)`, returns the two cutoffs the query takes:
+`:core:model` gets `WatchedCleanup`, an enum of NEXT_NIGHT, RIGHT_AWAY, AFTER_A_WEEK and NEVER in the order the card shows, with `DEFAULT = NEXT_NIGHT`, and `CleanupSettings(watched: WatchedCleanup, clearUnwatched: Boolean)` with `DEFAULT = CleanupSettings(NEXT_NIGHT, false)`. A pure function in `:core:model`, `cleanupCutoffs(settings, now, nightRun: Boolean, overnight: Boolean)`, returns the two cutoffs the query takes. `isNightRun(localTime)`, another pure function, says whether a run's local time of day is at or after 18:00 and before 06:00. RoomCleanup computes it at the start of each run from the clock and the phone's time zone at that moment (`ZoneId.systemDefault()` through an injected provider, so tests fix it; java.time is in Android since API 26):
 
 | Setting | Overnight run | Right-away watcher |
 |---|---|---|
-| NEXT_NIGHT | watched at or before now − 3 h | none |
+| NEXT_NIGHT, a night run | watched at or before now − 3 h | none |
+| NEXT_NIGHT, any other run | watched at or before now − 24 h | none |
 | AFTER_A_WEEK | watched at or before now − 7 days | none |
 | RIGHT_AWAY | watched at or before now | watched at or before now |
 | NEVER | none | none |
@@ -39,8 +40,10 @@
 
 A cutoff of "none" is null. JVM tests check every cell.
 
-- **Why 3 hours for "the next night" (answer 9):** ADR 0012's work runs every 12 hours counted from the last run, with no flex, so it usually starts soon after the phone is plugged in, such as at 23:00, not in the small hours. A 12-hour wait would keep a video watched at 15:00 through the whole next day. With 3 hours, a video watched in the day goes the night after, as the roadmap's "the following night's cleanup deletes it" says, and one watched just before plugging in stays a day, so a video never goes just after it ends. A calendar rule ("watched before today") would delete a video watched at 23:00 in a run at 01:00, and needs a time zone.
+- **Why 3 hours for "the next night" (answer 9):** ADR 0012's work runs every 12 hours counted from the last run, with no flex, so it usually starts soon after the phone is plugged in, such as at 23:00, not in the small hours. A 12-hour wait would keep a video watched at 15:00 through the whole next day. With 3 hours, a video watched in the day goes the night after, as the roadmap's "the following night's cleanup deletes it" says, and one watched just before plugging in stays a day, so a video never goes just after it ends.
+- **Why only night runs use 3 hours (answer 11):** a daytime charge on unmetered Wi-Fi also runs the work, as ADR 0012 expects, and with 3 hours at any hour a video watched at 08:00 would go at noon the same day, against the label "The next night". A run at another hour uses 24 hours, so a phone that only ever charges in the day still cleans up, a day later. A time zone change between the mark and the run only moves which rule a run uses; the marks are instants. A calendar rule ("watched before today") would delete a video watched at 23:00 in a run at 01:00, and needs a time zone.
 - **"Watched" for cleanup (answer 10)** means `watched_at` is set and not before the download's `requested_at`. A download asked for after the mark, a watched video downloaded again, counts as unwatched: the watched rules never delete it, and only the two-week switch can. Watching a video while its own download still runs still counts as watched, because the mark comes after the request. Edge case: `requested_at` moves when a paused or failed download goes on, so a download paused, then watched by streaming, then resumed, counts as asked for again and stays like a re-download.
+- **"Haven't opened":** the switch's words come from the frames. The rule counts plays, saved positions and marks, which `watch_state.updated_at` records; opening a video starts its playback, so an opened video has one.
 - **Why from the first mark:** `watched_at` keeps the first time, so a rewatch doesn't put deletion off, as ADR 0005 and docs/architecture.md's "Watch state" planned.
 
 ### Where the settings are stored
@@ -57,7 +60,7 @@ It has `settings: Flow<CleanupSettings>`, for the screen, with the defaults for 
 DownloadDao gets:
 
 - `cleanupCandidates(watchedBefore: Instant?, unwatchedBefore: Instant?, held: String?)`, one SELECT of DOWNLOADED rows LEFT JOINed with `watch_state`, with `video_id NOT IN (SELECT video_id FROM kept_videos)`, `(:held IS NULL OR video_id <> :held)`, and either `watched_at >= downloads.requested_at AND watched_at <= :watchedBefore`, or `(watched_at IS NULL OR watched_at < downloads.requested_at) AND downloads.updated_at <= :unwatchedBefore AND (watch_state.updated_at IS NULL OR watch_state.updated_at <= :unwatchedBefore)`. A null cutoff turns its side off.
-- `@Transaction removeForCleanup(...)`, which runs that SELECT and deletes the rows it returns by ID, and returns them, so a Keep, an unmark or a new download that lands in between is either before the whole transaction or after it.
+- `@Transaction removeForCleanup(...)`, which runs that SELECT, deletes the rows it returns by ID, and, when it deleted at least one, calls #310's `clearSpaceWaits()` in the same transaction, as `remove` does, and returns them. Agreed with #310's session on December 7, 2026: whoever merges second adds that call. It is one transaction so that a Keep, an unmark or a new download that lands in between is either before the whole transaction or after it.
 - `watchedFinishedIds(): Flow<List<String>>`, the IDs of DOWNLOADED, not kept rows watched at or after their `requested_at`, for the watcher below.
 
 RoomCleanup in `:core:data` implements `Cleanup` with `runOvernight(): Int` and `runRightAway(): Int`. Each reads `settingsForCleanup.first()` and returns 0 for null, reads the held video, takes the cutoffs, calls `removeForCleanup` and deletes each returned row's folder through DownloadFiles on the files dispatcher, in NonCancellable, and logs "Cleanup deleted downloads" with only the count when it is above 0. One Mutex keeps the two from running at once. Any exception from the database propagates to the caller, which logs it; nothing is deleted then. A folder whose delete fails, or a process that ends after the transaction, leaves a folder that no row names, which the runner's sweep deletes at the start of its next run, as it already does.
@@ -71,7 +74,7 @@ RoomCleanup in `:core:data` implements `Cleanup` with `runOvernight(): Int` and 
 
 ### The overnight hook
 
-`overnightRun` gets a `cleanup: Cleanup` and calls it between the check step and the downloads: `runCleanup` logs "Cleanup failed" with the error for any exception but a cancel, which it throws on, and the downloads run either way. OvernightWorker and DownloadWorkerFactory pass it. It runs in every run, not once a period, because it is cheap and a run that frees space helps the downloads after it. The change to OvernightWork.kt is these few lines, and I tell #61's session before I push it.
+`overnightRun` gets a `cleanup: Cleanup` and calls it between the check step and the downloads: `runCleanup` logs "Cleanup failed" with the error for any exception but a cancel, which it throws on, and the downloads run either way. OvernightWorker and DownloadWorkerFactory pass it. It runs in every run, not once a period, because it is cheap and a run that frees space helps the downloads after it. The change to OvernightWork.kt is these few lines. Agreed with #61's session on December 7, 2026: in #61's reshaped `overnightRun`, `runCleanup` sits between the check line and `runDownloads`; #61's tries run the whole of `overnightRun` again, so cleanup runs at each try, which is cheap and finds nothing new; a cleanup failure asks for no try; whoever merges second rebases.
 
 ### The "Right away" watcher
 
@@ -88,7 +91,7 @@ The card follows the "Settings" frames: the section title in the same style as "
 
 ### ADR 0005
 
-A dated note: the four timings and the switch as built, "The next night" as 3 hours, a watched video downloaded again left to the two-week switch, "Right away" running outside the overnight job once the player lets go, the video in the player and a kept video never deleted, nothing deleted while anything can't be read, and the known risk below.
+A dated note: the four timings and the switch as built, "The next night" as 3 hours in a run between 18:00 and 06:00 local time and 24 hours in any other run, a watched video downloaded again left to the two-week switch, "Right away" running outside the overnight job once the player lets go, the video in the player and a kept video never deleted, nothing deleted while anything can't be read, and the known risk below.
 
 ## Risks / Trade-offs
 
@@ -101,7 +104,7 @@ A dated note: the four timings and the switch as built, "The next night" as 3 ho
 
 ## Testing
 
-- `:core:model`: `cleanupCutoffs` for every setting, both callers, and the edges (exactly 3 h, 7 days, 14 days).
+- `:core:model`: `cleanupCutoffs` for every setting, both callers, and the edges (exactly 3 h, 24 h, 7 days, 14 days), and `isNightRun` at 17:59, 18:00, 05:59 and 06:00.
 - `:core:data`: the repository on a DataStore in a temporary file (defaults, each value, unknown value, corrupt file, failed read gives null to cleanup, a write that outlives its caller); RoomCleanup with FakeDownloadDao and a fake HeldVideo (null settings deletes nothing, the held video is passed, folders deleted for returned rows only, a throwing DAO deletes no folder, the count logged); RightAwayCleanup with fakes (runs only for RIGHT_AWAY, again when the held video changes, not for the held video alone).
 - `:core:database` DAO tests on an emulator, Android 10 and 17: each rule's selection, kept rows left out, the held video left out, unfinished rows left out, exact cutoffs, a watched video downloaded again (mark before `requested_at`) left by the watched rules and cleared by the two-week rule, a mark during the download counted as watched, and `removeForCleanup` deleting exactly what it returns.
 - `:core:download`: `overnightRun` calls cleanup before the downloads, and runs the downloads when cleanup throws.

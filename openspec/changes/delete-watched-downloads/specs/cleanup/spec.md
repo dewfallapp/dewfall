@@ -18,7 +18,7 @@ Cleanup SHALL delete only downloads whose every file is on the phone, whether th
 - **THEN** the app doesn't queue the video again
 
 ### Requirement: Watched videos are deleted the next night by default
-While "Delete watched videos" is "The next night", the app's overnight work SHALL delete the finished download of a watched video in its first run that starts at least 3 hours after the video was marked watched. The time SHALL count from when the video was first marked watched; marking it unwatched and watched again SHALL count from the new mark.
+While "Delete watched videos" is "The next night", an overnight run that starts at or after 18:00 and before 06:00, phone-local time at the run, SHALL delete the finished download of a video marked watched at least 3 hours before it. A run at any other hour SHALL delete it only when marked at least 24 hours before. The time SHALL count from the first mark, or from a new mark after an unmark.
 
 #### Scenario: Watched in the afternoon
 - **WHEN** the user finishes a downloaded video at 15:00, and plugs the phone in on Wi-Fi at 23:00, when the overnight work runs
@@ -31,6 +31,26 @@ While "Delete watched videos" is "The next night", the app's overnight work SHAL
 #### Scenario: Marked watched by hand
 - **WHEN** the user marks a downloaded video watched on the video screen at 09:00, and the overnight work runs at 01:00
 - **THEN** that run deletes the download
+
+#### Scenario: Charging in the day
+- **WHEN** the user finishes a downloaded video at 08:00, charges the phone on Wi-Fi at 12:00, when the overnight work runs, and plugs it in again at 23:00
+- **THEN** the 12:00 run keeps the download, and the 23:00 run deletes it
+
+#### Scenario: A phone that only charges in the day
+- **WHEN** the user finishes a downloaded video at 10:00 on Monday, and the phone charges on Wi-Fi only at 12:00 on Monday and at 12:00 on Tuesday
+- **THEN** Monday's run keeps the download, and Tuesday's run deletes it
+
+#### Scenario: A run at 18:00
+- **WHEN** the user finishes a downloaded video at 14:00, and the overnight work runs at 18:00
+- **THEN** that run counts as a night run and deletes the download
+
+#### Scenario: A run at 06:00
+- **WHEN** the user finishes a downloaded video at 01:00, and the overnight work runs at 06:00
+- **THEN** that run counts as a day run and keeps the download, because it was marked less than 24 hours before
+
+#### Scenario: A run at 05:59
+- **WHEN** the user finishes a downloaded video at 01:00, and the overnight work runs at 05:59
+- **THEN** that run counts as a night run and deletes the download
 
 #### Scenario: Marked unwatched again
 - **WHEN** a video was marked watched on Monday, marked unwatched on Tuesday, and the overnight work runs on Wednesday
@@ -98,7 +118,11 @@ The watched rules SHALL apply only to a download whose video was marked watched 
 
 #### Scenario: Watched while its download runs
 - **WHEN** the user taps Download on a video, then plays it by streaming past 90 percent while the download still runs, and "Delete watched videos" is "The next night"
-- **THEN** the download counts as watched, and the first overnight run at least 3 hours after the mark deletes it
+- **THEN** the download counts as watched, and the overnight work deletes it by the rule of "The next night"
+
+#### Scenario: Watched while its download runs, under Right away
+- **WHEN** "Delete watched videos" is "Right away", and the user taps Download on a video, then plays it by streaming past 90 percent while the download still runs, and closes the mini player
+- **THEN** the download is deleted as soon as it finishes
 
 ### Requirement: Unwatched videos can be cleared after two weeks
 While "Clear unwatched videos after two weeks" is on, the app's overnight work SHALL delete the finished download of a video that isn't marked watched, or was marked watched before the download was asked for, when the download finished at least 14 days before the run and the video wasn't played, its position saved, or marked watched or unwatched in those 14 days. While it is off, cleanup SHALL NOT delete a download of an unwatched video.
