@@ -63,6 +63,10 @@ The overnight work can run several times in one night, such as after Android sto
 - **WHEN** the user finishes a downloaded video at 21:00, plugs the phone in on Wi-Fi at 23:00, when the overnight work runs, and the work runs again at 00:30 and 02:00 that night
 - **THEN** every run that night keeps the download, and the next night's run deletes it
 
+#### Scenario: The night's first run is stopped early
+- **WHEN** the user finishes a downloaded video at 21:00, plugs the phone in on Wi-Fi at 23:00, when the overnight work runs and is stopped a minute later, before cleanup, and the work runs again at 01:00
+- **THEN** the 01:00 run counts from 23:00 and keeps the download
+
 #### Scenario: The next night
 - **WHEN** the overnight work first ran at 23:00 on Monday, and runs next at 23:00 on Tuesday
 - **THEN** Tuesday's run counts from 23:00 on Tuesday
@@ -199,8 +203,8 @@ Every run of the app's overnight work SHALL run cleanup before it downloads, so 
 - **THEN** cleanup deletes the 2 GB first, and the app's own downloads then use that room
 
 ### Requirement: Cleanup stays private
-Cleanup SHALL send nothing anywhere. The app's log SHALL hold no video ID, title, time or setting of cleanup, only how many downloads a run deleted.
+Cleanup SHALL send nothing anywhere. The app's log SHALL hold no video ID, title, time or setting of cleanup. It MAY say how many downloads a run deleted, and that a step of cleanup failed.
 
 #### Scenario: Cleanup offline
 - **WHEN** cleanup deletes downloads while the phone has no connection
-- **THEN** no request leaves the phone, and the log says only how many downloads went
+- **THEN** no request leaves the phone, and the log names no video, time or setting
