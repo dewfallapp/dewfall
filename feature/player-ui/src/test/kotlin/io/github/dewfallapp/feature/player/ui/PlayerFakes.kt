@@ -9,6 +9,7 @@ import io.github.dewfallapp.core.model.ChannelId
 import io.github.dewfallapp.core.model.Download
 import io.github.dewfallapp.core.model.DownloadStatus
 import io.github.dewfallapp.core.model.PlaybackFailure
+import io.github.dewfallapp.core.model.SpaceWait
 import io.github.dewfallapp.core.model.VideoDetails
 import io.github.dewfallapp.core.model.VideoId
 import io.github.dewfallapp.core.model.VideoSummary
@@ -221,6 +222,8 @@ internal class FakeDownloads : DownloadsRepository {
         }
 
     override fun bytesInUse(): Flow<Long> = error("The video screen shows no storage")
+
+    override fun spaceWait(): Flow<SpaceWait?> = error("The video screen shows no storage")
 
     override fun savedVideo(videoId: VideoId): Flow<VideoSummary?> =
         if (failSavedVideo) {

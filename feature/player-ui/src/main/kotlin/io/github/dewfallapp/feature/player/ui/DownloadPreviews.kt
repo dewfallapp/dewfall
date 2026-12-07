@@ -20,6 +20,7 @@ private val everyChip =
     listOf(
         DownloadChip.NotDownloaded,
         DownloadChip.Waiting,
+        DownloadChip.WaitingForSpace,
         DownloadChip.Downloading(percent = 42),
         DownloadChip.Downloading(percent = null),
         DownloadChip.Paused(percent = 42),

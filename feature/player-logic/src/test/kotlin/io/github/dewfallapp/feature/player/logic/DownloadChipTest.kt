@@ -28,6 +28,10 @@ class DownloadChipTest {
 
         assertEquals(DownloadChip.NotDownloaded, chipOf(DownloadStatus.NotDownloaded))
         assertEquals(DownloadChip.Waiting, chipOf(DownloadStatus.Waiting(half)))
+        assertEquals(
+            DownloadChip.WaitingForSpace,
+            chipOf(DownloadStatus.Waiting(half, forSpace = true)),
+        )
         assertEquals(DownloadChip.Downloading(50), chipOf(DownloadStatus.Downloading(half)))
         assertEquals(DownloadChip.Downloading(null), chipOf(DownloadStatus.Downloading(unknown)))
         assertEquals(DownloadChip.Paused(50), chipOf(DownloadStatus.Paused(half)))

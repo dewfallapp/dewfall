@@ -27,6 +27,7 @@ import io.github.dewfallapp.core.designsystem.theme.DewfallSpacing
 import io.github.dewfallapp.core.ui.downloadFailedText
 import io.github.dewfallapp.core.ui.downloadPausedText
 import io.github.dewfallapp.core.ui.downloadText
+import io.github.dewfallapp.core.ui.downloadWaitingForSpaceText
 import io.github.dewfallapp.core.ui.downloadWaitingText
 import io.github.dewfallapp.core.ui.downloadedText
 import io.github.dewfallapp.core.ui.downloadingText
@@ -92,6 +93,14 @@ internal fun DownloadChipView(
             StaticChip(
                 label = downloadWaitingText(),
                 glyph = DesignR.drawable.ic_schedule,
+                selected = false,
+                modifier = modifier,
+            )
+        }
+        DownloadChip.WaitingForSpace -> {
+            StaticChip(
+                label = downloadWaitingForSpaceText(),
+                glyph = DesignR.drawable.ic_pause_circle,
                 selected = false,
                 modifier = modifier,
             )
