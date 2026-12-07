@@ -5,29 +5,24 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import io.github.dewfallapp.core.data.database.ApplicationScope
+import io.github.dewfallapp.core.data.settings.SETTINGS_READ_RETRY
 import io.github.dewfallapp.core.data.settings.SettingsStore
+import io.github.dewfallapp.core.data.settings.readsWithRetry
 import io.github.dewfallapp.core.logging.Logger
 import io.github.dewfallapp.core.model.StorageLimit
 import java.io.IOException
 import javax.inject.Inject
 import kotlin.time.Duration
-import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.emitAll
-import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.onEach
-import kotlinx.coroutines.flow.retryWhen
 
 /** The settings store's key for the storage limit, the chosen limit's gigabytes. */
 internal val STORAGE_LIMIT_GB = intPreferencesKey("storage_limit_gb")
 
-/** How long a read of the settings waits before it tries again after a failure. */
-internal val READ_RETRY: Duration = 30.seconds
+/** How long a read of the storage limit waits before it tries again after a failure. */
+internal val READ_RETRY: Duration = SETTINGS_READ_RETRY
 
 /**
  * [StorageLimitRepository] in the settings store, under [STORAGE_LIMIT_GB]. A missing key, or a
@@ -64,34 +59,13 @@ constructor(
             .await()
     }
 
-    /**
-     * The stored limit, and [whileUnreadable] while the settings can't be read, after which it
-     * reads again every [READ_RETRY]. Each collector logs the first failure of each run of
-     * failures, and none while they go on.
-     */
-    private fun reads(whileUnreadable: StorageLimit?): Flow<StorageLimit?> = flow {
-        var failing = false
-        emitAll(
-            store.data
-                .map { preferences ->
-                    preferences[STORAGE_LIMIT_GB]?.let(StorageLimit::ofGigabytes)
-                        ?: StorageLimit.DEFAULT
-                }
-                .onEach { failing = false }
-                .retryWhen { error, _ ->
-                    if (error !is IOException) return@retryWhen false
-                    if (!failing) {
-                        failing = true
-                        log.warn(
-                            "Settings unreadable, storage limit read again later",
-                            error = error,
-                        )
-                    }
-                    emit(whileUnreadable)
-                    delay(READ_RETRY)
-                    true
-                },
-        )
-    }
-        .distinctUntilChanged()
+    /** The stored limit, and [whileUnreadable] while the settings can't be read. */
+    private fun reads(whileUnreadable: StorageLimit?): Flow<StorageLimit?> =
+        store.readsWithRetry(
+            log,
+            "Settings unreadable, storage limit read again later",
+            whileUnreadable,
+        ) { preferences ->
+            preferences[STORAGE_LIMIT_GB]?.let(StorageLimit::ofGigabytes) ?: StorageLimit.DEFAULT
+        }
 }

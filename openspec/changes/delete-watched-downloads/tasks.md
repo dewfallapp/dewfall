@@ -4,9 +4,9 @@ One pull request on branch `feat/64-deletion-rules`. It closes #64 and archives 
 
 ## 1. The rules and the settings
 
-- [ ] 1.1 Add `WatchedCleanup`, `CleanupSettings`, `isNightRun`, `nightKey`, `nightReference` and `cleanupCutoffs` to `:core:model`, with JVM tests of every cell of design.md's table, both callers, the exact edges (3 h, 24 h, 7 days, 14 days), `isNightRun` at 17:59, 18:00, 05:59 and 06:00, and the night reference cases design.md lists; verify `./gradlew :core:model:test` passes
-- [ ] 1.2 Move the settings store's read-with-retry into a shared internal function in `:core:data`'s `settings` package and use it in DataStoreStorageLimitRepository; verify its existing tests pass unchanged
-- [ ] 1.3 Add CleanupSettingsRepository and DataStoreCleanupSettingsRepository (keys `delete_watched` with fixed names and `clear_unwatched`, `settings`, `settingsForCleanup`, `setWatched`, `setClearUnwatched`, logs with no value) and their Hilt binding, with JVM tests on a DataStore in a temporary file: defaults, each value, an unknown name (default for the screen, null for cleanup), a corrupt file, a read that throws (null for cleanup, then the stored value), a write that outlives its caller, a failed write that isn't thrown; verify `./gradlew :core:data:testDebugUnitTest` passes
+- [x] 1.1 Add `WatchedCleanup`, `CleanupSettings`, `isNightRun`, `nightKey`, `nightReference` and `cleanupCutoffs` to `:core:model`, with JVM tests of every cell of design.md's table, both callers, the exact edges (3 h, 24 h, 7 days, 14 days), `isNightRun` at 17:59, 18:00, 05:59 and 06:00, and the night reference cases design.md lists; verify `./gradlew :core:model:test` passes
+- [x] 1.2 Move the settings store's read-with-retry into a shared internal function in `:core:data`'s `settings` package and use it in DataStoreStorageLimitRepository; verify its existing tests pass unchanged
+- [x] 1.3 Add CleanupSettingsRepository and DataStoreCleanupSettingsRepository (keys `delete_watched` with fixed names and `clear_unwatched`, `settings`, `settingsForCleanup`, `setWatched`, `setClearUnwatched`, logs with no value) and their Hilt binding, with JVM tests on a DataStore in a temporary file: defaults, each value, an unknown name (default for the screen, null for cleanup), a corrupt file, a read that throws (null for cleanup, then the stored value), a write that outlives its caller, a failed write that isn't thrown; verify `./gradlew :core:data:testDebugUnitTest` passes
 
 ## 2. Cleanup
 
