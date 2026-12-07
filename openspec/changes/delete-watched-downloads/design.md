@@ -31,7 +31,7 @@
 
 | Setting | Overnight run | Right-away watcher |
 |---|---|---|
-| NEXT_NIGHT | watched at or before now − 12 h | none |
+| NEXT_NIGHT | watched at or before now − 3 h | none |
 | AFTER_A_WEEK | watched at or before now − 7 days | none |
 | RIGHT_AWAY | watched at or before now | watched at or before now |
 | NEVER | none | none |
@@ -39,7 +39,8 @@
 
 A cutoff of "none" is null. JVM tests check every cell.
 
-- **Why 12 hours for "the next night":** the overnight work runs every 12 hours whenever the phone charges on an unmetered network, so a calendar rule ("watched before today") would delete a video watched at 23:00 in a run at 01:00. 12 hours means a video watched in the day is gone by morning, and one watched late stays through the next day, which is the "day to rewatch" that ADR 0005 gives. It needs no time zone.
+- **Why 3 hours for "the next night" (answer 9):** ADR 0012's work runs every 12 hours counted from the last run, with no flex, so it usually starts soon after the phone is plugged in, such as at 23:00, not in the small hours. A 12-hour wait would keep a video watched at 15:00 through the whole next day. With 3 hours, a video watched in the day goes the night after, as the roadmap's "the following night's cleanup deletes it" says, and one watched just before plugging in stays a day, so a video never goes just after it ends. A calendar rule ("watched before today") would delete a video watched at 23:00 in a run at 01:00, and needs a time zone.
+- **"Watched" for cleanup (answer 10)** means `watched_at` is set and not before the download's `requested_at`. A download asked for after the mark, a watched video downloaded again, counts as unwatched: the watched rules never delete it, and only the two-week switch can. Watching a video while its own download still runs still counts as watched, because the mark comes after the request. Edge case: `requested_at` moves when a paused or failed download goes on, so a download paused, then watched by streaming, then resumed, counts as asked for again and stays like a re-download.
 - **Why from the first mark:** `watched_at` keeps the first time, so a rewatch doesn't put deletion off, as ADR 0005 and docs/architecture.md's "Watch state" planned.
 
 ### Where the settings are stored
@@ -55,9 +56,9 @@ It has `settings: Flow<CleanupSettings>`, for the screen, with the defaults for 
 
 DownloadDao gets:
 
-- `cleanupCandidates(watchedBefore: Instant?, unwatchedBefore: Instant?, held: String?)`, one SELECT of DOWNLOADED rows LEFT JOINed with `watch_state`, with `video_id NOT IN (SELECT video_id FROM kept_videos)`, `(:held IS NULL OR video_id <> :held)`, and either `watched_at <= :watchedBefore`, or `watched_at IS NULL AND downloads.updated_at <= :unwatchedBefore AND (watch_state.updated_at IS NULL OR watch_state.updated_at <= :unwatchedBefore)`. A null cutoff turns its side off.
+- `cleanupCandidates(watchedBefore: Instant?, unwatchedBefore: Instant?, held: String?)`, one SELECT of DOWNLOADED rows LEFT JOINed with `watch_state`, with `video_id NOT IN (SELECT video_id FROM kept_videos)`, `(:held IS NULL OR video_id <> :held)`, and either `watched_at >= downloads.requested_at AND watched_at <= :watchedBefore`, or `(watched_at IS NULL OR watched_at < downloads.requested_at) AND downloads.updated_at <= :unwatchedBefore AND (watch_state.updated_at IS NULL OR watch_state.updated_at <= :unwatchedBefore)`. A null cutoff turns its side off.
 - `@Transaction removeForCleanup(...)`, which runs that SELECT and deletes the rows it returns by ID, and returns them, so a Keep, an unmark or a new download that lands in between is either before the whole transaction or after it.
-- `watchedFinishedIds(): Flow<List<String>>`, the IDs of DOWNLOADED, watched, not kept rows, for the watcher below.
+- `watchedFinishedIds(): Flow<List<String>>`, the IDs of DOWNLOADED, not kept rows watched at or after their `requested_at`, for the watcher below.
 
 RoomCleanup in `:core:data` implements `Cleanup` with `runOvernight(): Int` and `runRightAway(): Int`. Each reads `settingsForCleanup.first()` and returns 0 for null, reads the held video, takes the cutoffs, calls `removeForCleanup` and deletes each returned row's folder through DownloadFiles on the files dispatcher, in NonCancellable, and logs "Cleanup deleted downloads" with only the count when it is above 0. One Mutex keeps the two from running at once. Any exception from the database propagates to the caller, which logs it; nothing is deleted then. A folder whose delete fails, or a process that ends after the transaction, leaves a folder that no row names, which the runner's sweep deletes at the start of its next run, as it already does.
 
@@ -74,7 +75,7 @@ RoomCleanup in `:core:data` implements `Cleanup` with `runOvernight(): Int` and 
 
 ### The "Right away" watcher
 
-RightAwayCleanup in `:core:data`, started once from DewfallApplication's `onCreate` in the app-wide scope, collects `combine(settingsForCleanup, held.video, watchedFinishedIds())`. When the choice is RIGHT_AWAY and any ID differs from the held video, it calls `runRightAway()`, with `collectLatest`. Room's Flow runs the query again after each write to `downloads`, `watch_state` or `kept_videos`, and `distinctUntilChanged` drops the progress writes' repeats. A Flow that throws is logged once and collected again after 30 s, as the settings reads are. DewfallTestApplication doesn't start it; the emulator test that needs it starts it itself.
+RightAwayCleanup in `:core:data`, started once from DewfallApplication's `onCreate` in the app-wide scope, collects `settingsForCleanup` and, through `flatMapLatest`, only while the choice is RIGHT_AWAY, `combine(held.video, watchedFinishedIds())`, so the database is read only while "Right away" is chosen. When any ID differs from the held video, it calls `runRightAway()`, with `collectLatest`. Room's Flow runs the query again after each write to `downloads`, `watch_state` or `kept_videos`, and `distinctUntilChanged` drops the progress writes' repeats. A Flow that throws is logged once and collected again after 30 s, as the settings reads are. DewfallTestApplication doesn't start it; the emulator test that needs it starts it itself.
 
 - **Why outside the overnight job:** "Right away" means right away. It only deletes local files and rows, sends nothing, and runs only while the app's process runs, which a mark always needs. ADR 0005's note records that this bends "Cleanup still runs only in the overnight job".
 - **Why wait for the player:** a deleted file stays readable through an open handle, but Media3 opens the file again on a seek, which then fails with "This video stopped playing." (docs/architecture.md, "Downloaded files that go away"). Waiting until the player lets go avoids that.
@@ -87,20 +88,22 @@ The card follows the "Settings" frames: the section title in the same style as "
 
 ### ADR 0005
 
-A dated note: the four timings and the switch as built, "The next night" as 12 hours, "Right away" running outside the overnight job once the player lets go, the video in the player and a kept video never deleted, nothing deleted while anything can't be read, and the known risk below.
+A dated note: the four timings and the switch as built, "The next night" as 3 hours, a watched video downloaded again left to the two-week switch, "Right away" running outside the overnight job once the player lets go, the video in the player and a kept video never deleted, nothing deleted while anything can't be read, and the known risk below.
 
 ## Risks / Trade-offs
 
 - **A damaged settings file means the defaults.** ADR 0013's corruption handler replaces a file it can't parse with empty settings, so a user who chose "Never" would get "The next night" again, and watched downloads would go the next night. Kept videos stay. The risk is rare, and a separate handler for cleanup would need a second store. The approval question names it.
 - **"Right away" waits for the mini player.** A minimized video that is never closed keeps its file until another video opens or the app's process ends. That is the cost of never breaking playback.
+- **The player's first moment.** Between PlaybackService finding a download's files and `itemChanged`, the video isn't held yet, so a cleanup that runs in that moment can delete the files the player is about to open. The outcome is the existing one of docs/architecture.md's "Downloaded files that go away": "This video stopped playing.", and "Try again" streams. The window is a few milliseconds, and only a video already due for deletion can fall in it.
+- **A stored value this version doesn't know**, which only a downgrade can leave: the screen shows "The next night" marked, while cleanup counts it as unreadable and deletes nothing until the user chooses again.
 - **A clock that jumps** forward deletes sooner, and backward later. Times in the future count as not yet due.
 - **#61 in the same file.** A merge conflict in `overnightRun` is possible; the hook is small, and whoever merges second rebases.
 
 ## Testing
 
-- `:core:model`: `cleanupCutoffs` for every setting, both callers, and the edges (exactly 12 h, 7 days, 14 days).
+- `:core:model`: `cleanupCutoffs` for every setting, both callers, and the edges (exactly 3 h, 7 days, 14 days).
 - `:core:data`: the repository on a DataStore in a temporary file (defaults, each value, unknown value, corrupt file, failed read gives null to cleanup, a write that outlives its caller); RoomCleanup with FakeDownloadDao and a fake HeldVideo (null settings deletes nothing, the held video is passed, folders deleted for returned rows only, a throwing DAO deletes no folder, the count logged); RightAwayCleanup with fakes (runs only for RIGHT_AWAY, again when the held video changes, not for the held video alone).
-- `:core:database` DAO tests on an emulator, Android 10 and 17: each rule's selection, kept rows left out, the held video left out, unfinished rows left out, exact cutoffs, and `removeForCleanup` deleting exactly what it returns.
+- `:core:database` DAO tests on an emulator, Android 10 and 17: each rule's selection, kept rows left out, the held video left out, unfinished rows left out, exact cutoffs, a watched video downloaded again (mark before `requested_at`) left by the watched rules and cleared by the two-week rule, a mark during the download counted as watched, and `removeForCleanup` deleting exactly what it returns.
 - `:core:download`: `overnightRun` calls cleanup before the downloads, and runs the downloads when cleanup throws.
 - `:feature:settings-logic` and `-ui`: reducer tests for every intent in every state, ViewModel tests, previews and screenshot tests of the card before the read, with each choice, and with the switch on, in light, dark, large font and dynamic color.
 - An emulator test: with "Right away", a watched downloaded video leaves the Downloads screen once the player lets go; and a hand check of the card with TalkBack's merged nodes.
