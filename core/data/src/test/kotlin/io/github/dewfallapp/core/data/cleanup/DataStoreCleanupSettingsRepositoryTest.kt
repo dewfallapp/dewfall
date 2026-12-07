@@ -36,13 +36,16 @@ import kotlinx.coroutines.test.runTest
 
 /**
  * A store in memory whose reads throw while [failReads] is true, and that can hold its writes until
- * [gate] completes or fail them, for the cases a real file can't give on demand.
+ * [gate] completes, hold only its first write until [firstWriteGate] completes, or fail them, for
+ * the cases a real file can't give on demand.
  */
 private class FakeStore(
     private val gate: CompletableDeferred<Unit>? = null,
     private val failWrites: Boolean = false,
+    private val firstWriteGate: CompletableDeferred<Unit>? = null,
 ) : DataStore<Preferences> {
     private val state = MutableStateFlow(emptyPreferences())
+    private var writes = 0
     var failReads = false
 
     override val data: Flow<Preferences> = flow {
@@ -54,6 +57,7 @@ private class FakeStore(
         transform: suspend (t: Preferences) -> Preferences,
     ): Preferences {
         gate?.await()
+        if (writes++ == 0) firstWriteGate?.await()
         if (failWrites) throw IOException("full disk")
         return transform(state.value).also { state.value = it }
     }
@@ -212,6 +216,22 @@ class DataStoreCleanupSettingsRepositoryTest {
         runCurrent()
 
         assertEquals(WatchedCleanup.NEVER, repository.settings.first().watched)
+    }
+
+    @Test
+    fun `a later choice is saved after an earlier one that is still being written`() = runTest {
+        val firstWrite = CompletableDeferred<Unit>()
+        val store = FakeStore(firstWriteGate = firstWrite)
+        val repository = DataStoreCleanupSettingsRepository(store, backgroundScope, logger)
+
+        launch { repository.setWatched(WatchedCleanup.NEVER) }
+        runCurrent()
+        launch { repository.setWatched(WatchedCleanup.AFTER_A_WEEK) }
+        runCurrent()
+        firstWrite.complete(Unit)
+        runCurrent()
+
+        assertEquals(WatchedCleanup.AFTER_A_WEEK, repository.settings.first().watched)
     }
 
     @Test
