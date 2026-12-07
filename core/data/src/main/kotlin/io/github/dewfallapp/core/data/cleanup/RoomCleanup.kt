@@ -93,9 +93,9 @@ constructor(
         }
 
     override suspend fun runOvernight(night: CleanupRun.Overnight?): Int =
-        if (night == null) 0 else run { cleanupCutoffs(it, night) }
+        if (night == null) 0 else deleteDue { cleanupCutoffs(it, night) }
 
-    override suspend fun runRightAway(): Int = run {
+    override suspend fun runRightAway(): Int = deleteDue {
         cleanupCutoffs(it, CleanupRun.RightAway(clock.now()))
     }
 
@@ -103,7 +103,7 @@ constructor(
      * Reads the settings, takes [cutoffs] from them, and deletes what is due, one run at a time.
      * Unreadable settings delete nothing.
      */
-    private suspend fun run(
+    private suspend fun deleteDue(
         cutoffs: (CleanupSettings) -> CleanupCutoffs,
     ): Int = running.withLock {
         val current = settings.settingsForCleanup.first() ?: return@withLock 0

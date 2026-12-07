@@ -88,11 +88,12 @@ data class CleanupCutoffs(val watchedBefore: Instant?, val unwatchedBefore: Inst
 /** The cutoffs of [run] under [settings], as the cleanup spec's rules give them. */
 fun cleanupCutoffs(settings: CleanupSettings, run: CleanupRun): CleanupCutoffs =
     when (run) {
-        is CleanupRun.RightAway ->
+        is CleanupRun.RightAway -> {
             CleanupCutoffs(
                 watchedBefore = run.now.takeIf { settings.watched == WatchedCleanup.RIGHT_AWAY },
                 unwatchedBefore = null,
             )
+        }
         is CleanupRun.Overnight -> {
             val wait =
                 when (settings.watched) {

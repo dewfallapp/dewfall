@@ -52,10 +52,12 @@ constructor(
         val cleanupRead = state.value.cleanup != null
         when (intent) {
             is SettingsIntent.ChooseLimit -> viewModelScope.launch { limits.set(intent.limit) }
-            is SettingsIntent.ChooseWatched ->
+            is SettingsIntent.ChooseWatched -> {
                 if (cleanupRead) viewModelScope.launch { cleanup.setWatched(intent.choice) }
-            is SettingsIntent.SetClearUnwatched ->
+            }
+            is SettingsIntent.SetClearUnwatched -> {
                 if (cleanupRead) viewModelScope.launch { cleanup.setClearUnwatched(intent.on) }
+            }
             else -> Unit
         }
     }
