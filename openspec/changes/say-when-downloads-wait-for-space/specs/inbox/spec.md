@@ -81,3 +81,37 @@ A check SHALL keep its state only while the app's process lives, apart from wher
 #### Scenario: Process death during the app's own check
 - **WHEN** the app's own check runs, and the system ends the app's process
 - **THEN** the inbox shows no check's banner, and reads "Checking for new videos" only while the app's own check goes on where it stopped
+
+### Requirement: The inbox says when a check can't reach YouTube
+When the last check stopped because YouTube couldn't be reached, and the user asked for that check, the inbox SHALL show a banner above its cards with the wifi_off glyph and "Couldn't check for new videos. YouTube can't be reached. Check your connection." When it stopped because YouTube isn't loading, and the user asked for it, the banner SHALL show the error glyph and "Couldn't check for new videos because YouTube isn't loading." Both SHALL offer "Try again", which starts a check. The banner SHALL go when the next check starts. A check that only the app asked for SHALL show no check's banner.
+
+#### Scenario: No connection
+- **WHEN** the phone has no connection and the user taps "Check for new videos"
+- **THEN** the inbox still shows the videos it had, with the banner "Couldn't check for new videos. YouTube can't be reached. Check your connection." and "Try again"
+
+#### Scenario: YouTube isn't loading
+- **WHEN** YouTube refuses the check's requests
+- **THEN** the inbox shows the banner "Couldn't check for new videos because YouTube isn't loading." and "Try again"
+
+#### Scenario: Trying again
+- **WHEN** the banner shows and the user taps "Try again"
+- **THEN** the banner goes, and the line reads "Checking for new videos"
+
+#### Scenario: All caught up
+- **WHEN** the inbox says "You're all caught up" and a check can't reach YouTube
+- **THEN** the banner shows above "You're all caught up"
+
+#### Scenario: The app's own check fails
+- **WHEN** the app's own check stops because the Wi-Fi's internet is down
+- **THEN** the line reads "Inbox" again, with no check's banner, and the inbox shows what it showed before
+
+### Requirement: The inbox says nothing about a channel that fails on its own
+When a check skips a channel that YouTube closed or can't show, as the subscriptions spec says, and the check goes on, the inbox SHALL show no check's banner or message about it. When a check ends with no new video, the inbox SHALL say nothing more than it did before the check.
+
+#### Scenario: One closed channel
+- **WHEN** the user subscribes to 3 channels, YouTube closed one of them, and the user taps "Check for new videos"
+- **THEN** the check ends with no check's banner, and the other two channels' new videos show
+
+#### Scenario: Nothing new
+- **WHEN** a check finds no new video
+- **THEN** the line reads "Inbox" again and the inbox shows what it showed before
