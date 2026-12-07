@@ -57,6 +57,9 @@ data class QueuedDownload(
  * and the pause change every row in their states. Writes finish even when the caller is cancelled.
  * See docs/architecture.md#downloads-and-cleanup.
  */
+// One function for each write that the download job makes, so the wait for space's adds one to
+// the queue's list.
+@Suppress("TooManyFunctions")
 interface DownloadQueue {
     /**
      * The states of the user's downloads that wait or run, WAITING and DOWNLOADING. The app's own
@@ -88,6 +91,13 @@ interface DownloadQueue {
 
     /** Puts a running download back in the queue, with [youtubeTries] failed tries in a row. */
     suspend fun backToWaiting(videoId: VideoId, youtubeTries: Int): Boolean
+
+    /**
+     * Puts one of the app's running downloads back in the queue, with [youtubeTries] failed tries
+     * in a row, because it met the storage limit, and records the wait for space: it begins one
+     * when none holds, and keeps the one that does. See the downloads spec.
+     */
+    suspend fun waitForSpace(videoId: VideoId, youtubeTries: Int): Boolean
 
     /**
      * Fails a running download for [reason]. Without [keepBytes], its formats and bytes are

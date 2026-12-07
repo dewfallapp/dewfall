@@ -46,8 +46,12 @@ sealed interface DownloadStatus {
     /** The video has no download. */
     data object NotDownloaded : DownloadStatus
 
-    /** The download waits for its turn or for a connection. */
-    data class Waiting(val progress: DownloadProgress) : DownloadStatus
+    /**
+     * The download waits for its turn or for a connection, or, when [forSpace], one of the app's
+     * own waits for space under the storage limit. See the downloads spec.
+     */
+    data class Waiting(val progress: DownloadProgress, val forSpace: Boolean = false) :
+        DownloadStatus
 
     /** The download runs. */
     data class Downloading(val progress: DownloadProgress) : DownloadStatus

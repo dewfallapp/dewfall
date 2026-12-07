@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.mutablePreferencesOf
+import io.github.dewfallapp.core.data.download.FakeDownloadDao
 import io.github.dewfallapp.core.logging.LogLevel
 import io.github.dewfallapp.core.logging.LogWriter
 import io.github.dewfallapp.core.logging.Logger
@@ -63,6 +64,7 @@ class DataStoreStorageLimitRepositoryTest {
     private val folder: File = createTempDirectory("settings").toFile()
     private val lines = mutableListOf<String>()
     private val logger = Logger(LogWriter { _, _, text -> lines += text }, LogLevel.DEBUG)
+    private val dao = FakeDownloadDao()
 
     @AfterTest
     fun tearDown() {
@@ -79,7 +81,8 @@ class DataStoreStorageLimitRepositoryTest {
 
     @Test
     fun `the limit is 10 GB at first`() = runTest {
-        val repository = DataStoreStorageLimitRepository(fileStore(backgroundScope), this, logger)
+        val repository =
+            DataStoreStorageLimitRepository(fileStore(backgroundScope), this, dao, logger)
 
         assertEquals(StorageLimit.GB_10, repository.limit.first())
         assertEquals(StorageLimit.GB_10, repository.limitForDownloads.first())
@@ -87,7 +90,8 @@ class DataStoreStorageLimitRepositoryTest {
 
     @Test
     fun `each choice is the limit once set`() = runTest {
-        val repository = DataStoreStorageLimitRepository(fileStore(backgroundScope), this, logger)
+        val repository =
+            DataStoreStorageLimitRepository(fileStore(backgroundScope), this, dao, logger)
 
         for (choice in StorageLimit.entries) {
             repository.set(choice)
@@ -102,7 +106,7 @@ class DataStoreStorageLimitRepositoryTest {
     fun `a number that is no choice is the default`() = runTest {
         val store = FakeStore()
         store.updateData { mutablePreferencesOf(STORAGE_LIMIT_GB to 15) }
-        val repository = DataStoreStorageLimitRepository(store, this, logger)
+        val repository = DataStoreStorageLimitRepository(store, this, dao, logger)
 
         assertEquals(StorageLimit.DEFAULT, repository.limit.first())
         assertEquals(StorageLimit.DEFAULT, repository.limitForDownloads.first())
@@ -112,7 +116,8 @@ class DataStoreStorageLimitRepositoryTest {
     fun `a file that can't be parsed is the default, and is replaced`() = runTest {
         // Field 15 with wire type 7, which protobuf doesn't have, so parsing fails at once.
         File(folder, "settings.preferences_pb").writeBytes(byteArrayOf(0x7f, 0x01, 0x02, 0x03))
-        val repository = DataStoreStorageLimitRepository(fileStore(backgroundScope), this, logger)
+        val repository =
+            DataStoreStorageLimitRepository(fileStore(backgroundScope), this, dao, logger)
 
         assertEquals(StorageLimit.DEFAULT, repository.limit.first())
         repository.set(StorageLimit.GB_20)
@@ -124,7 +129,7 @@ class DataStoreStorageLimitRepositoryTest {
         val store = FakeStore()
         store.updateData { mutablePreferencesOf(STORAGE_LIMIT_GB to 5) }
         store.failReads = true
-        val repository = DataStoreStorageLimitRepository(store, this, logger)
+        val repository = DataStoreStorageLimitRepository(store, this, dao, logger)
 
         assertEquals(StorageLimit.DEFAULT, repository.limit.first())
         assertEquals(null, repository.limitForDownloads.first())
@@ -138,7 +143,7 @@ class DataStoreStorageLimitRepositoryTest {
             val store = FakeStore()
             store.updateData { mutablePreferencesOf(STORAGE_LIMIT_GB to 5) }
             store.failReads = true
-            val repository = DataStoreStorageLimitRepository(store, backgroundScope, logger)
+            val repository = DataStoreStorageLimitRepository(store, backgroundScope, dao, logger)
             val forDownloads = mutableListOf<StorageLimit?>()
             val forScreens = mutableListOf<StorageLimit>()
             repository.limitForDownloads.onEach { forDownloads += it }.launchIn(backgroundScope)
@@ -167,7 +172,7 @@ class DataStoreStorageLimitRepositoryTest {
     fun `a write finishes after its caller is cancelled`() = runTest {
         val gate = CompletableDeferred<Unit>()
         val store = FakeStore(gate = gate)
-        val repository = DataStoreStorageLimitRepository(store, backgroundScope, logger)
+        val repository = DataStoreStorageLimitRepository(store, backgroundScope, dao, logger)
 
         val caller = launch { repository.set(StorageLimit.GB_20) }
         runCurrent()
@@ -180,7 +185,8 @@ class DataStoreStorageLimitRepositoryTest {
 
     @Test
     fun `a write that fails is logged and not thrown`() = runTest {
-        val repository = DataStoreStorageLimitRepository(FakeStore(failWrites = true), this, logger)
+        val repository =
+            DataStoreStorageLimitRepository(FakeStore(failWrites = true), this, dao, logger)
 
         repository.set(StorageLimit.GB_5)
 
@@ -190,9 +196,51 @@ class DataStoreStorageLimitRepositoryTest {
     }
 
     @Test
+    fun `a higher limit ends the wait for space, from the default when none is stored`() = runTest {
+        val repository = DataStoreStorageLimitRepository(FakeStore(), this, dao, logger)
+
+        repository.set(StorageLimit.GB_20)
+
+        assertEquals(listOf("endSpaceWait"), dao.calls)
+    }
+
+    @Test
+    fun `a lower or equal limit ends nothing, and a higher one after it does`() = runTest {
+        val repository = DataStoreStorageLimitRepository(FakeStore(), this, dao, logger)
+
+        repository.set(StorageLimit.GB_10)
+        repository.set(StorageLimit.GB_5)
+        assertEquals(emptyList(), dao.calls)
+
+        repository.set(StorageLimit.GB_10)
+        assertEquals(listOf("endSpaceWait"), dao.calls)
+    }
+
+    @Test
+    fun `a write that fails ends nothing`() = runTest {
+        val repository =
+            DataStoreStorageLimitRepository(FakeStore(failWrites = true), this, dao, logger)
+
+        repository.set(StorageLimit.GB_50)
+
+        assertEquals(emptyList(), dao.calls)
+    }
+
+    @Test
+    fun `an end of the wait that fails is logged and not thrown`() = runTest {
+        val failing = FakeDownloadDao(endError = IllegalStateException("Database closed"))
+        val repository = DataStoreStorageLimitRepository(FakeStore(), this, failing, logger)
+
+        repository.set(StorageLimit.GB_20)
+
+        assertEquals(StorageLimit.GB_20, repository.limit.first())
+        assertTrue(lines.any { it.startsWith("Wait for space not ended") })
+    }
+
+    @Test
     fun `the limit is stored as its gigabytes`() = runTest {
         val store = FakeStore()
-        val repository = DataStoreStorageLimitRepository(store, this, logger)
+        val repository = DataStoreStorageLimitRepository(store, this, dao, logger)
 
         repository.set(StorageLimit.GB_20)
 

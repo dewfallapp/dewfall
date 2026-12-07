@@ -19,9 +19,10 @@ import kotlinx.coroutines.Dispatchers
 @Qualifier @Retention(AnnotationRetention.BINARY) internal annotation class DownloadFilesDispatcher
 
 /**
- * Binds the downloads' repository, queue, folders, playable files' lookup and room under the
- * storage limit, and provides where their files live and the dispatcher that deletes and checks
- * them. DownloadScheduler is bound in `:core:download`, which runs the queue.
+ * Binds the downloads' repository, queue, folders, playable files' lookup, room under the storage
+ * limit and record of the wait for space, and provides where their files live and the dispatcher
+ * that deletes and checks them. DownloadScheduler is bound in `:core:download`, which runs the
+ * queue.
  */
 @Module
 @InstallIn(SingletonComponent::class)
@@ -39,6 +40,8 @@ internal interface DownloadModule {
     @Binds fun bindPlayable(playable: RoomPlayableDownloads): PlayableDownloads
 
     @Binds fun bindSpace(space: LimitedDownloadSpace): DownloadSpace
+
+    @Binds fun bindSpaceWait(record: RoomSpaceWaitRecord): SpaceWaitRecord
 
     companion object {
         @Provides

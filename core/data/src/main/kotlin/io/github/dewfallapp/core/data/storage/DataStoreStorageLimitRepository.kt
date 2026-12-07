@@ -8,10 +8,12 @@ import io.github.dewfallapp.core.data.database.ApplicationScope
 import io.github.dewfallapp.core.data.settings.SETTINGS_READ_RETRY
 import io.github.dewfallapp.core.data.settings.SettingsStore
 import io.github.dewfallapp.core.data.settings.readsWithRetry
+import io.github.dewfallapp.core.database.DownloadDao
 import io.github.dewfallapp.core.logging.Logger
 import io.github.dewfallapp.core.model.StorageLimit
 import java.io.IOException
 import javax.inject.Inject
+import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Duration
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
@@ -35,6 +37,7 @@ internal class DataStoreStorageLimitRepository
 constructor(
     @SettingsStore private val store: DataStore<Preferences>,
     @ApplicationScope private val externalScope: CoroutineScope,
+    private val downloadDao: DownloadDao,
     logger: Logger,
 ) : StorageLimitRepository {
     private val log = logger.withTag("Settings")
@@ -49,14 +52,39 @@ constructor(
     override suspend fun set(limit: StorageLimit) {
         externalScope
             .async {
+                var raised = false
                 try {
-                    store.edit { it[STORAGE_LIMIT_GB] = limit.gigabytes }
+                    store.edit {
+                        val before =
+                            it[STORAGE_LIMIT_GB]?.let(StorageLimit::ofGigabytes)
+                                ?: StorageLimit.DEFAULT
+                        raised = limit.bytes > before.bytes
+                        it[STORAGE_LIMIT_GB] = limit.gigabytes
+                    }
                     log.info("Storage limit changed")
                 } catch (error: IOException) {
                     log.warn("Storage limit not saved", error = error)
+                    return@async
                 }
+                if (raised) endSpaceWait()
             }
             .await()
+    }
+
+    /**
+     * Ends the wait for space after a higher limit, which may make room. Unlike the write above,
+     * which can fail only with IOException, this catches anything but cancellation, because a
+     * database error must not escape [set], which throws nothing.
+     */
+    @Suppress("TooGenericExceptionCaught")
+    private suspend fun endSpaceWait() {
+        try {
+            downloadDao.endSpaceWait()
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            log.warn("Wait for space not ended", error = error)
+        }
     }
 
     /** The stored limit, and [whileUnreadable] while the settings can't be read. */

@@ -1,30 +1,46 @@
 package io.github.dewfallapp.core.data.download
 
 import io.github.dewfallapp.core.data.database.ApplicationScope
+import io.github.dewfallapp.core.data.storage.READ_RETRY
+import io.github.dewfallapp.core.data.storage.StorageLimitRepository
 import io.github.dewfallapp.core.database.DownloadDao
 import io.github.dewfallapp.core.database.DownloadEntity
 import io.github.dewfallapp.core.database.DownloadFolderDao
 import io.github.dewfallapp.core.database.DownloadState
+import io.github.dewfallapp.core.database.SpaceWaitRow
+import io.github.dewfallapp.core.logging.Logger
 import io.github.dewfallapp.core.model.ChannelId
 import io.github.dewfallapp.core.model.Download
 import io.github.dewfallapp.core.model.DownloadFailure
 import io.github.dewfallapp.core.model.DownloadProgress
 import io.github.dewfallapp.core.model.DownloadStatus
 import io.github.dewfallapp.core.model.PublishedTime
+import io.github.dewfallapp.core.model.SpaceRoom
+import io.github.dewfallapp.core.model.SpaceWait
+import io.github.dewfallapp.core.model.StorageLimit
 import io.github.dewfallapp.core.model.VideoId
 import io.github.dewfallapp.core.model.VideoSummary
 import java.util.UUID
 import javax.inject.Inject
+import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Instant
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.retryWhen
 import kotlinx.coroutines.withContext
 
 /** A new download folder's name: a random UUID, so no path holds the video's ID. */
@@ -47,18 +63,77 @@ constructor(
     private val files: DownloadFiles,
     @ApplicationScope private val externalScope: CoroutineScope,
     @DownloadFilesDispatcher private val filesDispatcher: CoroutineDispatcher,
+    private val limits: StorageLimitRepository,
+    logger: Logger,
 ) : DownloadsRepository {
+    private val log = logger.withTag("Downloads")
+
+    // Whether the wait for space holds lives in `space_wait` and in every row's bytes, so the
+    // rows alone can't say it, as after a cancel of the row that met the limit with no bytes.
+    private val waitHolds: Flow<Boolean> =
+        downloadDao.spaceWait().map { it.holds }.distinctUntilChanged()
+
     override fun statuses(): Flow<Map<VideoId, DownloadStatus>> =
-        downloadDao
-            .downloads()
-            .map { rows -> rows.associate { VideoId(it.videoId) to it.toStatus(files) } }
+        combine(downloadDao.downloads(), waitHolds) { rows, holds ->
+                rows.associate { VideoId(it.videoId) to it.toStatus(files, holds) }
+            }
             .distinctUntilChanged()
 
     override fun status(videoId: VideoId): Flow<DownloadStatus> =
-        downloadDao
-            .download(videoId.value)
-            .map { it?.toStatus(files) ?: DownloadStatus.NotDownloaded }
+        combine(downloadDao.download(videoId.value), waitHolds) { row, holds ->
+                row?.toStatus(files, holds) ?: DownloadStatus.NotDownloaded
+            }
             .distinctUntilChanged()
+
+    override fun spaceWait(): Flow<SpaceWait?> =
+        spaceWaitState().map { it.wait }.distinctUntilChanged()
+
+    /**
+     * The wait for space as SpaceWaitRecord reads it: the wait's row, whether it holds, and while
+     * it does, what the screens show. The space in use and the limit are read only while it holds,
+     * so the progress writes of downloads that don't wait run no space queries for it. A read of
+     * the space in use that fails counts as unreadable, and is tried again every [READ_RETRY].
+     */
+    // flatMapLatest is still marked experimental.
+    @OptIn(ExperimentalCoroutinesApi::class)
+    internal fun spaceWaitState(): Flow<SpaceWaitState> =
+        downloadDao
+            .spaceWait()
+            .distinctUntilChanged()
+            .flatMapLatest { row ->
+                if (row.holds) {
+                    combine(spaceInUse, limits.limitForDownloads) { bytes, limit ->
+                        row.toState(bytes, limit)
+                    }
+                } else {
+                    flowOf(row.toState(bytes = null, limit = null))
+                }
+            }
+            .distinctUntilChanged()
+
+    // The space in use, or null while it can't be read, which is read again every READ_RETRY.
+    // Each collector logs the first failure of each run of failures, and none while they go on.
+    private val spaceInUse: Flow<Long?>
+        get() = flow {
+            var failing = false
+            emitAll(
+                bytesInUse()
+                    .map<Long, Long?> { it }
+                    .onEach { failing = false }
+                    .retryWhen { error, _ ->
+                        if (error is CancellationException || error !is Exception) {
+                            return@retryWhen false
+                        }
+                        if (!failing) {
+                            failing = true
+                            log.warn("Space in use unreadable, read again later", error = error)
+                        }
+                        emit(null)
+                        delay(READ_RETRY)
+                        true
+                    },
+            )
+        }
 
     // The recorded bytes of every download's media files, plus the saved thumbnails of finished
     // ones by their files' sizes, which the recorded bytes leave out so that RoomPlayableDownloads'
@@ -112,9 +187,9 @@ constructor(
             .distinctUntilChanged()
 
     override fun downloads(): Flow<List<Download>> =
-        downloadDao
-            .downloads()
-            .map { rows -> rows.map { it.toDownload(files) } }
+        combine(downloadDao.downloads(), waitHolds) { rows, holds ->
+                rows.map { it.toDownload(files, holds) }
+            }
             .distinctUntilChanged()
 
     override suspend fun remove(videoId: VideoId) {
@@ -160,13 +235,36 @@ private fun waitingRow(video: VideoSummary, folder: String, now: Instant) =
     )
 
 /**
- * What the screens show for a row. A finished download names its thumbnail's path in [files]
- * without checking that the file is there, because the Flows that call it are main-safe.
+ * The wait for space from its [SpaceWaitRow], the [bytes] in use, and the [limit], either null when
+ * it can't be read.
  */
-internal fun DownloadEntity.toStatus(files: DownloadFiles): DownloadStatus {
+private fun SpaceWaitRow.toState(bytes: Long?, limit: StorageLimit?): SpaceWaitState {
+    val room =
+        when {
+            bytes == null || limit == null -> SpaceRoom.Unreadable
+            bytes >= limit.bytes -> SpaceRoom.AtLimit(limit)
+            else -> SpaceRoom.BelowLimit(limit)
+        }
+    return SpaceWaitState(
+        exists = exists,
+        holds = holds,
+        notified = notified,
+        wait = if (holds) SpaceWait(videos, room) else null,
+    )
+}
+
+/**
+ * What the screens show for a row, where [waitHolds] says whether the wait for space holds, so that
+ * the app's own waiting rows wait for space. A finished download names its thumbnail's path in
+ * [files] without checking that the file is there, because the Flows that call it are main-safe.
+ */
+internal fun DownloadEntity.toStatus(
+    files: DownloadFiles,
+    waitHolds: Boolean = false,
+): DownloadStatus {
     val progress = DownloadProgress(downloadedBytes, totalBytes())
     return when (state) {
-        DownloadState.WAITING -> DownloadStatus.Waiting(progress)
+        DownloadState.WAITING -> DownloadStatus.Waiting(progress, forSpace = waitHolds && byApp)
         DownloadState.DOWNLOADING -> DownloadStatus.Downloading(progress)
         DownloadState.PAUSED -> DownloadStatus.Paused(progress)
         // A FAILED row always has its failure. YOUTUBE is the reason that changes the least.
@@ -177,8 +275,11 @@ internal fun DownloadEntity.toStatus(files: DownloadFiles): DownloadStatus {
 }
 
 /** The download as the Downloads screen lists it, with its thumbnail's path in [files]. */
-internal fun DownloadEntity.toDownload(files: DownloadFiles): Download {
-    val status = toStatus(files)
+internal fun DownloadEntity.toDownload(
+    files: DownloadFiles,
+    waitHolds: Boolean = false,
+): Download {
+    val status = toStatus(files, waitHolds)
     return Download(
         video =
             VideoSummary(

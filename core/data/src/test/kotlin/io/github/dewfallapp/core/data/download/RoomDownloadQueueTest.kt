@@ -6,6 +6,7 @@ import io.github.dewfallapp.core.database.DownloadEntity
 import io.github.dewfallapp.core.database.DownloadHistoryEntity
 import io.github.dewfallapp.core.database.DownloadQueueDao
 import io.github.dewfallapp.core.database.DownloadState
+import io.github.dewfallapp.core.database.SpaceWaitEntity
 import io.github.dewfallapp.core.database.VideoEntity
 import io.github.dewfallapp.core.model.DownloadFailure
 import io.github.dewfallapp.core.model.Thumbnail
@@ -113,6 +114,30 @@ private class FakeDownloadQueueDao(
         error("Not used")
 
     override suspend fun finish(videoId: String, bytes: Long, now: Instant) = error("Not used")
+
+    override suspend fun waitForSpace(videoId: String, youtubeTries: Int, now: Instant): Int {
+        calls += "waitForSpace $videoId $youtubeTries $now"
+        return 1
+    }
+
+    override suspend fun markDownloaded(videoId: String, bytes: Long, now: Instant) =
+        error("Not used")
+
+    override suspend fun byApp(videoId: String) = error("Not used")
+
+    override suspend fun queueRow(videoId: String) = error("Not used")
+
+    override suspend fun spaceWaitExists() = error("Not used")
+
+    override suspend fun spaceWaitHolds() = error("Not used")
+
+    override suspend fun insertSpaceWait(wait: SpaceWaitEntity) = error("Not used")
+
+    override suspend fun deleteSpaceWait() = error("Not used")
+
+    override suspend fun clearSpaceWaitBytes() = error("Not used")
+
+    override suspend fun recordSpaceWaitBytes(videoId: String) = error("Not used")
 }
 
 /**
@@ -163,6 +188,16 @@ private class FakeAppDownloadDao(
     override suspend fun insertAppRows(rows: List<DownloadEntity>) = error("Not used")
 
     override suspend fun insertHistory(rows: List<DownloadHistoryEntity>) = error("Not used")
+
+    override suspend fun spaceWaitIsOver() = error("Not used")
+
+    override suspend fun deleteSpaceWait() = error("Not used")
+
+    override suspend fun clearSpaceWaitBytes() = error("Not used")
+
+    override suspend fun leftInboxHoldsBytes(video: VideoKind) = error("Not used")
+
+    override suspend fun deleteLeftInbox(video: VideoKind) = error("Not used")
 }
 
 class RoomDownloadQueueTest {
@@ -223,6 +258,18 @@ class RoomDownloadQueueTest {
                 .claimNext()!!
 
         assertNull(claimed.chosen)
+    }
+
+    @Test
+    fun `a wait for space is written with the clock's time`() = runTest {
+        val dao = FakeDownloadQueueDao()
+
+        assertEquals(
+            true,
+            queue(dao, backgroundScope).waitForSpace(VideoId("aaaaaaaaaaa"), youtubeTries = 2),
+        )
+
+        assertEquals(listOf("waitForSpace aaaaaaaaaaa 2 $NOW"), dao.calls)
     }
 
     @Test

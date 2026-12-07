@@ -6,6 +6,7 @@ import io.github.dewfallapp.core.logging.LogWriter
 import io.github.dewfallapp.core.logging.Logger
 import io.github.dewfallapp.core.model.Download
 import io.github.dewfallapp.core.model.DownloadStatus
+import io.github.dewfallapp.core.model.SpaceWait
 import io.github.dewfallapp.core.model.StorageLimit
 import io.github.dewfallapp.core.model.VideoId
 import io.github.dewfallapp.core.model.VideoSummary
@@ -40,10 +41,12 @@ private class SpaceOnly(private val bytes: Flow<Long>) : DownloadsRepository {
     override fun downloads(): Flow<List<Download>> = error("Not used")
 
     override suspend fun remove(videoId: VideoId) = error("Not used")
+
+    override fun spaceWait(): Flow<SpaceWait?> = error("Not used")
 }
 
 /** The limit for downloads, which a test changes, or null while it can't be read. */
-private class Limits(initial: StorageLimit?) : StorageLimitRepository {
+internal class Limits(initial: StorageLimit?) : StorageLimitRepository {
     val forDownloads = MutableStateFlow(initial)
 
     override val limit: Flow<StorageLimit> = forDownloads.map { it ?: StorageLimit.DEFAULT }

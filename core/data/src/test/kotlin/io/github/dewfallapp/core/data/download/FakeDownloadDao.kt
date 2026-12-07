@@ -5,6 +5,7 @@ import io.github.dewfallapp.core.database.DownloadEntity
 import io.github.dewfallapp.core.database.DownloadFolderDao
 import io.github.dewfallapp.core.database.DownloadHistoryEntity
 import io.github.dewfallapp.core.database.DownloadState
+import io.github.dewfallapp.core.database.SpaceWaitRow
 import io.github.dewfallapp.core.model.DownloadFailure
 import io.github.dewfallapp.core.model.VideoKind
 import kotlin.time.Instant
@@ -50,11 +51,15 @@ internal fun row(
         updatedAt = Instant.parse("2026-11-26T09:00:00Z"),
     )
 
+/** No wait for space, and no app's download. */
+internal val NO_SPACE_WAIT = SpaceWaitRow(exists = false, holds = false, notified = false, 0)
+
 /**
  * Records the repository's calls as text, answers its reads with [rows], or throws [rowError] from
  * `row`, and can hold a write until the test lets it go. [downloadFlow], when given, replaces the
- * one video's Flow of its row, and [finishedFolders] the finished downloads' folders. The engine's
- * calls aren't used here.
+ * one video's Flow of its row, [finishedFolders] the finished downloads' folders, and [spaceWait]
+ * the wait for space. [endError], when given, is what ending the wait throws. The engine's calls
+ * aren't used here.
  */
 internal class FakeDownloadDao(
     private val rows: List<DownloadEntity> = emptyList(),
@@ -65,6 +70,8 @@ internal class FakeDownloadDao(
     private val downloadFlow: Flow<DownloadEntity?>? = null,
     private val finishedFolders: Flow<List<String>> =
         flowOf(rows.filter { it.state == DownloadState.DOWNLOADED }.map { it.folder }),
+    private val spaceWait: Flow<SpaceWaitRow> = flowOf(NO_SPACE_WAIT),
+    private val endError: Throwable? = null,
 ) : DownloadDao(), DownloadFolderDao {
     val calls = mutableListOf<String>()
     var requestedRow: DownloadEntity? = null
@@ -117,4 +124,26 @@ internal class FakeDownloadDao(
     override suspend fun insertHistory(history: DownloadHistoryEntity) = error("Not used")
 
     override suspend fun requeue(videoId: String, now: Instant) = error("Not used")
+
+    override fun spaceWait(): Flow<SpaceWaitRow> = spaceWait
+
+    override suspend fun endSpaceWait() {
+        calls += "endSpaceWait"
+        endError?.let { throw it }
+    }
+
+    override suspend fun endSpaceWaitIfOver() {
+        calls += "endSpaceWaitIfOver"
+    }
+
+    override suspend fun markSpaceWaitNotified(): Int {
+        calls += "markSpaceWaitNotified"
+        return 1
+    }
+
+    override suspend fun deleteSpaceWait() = error("Not used")
+
+    override suspend fun clearSpaceWaitBytes() = error("Not used")
+
+    override suspend fun spaceWaitHolds() = error("Not used")
 }
