@@ -14,6 +14,7 @@ import io.github.dewfallapp.core.model.CleanupSettings
 import io.github.dewfallapp.core.model.WatchedCleanup
 import java.io.IOException
 import javax.inject.Inject
+import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
@@ -42,8 +43,10 @@ internal val WATCHED_NAMES: Map<WatchedCleanup, String> =
 /**
  * [CleanupSettingsRepository] in the settings store, under [DELETE_WATCHED] and [CLEAR_UNWATCHED].
  * A read that fails is tried again every 30 seconds, so neither Flow ends at an error, and a
- * warning is logged once for each run of failures. See ADR 0013.
+ * warning is logged once for each run of failures. See ADR 0013. There is one for the app, so every
+ * screen's writes wait on the same lock.
  */
+@Singleton
 internal class DataStoreCleanupSettingsRepository
 @Inject
 constructor(
