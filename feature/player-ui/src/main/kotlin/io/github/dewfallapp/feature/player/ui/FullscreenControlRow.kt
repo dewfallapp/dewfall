@@ -14,8 +14,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -120,7 +122,7 @@ private fun TimesAndSeekBar(
 private fun IdleSeekBar(modifier: Modifier = Modifier) {
     val description = stringResource(R.string.player_video_position)
     Slider(
-        value = 0f,
+        state = remember { SliderState() },
         onValueChange = {},
         enabled = false,
         modifier = modifier.semantics { contentDescription = description },
