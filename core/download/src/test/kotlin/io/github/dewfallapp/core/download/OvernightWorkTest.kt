@@ -17,7 +17,9 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -32,37 +34,6 @@ private class AnsweringChecker(private val answer: suspend () -> CheckOutcome) :
     override fun start() = error("Not used by the overnight work")
 
     override suspend fun runInBackground(): CheckOutcome = answer()
-}
-
-/** When the runs start. */
-private val START = Instant.parse("2026-12-07T23:00:00Z")
-
-/**
- * Cleanup that records its calls in [events], which the other fakes can share, answers [startNight]
- * with [night], and throws [startError] or [runError] when given.
- */
-private class NoCleanup(
-    val events: MutableList<String> = mutableListOf(),
-    private val night: CleanupRun.Overnight? = CleanupRun.Overnight(START, night = true),
-    private val startError: Throwable? = null,
-    private val runError: Throwable? = null,
-) : Cleanup {
-    var ranWith: CleanupRun.Overnight? = null
-
-    override suspend fun startNight(runStart: Instant): CleanupRun.Overnight? {
-        events += "startNight $runStart"
-        startError?.let { throw it }
-        return night
-    }
-
-    override suspend fun runOvernight(night: CleanupRun.Overnight?): Int {
-        events += "cleanup"
-        ranWith = night
-        runError?.let { throw it }
-        return 0
-    }
-
-    override suspend fun runRightAway() = error("Not used by the overnight work")
 }
 
 private class Lines {
@@ -117,10 +88,51 @@ class OvernightWorkTest {
     }
 
     @Test
+    fun `a try's request keeps the period and constraints, and sets the next run`() {
+        val at = 1_000_000_000L
+        val spec = tryRequest(at).workSpec
+
+        assertEquals(12.hours.inWholeMilliseconds, spec.intervalDuration)
+        assertEquals(NetworkType.UNMETERED, spec.constraints.requiredNetworkType)
+        assertTrue(spec.constraints.requiresCharging())
+        assertEquals(at, spec.nextScheduleTimeOverride)
+        assertEquals(OvernightWorker::class.java.name, spec.workerClassName)
+        assertEquals(Long.MAX_VALUE, overnightRequest().workSpec.nextScheduleTimeOverride)
+    }
+
+    @Test
+    fun `after the first period, a try runs 15 minutes or more after the period began`() {
+        // WorkRequest.workSpec and WorkSpec are WorkManager's restricted API, so an update of
+        // WorkManager may break this test. It reads how WorkManager places the try, which the
+        // background-sync spec's waits rest on.
+        val periodStart = 1_000_000_000L
+        val fifteen = tryRequest(periodStart + 15.minutes.inWholeMilliseconds).workSpec
+        val five = tryRequest(periodStart + 5.minutes.inWholeMilliseconds).workSpec
+
+        val later = fifteen.copy(periodCount = 1, lastEnqueueTime = periodStart)
+        val sooner = five.copy(periodCount = 1, lastEnqueueTime = periodStart)
+
+        assertEquals(periodStart + 15.minutes.inWholeMilliseconds, later.calculateNextRunTime())
+        assertEquals(periodStart + 15.minutes.inWholeMilliseconds, sooner.calculateNextRunTime())
+        // The override wins over WorkManager's backoff after stops.
+        val stopped = later.copy(runAttemptCount = 9)
+        assertEquals(periodStart + 15.minutes.inWholeMilliseconds, stopped.calculateNextRunTime())
+    }
+
+    @Test
+    fun `the waits are 15 minutes, then doubled up to 4 hours`() {
+        assertEquals(
+            listOf(15.minutes, 30.minutes, 1.hours, 2.hours, 4.hours),
+            (1..OVERNIGHT_TRIES).map(::tryWait),
+        )
+    }
+
+    @Test
     fun `a first run checks, queues, records the check and downloads`() = runTest {
         val log = Lines()
         val downloads = FakeAppDownloads(queued = 3)
         val ended = FakeCheckEnded()
+        val tries = FakeTries(count = 2)
 
         val result =
             overnightRun(
@@ -129,79 +141,211 @@ class OvernightWorkTest {
                 ended,
                 NoCleanup(),
                 START,
+                NextTry(tries, FakeSchedule()),
                 log.logger,
             )
 
         assertEquals(ListenableWorker.Result.success(), result)
         assertEquals(listOf("queue", "run"), downloads.calls)
         assertEquals(1, ended.marks)
+        // Nothing to try again starts the count again.
+        assertEquals(0, tries.count)
         assertEquals(
             listOf(
                 "Background check started",
                 "Background check ended outcome=FINISHED",
                 "App downloads queued queued=3",
-                "App downloads ended done=true",
+                "App downloads ended outcome=DONE",
             ),
             log.lines,
         )
     }
 
     @Test
-    fun `every outcome but a stop queues, logged by its name, and every run is a success`() =
-        runTest {
-            for (outcome in CheckOutcome.entries - CheckOutcome.STOPPED) {
-                val log = Lines()
-                val downloads = FakeAppDownloads()
-                val ended = FakeCheckEnded()
+    fun `a failed check queues, isn't recorded, and asks for a try`() = runTest {
+        val failures = CheckOutcome.entries - CheckOutcome.FINISHED - CheckOutcome.STOPPED
+        for (outcome in failures) {
+            val log = Lines()
+            val downloads = FakeAppDownloads()
+            val ended = FakeCheckEnded()
+            val schedule = FakeSchedule()
 
-                val checker = AnsweringChecker { outcome }
-
-                val result = overnightRun(checker, downloads, ended, NoCleanup(), START, log.logger)
-
-                assertEquals(ListenableWorker.Result.success(), result, outcome.name)
-                assertEquals(listOf("queue", "run"), downloads.calls, outcome.name)
-                assertEquals(1, ended.marks, outcome.name)
-                assertEquals(
-                    listOf(
-                        "Background check started",
-                        "Background check ended outcome=${outcome.name}",
-                        "App downloads queued queued=0",
-                        "App downloads ended done=true",
-                    ),
-                    log.lines,
-                    outcome.name,
+            val result =
+                overnightRun(
+                    AnsweringChecker { outcome },
+                    downloads,
+                    ended,
+                    NoCleanup(),
+                    START,
+                    NextTry(FakeTries(), schedule),
+                    log.logger,
                 )
-            }
+
+            assertEquals(ListenableWorker.Result.success(), result, outcome.name)
+            assertEquals(listOf("queue", "run"), downloads.calls, outcome.name)
+            assertEquals(0, ended.marks, outcome.name)
+            assertEquals(listOf(15.minutes), schedule.waits, outcome.name)
+            assertEquals(
+                listOf(
+                    "Background check started",
+                    "Background check ended outcome=${outcome.name}",
+                    "App downloads queued queued=0",
+                    "App downloads ended outcome=DONE",
+                    "Overnight try set try=1 minutes=15",
+                ),
+                log.lines,
+                outcome.name,
+            )
         }
+    }
 
     @Test
-    fun `a check that says it stopped while the run goes on queues nothing`() = runTest {
-        val log = Lines()
-        val downloads = FakeAppDownloads()
-        val ended = FakeCheckEnded()
+    fun `a try after a failed check checks again`() = runTest {
+        val ended = FakeCheckEnded(remembers = true)
+        var checks = 0
+        val checker = AnsweringChecker {
+            checks++
+            if (checks == 1) CheckOutcome.YOUTUBE_NOT_LOADING else CheckOutcome.FINISHED
+        }
+        val nextTry = nextTry()
 
-        val result =
+        // The failed check, the try that checks again and finishes, and a run in the same period.
+        repeat(3) {
             overnightRun(
-                AnsweringChecker { CheckOutcome.STOPPED },
-                downloads,
+                checker,
+                FakeAppDownloads(),
                 ended,
                 NoCleanup(),
                 START,
+                nextTry,
+                Lines().logger,
+            )
+        }
+
+        assertEquals(2, checks)
+        assertEquals(1, ended.marks)
+    }
+
+    @Test
+    fun `each try waits twice as long, and the sixth asks for none`() = runTest {
+        val tries = FakeTries()
+        val schedule = FakeSchedule()
+        val log = Lines()
+        val nextTry = NextTry(tries, schedule)
+
+        repeat(OVERNIGHT_TRIES + 1) {
+            overnightRun(
+                AnsweringChecker { CheckOutcome.CANT_REACH_YOUTUBE },
+                FakeAppDownloads(),
+                FakeCheckEnded(),
+                NoCleanup(),
+                START,
+                nextTry,
+                log.logger,
+            )
+        }
+
+        assertEquals(
+            listOf(15.minutes, 30.minutes, 1.hours, 2.hours, 4.hours),
+            schedule.waits,
+        )
+        assertEquals(0, tries.count)
+        assertEquals(
+            listOf(
+                "Overnight try set try=1 minutes=15",
+                "Overnight try set try=2 minutes=30",
+                "Overnight try set try=3 minutes=60",
+                "Overnight try set try=4 minutes=120",
+                "Overnight try set try=5 minutes=240",
+                "Overnight tries used up",
+            ),
+            log.lines.filter { it.startsWith("Overnight") },
+        )
+    }
+
+    @Test
+    fun `a download that waits or downloads that throw ask for a try`() = runTest {
+        for (downloads in
+            listOf(
+                FakeAppDownloads(outcome = AppRunOutcome.WAITING),
+                FakeAppDownloads(runError = IllegalStateException("broken")),
+            )) {
+            val schedule = FakeSchedule()
+            val tries = FakeTries(count = 1)
+
+            overnightRun(
+                AnsweringChecker { error("No check in this run") },
+                downloads,
+                FakeCheckEnded(recent = true),
+                NoCleanup(),
+                START,
+                NextTry(tries, schedule),
+                Lines().logger,
+            )
+
+            assertEquals(listOf(30.minutes), schedule.waits)
+            assertEquals(2, tries.count)
+        }
+    }
+
+    @Test
+    fun `no room or a YouTube block ends the night, even after a failed check`() = runTest {
+        for (outcome in listOf(AppRunOutcome.NO_ROOM, AppRunOutcome.YOUTUBE)) {
+            val schedule = FakeSchedule()
+            val tries = FakeTries(count = 3)
+            val log = Lines()
+
+            overnightRun(
+                AnsweringChecker { CheckOutcome.YOUTUBE_NOT_LOADING },
+                FakeAppDownloads(outcome = outcome),
+                FakeCheckEnded(),
+                NoCleanup(),
+                START,
+                NextTry(tries, schedule),
                 log.logger,
             )
 
-        assertEquals(ListenableWorker.Result.success(), result)
-        assertEquals(listOf("run"), downloads.calls)
-        assertEquals(0, ended.marks)
-        assertEquals(
-            listOf(
-                "Background check started",
-                "Background check ended outcome=STOPPED",
-                "App downloads ended done=true",
-            ),
-            log.lines,
-        )
+            assertEquals(emptyList(), schedule.waits, outcome.name)
+            assertEquals(0, tries.count, outcome.name)
+            assertEquals("App downloads ended outcome=${outcome.name}", log.lines.last())
+        }
     }
+
+    @Test
+    fun `a check that says it stopped while the run goes on queues nothing, and asks for no try`() =
+        runTest {
+            val log = Lines()
+            val downloads = FakeAppDownloads()
+            val ended = FakeCheckEnded()
+            val tries = FakeTries(count = 2)
+            val schedule = FakeSchedule()
+
+            val result =
+                overnightRun(
+                    AnsweringChecker { CheckOutcome.STOPPED },
+                    downloads,
+                    ended,
+                    NoCleanup(),
+                    START,
+                    NextTry(tries, schedule),
+                    log.logger,
+                )
+
+            assertEquals(ListenableWorker.Result.success(), result)
+            assertEquals(listOf("run"), downloads.calls)
+            assertEquals(0, ended.marks)
+            assertEquals(emptyList(), schedule.waits)
+            // Its downloads were done, so the count starts again.
+            assertEquals(0, tries.count)
+            assertEquals(
+                listOf(
+                    "Background check started",
+                    "Background check ended outcome=STOPPED",
+                    "App downloads ended outcome=DONE",
+                ),
+                log.lines,
+            )
+        }
 
     @Test
     fun `a run that waited for the user's check queues too`() = runTest {
@@ -213,7 +357,7 @@ class OvernightWorkTest {
         val checker = AnsweringChecker { userCheck.await() }
 
         val run = async {
-            overnightRun(checker, downloads, ended, NoCleanup(), START, Lines().logger)
+            overnightRun(checker, downloads, ended, NoCleanup(), START, nextTry(), Lines().logger)
         }
         testScheduler.runCurrent()
         assertEquals(emptyList(), downloads.calls)
@@ -221,12 +365,13 @@ class OvernightWorkTest {
 
         assertEquals(ListenableWorker.Result.success(), run.await())
         assertEquals(listOf("queue", "run"), downloads.calls)
+        assertEquals(1, ended.marks)
     }
 
     @Test
     fun `a run after this period's check goes straight to the downloads`() = runTest {
         val log = Lines()
-        val downloads = FakeAppDownloads(outcome = RunOutcome.RETRY)
+        val downloads = FakeAppDownloads(outcome = AppRunOutcome.WAITING)
         val ended = FakeCheckEnded(recent = true)
 
         val result =
@@ -236,20 +381,25 @@ class OvernightWorkTest {
                 ended,
                 NoCleanup(),
                 START,
+                nextTry(),
                 log.logger,
             )
 
         assertEquals(ListenableWorker.Result.success(), result)
         assertEquals(listOf("run"), downloads.calls)
         assertEquals(0, ended.marks)
-        assertEquals(listOf("App downloads ended done=false"), log.lines)
+        assertEquals(
+            listOf("App downloads ended outcome=WAITING", "Overnight try set try=1 minutes=15"),
+            log.lines,
+        )
     }
 
     @Test
-    fun `a check that throws counts as ended, with a warning`() = runTest {
+    fun `a check that throws queues, isn't recorded, and asks for a try`() = runTest {
         val log = Lines()
         val downloads = FakeAppDownloads()
         val ended = FakeCheckEnded()
+        val schedule = FakeSchedule()
 
         val result =
             overnightRun(
@@ -258,13 +408,15 @@ class OvernightWorkTest {
                 ended,
                 NoCleanup(),
                 START,
+                NextTry(FakeTries(), schedule),
                 log.logger,
             )
 
         assertEquals(ListenableWorker.Result.success(), result)
         assertTrue(log.lines.any { it.startsWith("Background check failed") })
         assertEquals(listOf("queue", "run"), downloads.calls)
-        assertEquals(1, ended.marks)
+        assertEquals(0, ended.marks)
+        assertEquals(listOf(15.minutes), schedule.waits)
     }
 
     @Test
@@ -280,6 +432,7 @@ class OvernightWorkTest {
                 ended,
                 NoCleanup(),
                 START,
+                nextTry(),
                 log.logger,
             )
 
@@ -301,18 +454,21 @@ class OvernightWorkTest {
                 FakeCheckEnded(),
                 NoCleanup(),
                 START,
+                nextTry(),
                 log.logger,
             )
 
         assertEquals(ListenableWorker.Result.success(), result)
-        assertTrue(log.lines.last().startsWith("App downloads failed"))
+        assertTrue(log.lines.any { it.startsWith("App downloads failed") })
     }
 
     @Test
-    fun `a stop during the check queues nothing, and is thrown on`() = runTest {
+    fun `a stop during the check queues nothing, asks for no try, and is thrown on`() = runTest {
         val log = Lines()
         val downloads = FakeAppDownloads()
         val ended = FakeCheckEnded()
+        val tries = FakeTries(count = 2)
+        val schedule = FakeSchedule()
 
         assertFailsWith<CancellationException> {
             overnightRun(
@@ -321,34 +477,113 @@ class OvernightWorkTest {
                 ended,
                 NoCleanup(),
                 START,
+                NextTry(tries, schedule),
                 log.logger,
             )
         }
         assertEquals(emptyList(), downloads.calls)
         assertEquals(0, ended.marks)
+        assertEquals(emptyList(), schedule.waits)
+        assertEquals(2, tries.count)
+        assertEquals(0, tries.writes)
         assertEquals(listOf("Background check started", "Background check stopped"), log.lines)
     }
 
     @Test
-    fun `a stop during the downloads is thrown on, after the check was recorded`() = runTest {
+    fun `a stop during the downloads asks for no try, and is thrown on`() = runTest {
         val log = Lines()
         val downloads = FakeAppDownloads(runError = CancellationException("stopped"))
         val ended = FakeCheckEnded()
+        val tries = FakeTries(count = 2)
+        val schedule = FakeSchedule()
 
         assertFailsWith<CancellationException> {
             overnightRun(
-                AnsweringChecker { CheckOutcome.FINISHED },
+                AnsweringChecker { CheckOutcome.CANT_REACH_YOUTUBE },
                 downloads,
                 ended,
                 NoCleanup(),
                 START,
+                NextTry(tries, schedule),
                 log.logger,
             )
         }
-        assertEquals(1, ended.marks)
+        assertEquals(0, ended.marks)
+        assertEquals(emptyList(), schedule.waits)
+        assertEquals(0, tries.writes)
         assertEquals("App downloads stopped", log.lines.last())
     }
 
+    @Test
+    fun `a count that can't be read counts as the limit`() = runTest {
+        val log = Lines()
+        val tries = FakeTries(readFails = true)
+        val schedule = FakeSchedule()
+
+        NextTry(tries, schedule).settle(CheckStep.FAILED, AppRunOutcome.DONE, log.logger)
+
+        assertEquals(emptyList(), schedule.waits)
+        assertEquals(0, tries.count)
+        assertEquals(listOf("Overnight tries not read", "Overnight tries used up"), log.lines)
+    }
+
+    @Test
+    fun `a count that can't be written sets no try`() = runTest {
+        val log = Lines()
+        val tries = FakeTries(writeFails = true)
+        val schedule = FakeSchedule()
+
+        NextTry(tries, schedule).settle(CheckStep.FAILED, AppRunOutcome.DONE, log.logger)
+
+        assertEquals(emptyList(), schedule.waits)
+        assertEquals(listOf("Overnight tries not written"), log.lines)
+    }
+
+    @Test
+    fun `a try WorkManager doesn't set is logged, and the count starts again`() = runTest {
+        val log = Lines()
+        val tries = FakeTries(count = 1)
+        val schedule = FakeSchedule(sets = false)
+
+        NextTry(tries, schedule).settle(CheckStep.SKIPPED, AppRunOutcome.WAITING, log.logger)
+
+        assertEquals(listOf(30.minutes), schedule.waits)
+        assertEquals(0, tries.count)
+        assertEquals(listOf("Overnight try not set"), log.lines)
+    }
+
+    @Test
+    fun `the log lines name no video or channel`() = runTest {
+        val log = Lines()
+        overnightRun(
+            AnsweringChecker { CheckOutcome.CANT_REACH_YOUTUBE },
+            FakeAppDownloads(outcome = AppRunOutcome.WAITING),
+            FakeCheckEnded(),
+            NoCleanup(),
+            START,
+            nextTry(),
+            log.logger,
+        )
+
+        // Every line is constant text with counts and states only.
+        for (line in log.lines) {
+            assertTrue(line.matches(Regex("[A-Za-z' ]+( [a-z]+=[A-Z_0-9]+)*")), line)
+        }
+    }
+
+    @Test
+    fun `a check counts for 12 hours, and a time in the future counts as none`() {
+        val now = 100.hours.inWholeMilliseconds
+
+        assertTrue(isRecentCheck(now, now))
+        assertTrue(isRecentCheck(now - 12.hours.inWholeMilliseconds + 1, now))
+        assertFalse(isRecentCheck(now - 12.hours.inWholeMilliseconds, now))
+        assertFalse(isRecentCheck(now + 1, now))
+    }
+}
+
+/** The overnight work's cleanup step (#64), and how it meets the tries. */
+class OvernightCleanupTest {
     @Test
     fun `the night starts first, then the check, cleanup, and the downloads`() = runTest {
         val events = mutableListOf<String>()
@@ -364,6 +599,7 @@ class OvernightWorkTest {
             FakeCheckEnded(),
             cleanup,
             START,
+            nextTry(),
             Lines().logger,
         )
 
@@ -382,6 +618,7 @@ class OvernightWorkTest {
                 FakeCheckEnded(),
                 cleanup,
                 START,
+                nextTry(),
                 Lines().logger,
             )
         }
@@ -398,6 +635,7 @@ class OvernightWorkTest {
             FakeCheckEnded(recent = true),
             NoCleanup(events),
             START,
+            nextTry(),
             Lines().logger,
         )
 
@@ -416,12 +654,32 @@ class OvernightWorkTest {
                 FakeCheckEnded(recent = true),
                 NoCleanup(runError = IllegalStateException("disk I/O error")),
                 START,
+                nextTry(),
                 log.logger,
             )
 
         assertEquals(ListenableWorker.Result.success(), result)
         assertEquals(listOf("run"), downloads.calls)
         assertTrue(log.lines.any { it.startsWith("Cleanup failed") })
+    }
+
+    @Test
+    fun `a cleanup that throws doesn't change the run's try`() = runTest {
+        val log = Lines()
+        val schedule = FakeSchedule()
+
+        overnightRun(
+            AnsweringChecker { CheckOutcome.FINISHED },
+            FakeAppDownloads(outcome = AppRunOutcome.WAITING),
+            FakeCheckEnded(recent = true),
+            NoCleanup(runError = IllegalStateException("disk I/O error")),
+            START,
+            NextTry(FakeTries(), schedule),
+            log.logger,
+        )
+
+        assertEquals(listOf(15.minutes), schedule.waits)
+        assertEquals(1, log.lines.count { it.startsWith("Overnight try set") })
     }
 
     @Test
@@ -436,6 +694,7 @@ class OvernightWorkTest {
             FakeCheckEnded(recent = true),
             cleanup,
             START,
+            nextTry(),
             log.logger,
         )
 
@@ -455,31 +714,53 @@ class OvernightWorkTest {
                 FakeCheckEnded(recent = true),
                 NoCleanup(runError = CancellationException("stopped")),
                 START,
+                nextTry(),
                 Lines().logger,
             )
         }
         assertEquals(emptyList(), downloads.calls)
     }
+}
 
-    @Test
-    fun `a check counts for 12 hours, and a time in the future counts as none`() {
-        val now = 100.hours.inWholeMilliseconds
+/** When the runs start. */
+private val START = Instant.parse("2026-12-07T23:00:00Z")
 
-        assertTrue(isRecentCheck(now, now))
-        assertTrue(isRecentCheck(now - 12.hours.inWholeMilliseconds + 1, now))
-        assertFalse(isRecentCheck(now - 12.hours.inWholeMilliseconds, now))
-        assertFalse(isRecentCheck(now + 1, now))
+/**
+ * Cleanup that records its calls in [events], which the other fakes can share, answers [startNight]
+ * with [night], and throws [startError] or [runError] when given.
+ */
+private class NoCleanup(
+    val events: MutableList<String> = mutableListOf(),
+    private val night: CleanupRun.Overnight? = CleanupRun.Overnight(START, night = true),
+    private val startError: Throwable? = null,
+    private val runError: Throwable? = null,
+) : Cleanup {
+    var ranWith: CleanupRun.Overnight? = null
+
+    override suspend fun startNight(runStart: Instant): CleanupRun.Overnight? {
+        events += "startNight $runStart"
+        startError?.let { throw it }
+        return night
     }
+
+    override suspend fun runOvernight(night: CleanupRun.Overnight?): Int {
+        events += "cleanup"
+        ranWith = night
+        runError?.let { throw it }
+        return 0
+    }
+
+    override suspend fun runRightAway() = error("Not used by the overnight work")
 }
 
 /** The app's downloads, which record their calls and answer as told. */
 private class FakeAppDownloads(
-    private val queued: Int = 0,
-    private val outcome: RunOutcome = RunOutcome.DONE,
-    private val queueError: Throwable? = null,
-    private val runError: Throwable? = null,
     /** Where the calls are also recorded, to compare their order with other fakes'. */
     private val events: MutableList<String>? = null,
+    private val queued: Int = 0,
+    private val outcome: AppRunOutcome = AppRunOutcome.DONE,
+    private val queueError: Throwable? = null,
+    private val runError: Throwable? = null,
 ) : AppDownloads {
     val calls = mutableListOf<String>()
 
@@ -490,7 +771,7 @@ private class FakeAppDownloads(
         return queued
     }
 
-    override suspend fun run(): RunOutcome {
+    override suspend fun run(): AppRunOutcome {
         calls += "run"
         events?.add("run")
         runError?.let { throw it }
@@ -499,12 +780,45 @@ private class FakeAppDownloads(
 }
 
 /** A check time in memory, which says [recent] and counts its marks. */
-private class FakeCheckEnded(private val recent: Boolean = false) : CheckEnded {
+private class FakeCheckEnded(
+    private val recent: Boolean = false,
+    private val remembers: Boolean = false,
+) : CheckEnded {
     var marks = 0
 
-    override suspend fun isRecent() = recent
+    override suspend fun isRecent() = recent || (remembers && marks > 0)
 
     override suspend fun mark() {
         marks++
     }
 }
+
+/** The tries in a row in memory, which can fail to read or write. */
+private class FakeTries(
+    var count: Int = 0,
+    private val readFails: Boolean = false,
+    private val writeFails: Boolean = false,
+) : OvernightTries {
+    var writes = 0
+
+    override suspend fun read(): Int? = if (readFails) null else count
+
+    override suspend fun write(count: Int): Boolean {
+        writes++
+        if (writeFails) return false
+        this.count = count
+        return true
+    }
+}
+
+/** A try's schedule that records each wait and answers [sets]. */
+private class FakeSchedule(private val sets: Boolean = true) : TrySchedule {
+    val waits = mutableListOf<Duration>()
+
+    override suspend fun set(wait: Duration): Boolean {
+        waits += wait
+        return sets
+    }
+}
+
+private fun nextTry() = NextTry(FakeTries(), FakeSchedule())

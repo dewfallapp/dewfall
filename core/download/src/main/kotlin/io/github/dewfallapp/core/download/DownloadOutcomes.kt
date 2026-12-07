@@ -54,14 +54,17 @@ constructor(
         return Step.WAIT_FOR_SPACE
     }
 
-    /** One more try that YouTube blocked or broke: the job runs again, or after three, fails. */
+    /**
+     * One more try that YouTube blocked or broke: the download waits and the run ends with
+     * [Step.YOUTUBE], or after three, it fails.
+     */
     suspend fun youTubeTrouble(item: QueuedDownload): Step {
         val tries = item.youtubeTries + 1
         return if (tries >= YOUTUBE_TRIES) {
             failed(item, DownloadFailure.YOUTUBE, keepBytes = true)
         } else {
             queue.backToWaiting(item.videoId, tries)
-            Step.RETRY
+            Step.YOUTUBE
         }
     }
 
