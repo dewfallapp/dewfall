@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: The app's overnight work tries again with a growing wait
-When a run of the app's overnight work ends with its check failed, or with one of the app's downloads waiting for a connection, for YouTube or for space under the storage limit, or stopped by a failure on the phone, the app SHALL run the work again about 15 minutes later, and after each next such end wait twice as long: 30 minutes, 1 hour, 2 hours, then 4 hours. Each try SHALL run only while the phone charges on an unmetered network.
+When a run of the app's overnight work ends with its check failed, or with one of the app's downloads waiting for a connection, for YouTube or for space under the storage limit, or stopped by a failure on the phone, the app SHALL run the work again about 15 minutes later, and after each next such end wait twice as long: 30 minutes, 1 hour, 2 hours, then 4 hours. Each try SHALL run only while the phone charges on an unmetered network that Android sees as connected to the internet.
 
 #### Scenario: A short drop of the connection
 - **WHEN** one of the app's downloads is at 40 percent at 23:00, the internet of the home Wi-Fi drops for 5 minutes while the phone stays plugged in, and the download sees the connection drop
@@ -26,13 +26,17 @@ When a run of the app's overnight work ends with its check failed, or with one o
 ### Requirement: The app's tries stop after five in a row
 After the fifth try in a row that ends as "The app's overnight work tries again with a growing wait" says, the app SHALL NOT try again, and SHALL wait for its next time, 12 hours or more later. A run that ends with nothing to try again, a run that a download failing for want of room ends, and the end of the fifth try SHALL start the count of tries again. A run that Android stops SHALL neither count as a try nor start the count again.
 
-#### Scenario: No internet all night
-- **WHEN** the phone charges on a Wi-Fi network whose internet is down from 23:00 until the morning, and the app's work runs at 23:00
+#### Scenario: YouTube not loading all night
+- **WHEN** the phone charges on home Wi-Fi whose internet works, YouTube isn't loading from 23:00 until the morning, and the app's work runs at 23:00
 - **THEN** the app tries again at about 23:15, 23:45, 00:45, 02:45 and 06:45, and then doesn't run its work by itself before about 18:45
 
+#### Scenario: No internet
+- **WHEN** a try is due at 23:15, and the internet of the home Wi-Fi is down from 23:10 until 01:00 while the phone stays plugged in
+- **THEN** the try doesn't run before Android sees the internet again, and runs soon after 01:00
+
 #### Scenario: A try that works
-- **WHEN** the app's second try of the night downloads every waiting video, and a later run that night ends with a download waiting for a connection
-- **THEN** the app tries again about 15 minutes after that run
+- **WHEN** the app's second try of the night downloads every waiting video, and the app's run on the next night ends with YouTube not loading one of its downloads
+- **THEN** the app tries again about 15 minutes after that run, not after 1 hour
 
 #### Scenario: Android ends a try's run
 - **WHEN** Android ends the run of the app's first try after 10 minutes of downloads, while the phone still charges on Wi-Fi
@@ -51,6 +55,29 @@ When one of the app's downloads fails because the phone has no room for it, the 
 - TO: `### Requirement: A failed check of the app's goes on at the next try`
 
 ## MODIFIED Requirements
+
+### Requirement: The app checks for new videos by itself while charging on an unmetered network
+The app SHALL run the check for new videos that the subscriptions spec describes by itself, at most once every 12 hours, counted from the end of its last check that reached the last channel, and only while the phone charges and is on an unmetered network, such as home Wi-Fi. Android SHALL pick the moment within those limits. The app SHALL NOT need to be open, and the schedule SHALL survive a restart of the phone and an update of the app.
+
+#### Scenario: Overnight on Wi-Fi
+- **WHEN** the user subscribes to channels, plugs the phone in at night on home Wi-Fi and leaves the app closed
+- **THEN** a check runs during the night, and in the morning the inbox shows the channels' new videos
+
+#### Scenario: Not charging
+- **WHEN** the phone is on Wi-Fi but not charging
+- **THEN** the app starts no check by itself
+
+#### Scenario: A metered network
+- **WHEN** the phone charges while on a metered network, such as most mobile data plans, or a Wi-Fi network that is marked metered
+- **THEN** the app starts no check by itself
+
+#### Scenario: Twice in a night
+- **WHEN** a check that the app started reached the last channel at 23:00 and the phone stays plugged in on Wi-Fi until 07:00
+- **THEN** the app starts no other check by itself before 11:00
+
+#### Scenario: After a restart
+- **WHEN** the phone restarts and is then plugged in on Wi-Fi, and the app isn't opened
+- **THEN** the app's checks go on as before the restart
 
 ### Requirement: The app's check goes on where it stopped
 When a check that the app started stops before the last channel, because its conditions ended, Android ended its run, the app's process ended or it failed, the app's next run SHALL start with the channel after the last one whose answer it kept, in the order of the channels' names, and end with the last channel. A check that reached the last channel, whoever started it, SHALL let the app's next check start with the first.
@@ -86,7 +113,7 @@ When the phone is unplugged or leaves the unmetered network during one of the ap
 When a check that the app started stops because YouTube can't be reached or isn't loading, or because the phone failed, it SHALL NOT count as the app's check for the next 12 hours. The app's next try SHALL go on with it, as "The app's overnight work tries again with a growing wait" and "The app's check goes on where it stopped" say. Only a check that reached the last channel SHALL count.
 
 #### Scenario: No connection overnight
-- **WHEN** the phone charges on a Wi-Fi network whose internet is down, and the app's check runs
+- **WHEN** the phone charges on home Wi-Fi whose internet works, YouTube can't be reached, and the app's check runs
 - **THEN** the check stops at its first channel, and the app's next try, about 15 minutes later, checks again from that channel
 
 ## REMOVED Requirements
