@@ -17,6 +17,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlin.time.Clock
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
@@ -24,6 +25,8 @@ import kotlin.time.Instant
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
 
@@ -515,6 +518,82 @@ class OvernightWorkTest {
     }
 
     @Test
+    fun `a stop after the downloads ended asks for no try, and is thrown on`() = runTest {
+        val tries = FakeTries(count = 2)
+        val schedule = FakeSchedule()
+        val downloads =
+            FakeAppDownloads(
+                outcome = AppRunOutcome.WAITING,
+                onRun = { currentCoroutineContext().cancel() },
+            )
+
+        val run = async {
+            overnightRun(
+                AnsweringChecker { CheckOutcome.CANT_REACH_YOUTUBE },
+                downloads,
+                FakeCheckEnded(),
+                NoCleanup(),
+                START,
+                NextTry(tries, schedule),
+                Lines().logger,
+            )
+        }
+
+        assertFailsWith<CancellationException> { run.await() }
+        assertEquals(emptyList(), schedule.waits)
+        assertEquals(0, tries.writes)
+    }
+
+    @Test
+    fun `a try that throws is logged, and the run is still a success`() = runTest {
+        val log = Lines()
+        val schedule = TrySchedule { throw SecurityException("refused") }
+
+        val result =
+            overnightRun(
+                AnsweringChecker { CheckOutcome.CANT_REACH_YOUTUBE },
+                FakeAppDownloads(),
+                FakeCheckEnded(),
+                NoCleanup(),
+                START,
+                NextTry(FakeTries(), schedule),
+                log.logger,
+            )
+
+        assertEquals(ListenableWorker.Result.success(), result)
+        assertTrue(log.lines.last().startsWith("Overnight try failed"))
+    }
+
+    @Test
+    fun `WorkManager's try updates the overnight work with the try's time`() = runTest {
+        val now = 1_000_000_000L
+        val calls = mutableListOf<Triple<String, ExistingPeriodicWorkPolicy, PeriodicWorkRequest>>()
+        val clock =
+            object : Clock {
+                override fun now() = Instant.fromEpochMilliseconds(now)
+            }
+        val schedule =
+            WorkManagerTrySchedule(
+                enqueue = { name, policy, request ->
+                    calls += Triple(name, policy, request)
+                    true
+                },
+                clock = clock,
+            )
+
+        assertTrue(schedule.set(15.minutes))
+
+        val (name, policy, request) = calls.single()
+        assertEquals("overnight", name)
+        assertEquals(ExistingPeriodicWorkPolicy.UPDATE, policy)
+        assertEquals(
+            now + 15.minutes.inWholeMilliseconds,
+            request.workSpec.nextScheduleTimeOverride,
+        )
+        assertEquals(12.hours.inWholeMilliseconds, request.workSpec.intervalDuration)
+    }
+
+    @Test
     fun `a count that can't be read counts as the limit`() = runTest {
         val log = Lines()
         val tries = FakeTries(readFails = true)
@@ -761,6 +840,7 @@ private class FakeAppDownloads(
     private val outcome: AppRunOutcome = AppRunOutcome.DONE,
     private val queueError: Throwable? = null,
     private val runError: Throwable? = null,
+    private val onRun: suspend () -> Unit = {},
 ) : AppDownloads {
     val calls = mutableListOf<String>()
 
@@ -774,6 +854,7 @@ private class FakeAppDownloads(
     override suspend fun run(): AppRunOutcome {
         calls += "run"
         events?.add("run")
+        onRun()
         runError?.let { throw it }
         return outcome
     }

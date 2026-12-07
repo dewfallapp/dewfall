@@ -192,10 +192,11 @@ internal constructor(
      * for its turn again, so the user's downloads go first. It claims only the app's rows, newest
      * first, and before each claim it deletes the app's waiting rows whose video left the inbox. It
      * writes no run record and never pauses, so no stop or end of the process pauses the app's
-     * downloads. Cancelling it puts its download back to waiting. It ends the night at a download
+     * downloads. Cancelling it puts its download back to waiting. It ends the run at a download
      * that fails for want of room, since every later one would fail too, at one that waits after
-     * YouTube blocked or broke it, and at one that waits for space under the storage limit or for
-     * the network. [report] hears its progress, which nothing shows until #62. See the
+     * YouTube blocked or broke it, which both end the night, and at one that waits for space under
+     * the storage limit, for the network or after a failure on the phone, which asks the overnight
+     * work for a try. [report] hears its progress, which nothing shows until #62. See the
      * background-sync spec.
      */
     suspend fun runForApp(report: RunReport = NO_REPORT): AppRunOutcome =
@@ -238,9 +239,9 @@ internal constructor(
 
     /**
      * Downloads the app's rows one after another, and returns DONE when none waits, WAITING when
-     * one waits for the network or for space under the storage limit, NO_ROOM when one failed with
-     * NO_SPACE, YOUTUBE when one waits after YouTube blocked or broke it, or null when a run of the
-     * user's came.
+     * one waits for the network, for space under the storage limit or after a failure on the phone,
+     * NO_ROOM when one failed with NO_SPACE, YOUTUBE when one waits after YouTube blocked or broke
+     * it, or null when a run of the user's came.
      */
     private suspend fun appQueue(report: RunReport): AppRunOutcome? {
         val yieldWhen = runState.userRunsWaiting.filter { it > 0 }.map {}

@@ -66,7 +66,7 @@ The count lives in the file `overnight-tries` in noBackupFilesDir, as a number, 
 
 - A file that can't be read counts as the limit reached, and a count that can't be written sets no try, so a broken file can never make the work run every 15 minutes. Both log a warning, and the work falls back to its 12-hour period.
 - The count, the UPDATE and the start of the count again run in NonCancellable, so a stop can't fall between the count and the try's time.
-- An UPDATE that fails logs "Overnight try not set", and the work falls back to its 12-hour period. The count stays, so the next run that asks for a try waits longer.
+- An UPDATE that fails logs "Overnight try not set", and the work falls back to its 12-hour period. The count starts again, as at the end of the fifth try, because the period that follows is a new night.
 
 ### Logs
 

@@ -276,17 +276,14 @@ internal fun interface TrySchedule {
  */
 internal class WorkManagerTrySchedule
 @Inject
-constructor(@ApplicationContext private val context: Context, private val clock: Clock) :
-    TrySchedule {
+constructor(private val enqueue: PeriodicEnqueue, private val clock: Clock) : TrySchedule {
     override suspend fun set(wait: Duration): Boolean {
         val at = clock.now().toEpochMilliseconds() + wait.inWholeMilliseconds
-        return WorkManager.getInstance(context)
-            .enqueueUniquePeriodicWork(
-                OVERNIGHT_WORK_NAME,
-                ExistingPeriodicWorkPolicy.UPDATE,
-                tryRequest(at),
-            )
-            .enqueued()
+        return enqueue.enqueue(
+            OVERNIGHT_WORK_NAME,
+            ExistingPeriodicWorkPolicy.UPDATE,
+            tryRequest(at),
+        )
     }
 }
 
@@ -433,7 +430,7 @@ internal suspend fun overnightRun(
     val outcome = runDownloads(downloads, log)
     // A stop that came after the downloads ended is thrown on too, and asks for nothing.
     currentCoroutineContext().ensureActive()
-    withContext(NonCancellable) { nextTry.settle(check, outcome, log) }
+    settleTries(nextTry, check, outcome, log)
     return ListenableWorker.Result.success()
 }
 
@@ -462,6 +459,23 @@ private suspend fun runCleanup(cleanup: Cleanup, night: CleanupRun.Overnight?, l
         throw e
     } catch (e: Exception) {
         log.warn("Cleanup failed", error = e)
+    }
+}
+
+/** Settles the run's try in NonCancellable, so nothing that throws there fails the work. */
+@Suppress("TooGenericExceptionCaught")
+private suspend fun settleTries(
+    nextTry: NextTry,
+    check: CheckStep,
+    outcome: AppRunOutcome?,
+    log: Logger,
+) {
+    withContext(NonCancellable) {
+        try {
+            nextTry.settle(check, outcome, log)
+        } catch (e: Exception) {
+            log.warn("Overnight try failed", error = e)
+        }
     }
 }
 
