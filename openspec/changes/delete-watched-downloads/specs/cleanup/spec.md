@@ -57,7 +57,7 @@ While "Delete watched videos" is "The next night", an overnight run that starts 
 - **THEN** the download stays
 
 ### Requirement: A night's later runs count from its first run
-The overnight work can run several times in one night, such as after Android stops it or when it tries again. A night run's reference time SHALL be the start of the first night run of the same night, from 18:00 to 06:00 phone-local time. A run at any other hour SHALL have its own start as its reference time. The 3-hour, 24-hour, 7-day and 14-day times of overnight cleanup SHALL count back from the run's reference time.
+The overnight work can run several times in one night, such as after Android stops it or when it tries again. A night run's reference time SHALL be the start of the first night run of the same night, from 18:00 to 06:00 phone-local time, except as "A night's start that can't be kept" says. A run at any other hour SHALL have its own start as its reference time. The 3-hour, 24-hour, 7-day and 14-day times of overnight cleanup SHALL count back from the run's reference time.
 
 #### Scenario: Downloads that run past midnight
 - **WHEN** the user finishes a downloaded video at 21:00, plugs the phone in on Wi-Fi at 23:00, when the overnight work runs, and the work runs again at 00:30 and 02:00 that night
@@ -192,16 +192,23 @@ Cleanup SHALL NOT delete the download of the video that the player holds, under 
 - **WHEN** the user rewatches a video marked watched two days ago while the phone charges on Wi-Fi, and the overnight work runs
 - **THEN** the download stays while the player holds the video, and a later run deletes it
 
-### Requirement: Cleanup deletes nothing it can't check
-Cleanup SHALL delete nothing while the settings, the Keep marks, the watch states or the start of the night's first night run can't be read, and SHALL try again in a later run. A damaged settings file that the phone replaces with the defaults SHALL count as the defaults. When a night run can't read the night's start, the night's later runs SHALL count from 18:00 that night, which never deletes more than counting from its first run.
-
-#### Scenario: The settings can't be read
-- **WHEN** the user chose "Never", and the phone can't read the settings while the overnight work runs
-- **THEN** that run deletes no download, and the next run follows the user's choice once the settings can be read
+### Requirement: A night's start that can't be kept
+A night run that can't read or save the start of the night's first night run SHALL delete no download. After a failed read, the night's later runs SHALL count from 18:00 that night, which never deletes more than counting from its first run. After the night's first run fails to save its start, the night's next run MAY count from its own start.
 
 #### Scenario: The night's start can't be read
 - **WHEN** the user finishes a downloaded video at 21:00, the overnight work runs at 23:00 and again at 00:30, the 00:30 run can't read when the 23:00 run started, and the work runs again at 02:00
 - **THEN** the 00:30 run deletes no download, and the 02:00 run counts from 18:00 and keeps the download
+
+#### Scenario: The night's start can't be saved
+- **WHEN** the user finishes a downloaded video at 21:00, the overnight work runs at 23:00 and can't save when it started, and the work runs again at 00:30
+- **THEN** the 23:00 run deletes no download, and the 00:30 run counts from 00:30 and deletes the download, which the 23:00 run would have kept
+
+### Requirement: Cleanup deletes nothing it can't check
+Cleanup SHALL delete nothing while the settings, the Keep marks or the watch states can't be read, and SHALL try again in a later run. A damaged settings file that the phone replaces with the defaults SHALL count as the defaults.
+
+#### Scenario: The settings can't be read
+- **WHEN** the user chose "Never", and the phone can't read the settings while the overnight work runs
+- **THEN** that run deletes no download, and the next run follows the user's choice once the settings can be read
 
 #### Scenario: The database can't be read
 - **WHEN** reading the downloads, the Keep marks or the watch states fails during cleanup
