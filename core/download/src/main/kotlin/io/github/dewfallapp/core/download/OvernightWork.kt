@@ -339,23 +339,34 @@ constructor(private val tries: OvernightTries, private val schedule: TrySchedule
 
     /**
      * Records try [number] and sets it. The count is written first, so a try never runs with a
-     * count that didn't grow. A try that WorkManager doesn't set leaves the work's period as it
-     * was, so the count starts again.
+     * count that didn't grow. A try that WorkManager doesn't set, or whose UPDATE throws, leaves
+     * the work's period as it was, so the count starts again.
      */
+    @Suppress("TooGenericExceptionCaught")
     private suspend fun setTry(number: Int, log: Logger) {
         if (!tries.write(number)) {
             log.warn("Overnight tries not written")
             return
         }
         val wait = tryWait(number)
-        if (schedule.set(wait)) {
+        var failure: Exception? = null
+        val set =
+            try {
+                schedule.set(wait)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                failure = e
+                false
+            }
+        if (set) {
             log.info(
                 "Overnight try set",
                 LogField.count("try", number),
                 LogField.count("minutes", wait.inWholeMinutes),
             )
         } else {
-            log.warn("Overnight try not set")
+            log.warn("Overnight try not set", error = failure)
             startAgain(log)
         }
     }

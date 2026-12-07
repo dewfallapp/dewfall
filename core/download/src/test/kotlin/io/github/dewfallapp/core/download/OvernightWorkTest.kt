@@ -545,8 +545,9 @@ class OvernightWorkTest {
     }
 
     @Test
-    fun `a try that throws is logged, and the run is still a success`() = runTest {
+    fun `a try whose UPDATE throws isn't set, and the count starts again`() = runTest {
         val log = Lines()
+        val tries = FakeTries(count = 1)
         val schedule = TrySchedule { throw SecurityException("refused") }
 
         val result =
@@ -556,7 +557,33 @@ class OvernightWorkTest {
                 FakeCheckEnded(),
                 NoCleanup(),
                 START,
-                NextTry(FakeTries(), schedule),
+                NextTry(tries, schedule),
+                log.logger,
+            )
+
+        assertEquals(ListenableWorker.Result.success(), result)
+        assertEquals(0, tries.count)
+        assertTrue(log.lines.last().startsWith("Overnight try not set"))
+    }
+
+    @Test
+    fun `a count that throws is logged, and the run is still a success`() = runTest {
+        val log = Lines()
+        val tries =
+            object : OvernightTries {
+                override suspend fun read(): Int = throw SecurityException("refused")
+
+                override suspend fun write(count: Int): Boolean = throw SecurityException("refused")
+            }
+
+        val result =
+            overnightRun(
+                AnsweringChecker { CheckOutcome.CANT_REACH_YOUTUBE },
+                FakeAppDownloads(),
+                FakeCheckEnded(),
+                NoCleanup(),
+                START,
+                NextTry(tries, FakeSchedule()),
                 log.logger,
             )
 
