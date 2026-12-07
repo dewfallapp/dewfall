@@ -1,0 +1,120 @@
+package io.github.dewfallapp.core.data.cleanup
+
+import io.github.dewfallapp.core.data.download.DownloadFiles
+import io.github.dewfallapp.core.data.download.DownloadFilesDispatcher
+import io.github.dewfallapp.core.database.DownloadDao
+import io.github.dewfallapp.core.logging.LogField
+import io.github.dewfallapp.core.logging.Logger
+import io.github.dewfallapp.core.model.CleanupCutoffs
+import io.github.dewfallapp.core.model.CleanupRun
+import io.github.dewfallapp.core.model.CleanupSettings
+import io.github.dewfallapp.core.model.cleanupCutoffs
+import io.github.dewfallapp.core.model.isNightRun
+import io.github.dewfallapp.core.model.nightReference
+import java.io.IOException
+import java.time.LocalDateTime
+import java.time.ZoneId
+import javax.inject.Inject
+import javax.inject.Singleton
+import kotlin.time.Clock
+import kotlin.time.Instant
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+
+/** The phone's time zone now. Tests fix it. */
+internal fun interface CurrentZone {
+    fun now(): ZoneId
+}
+
+/**
+ * [Cleanup] on the `downloads` table and the downloads' folders. The settings, the held video and
+ * the IDs are user data under ADR 0007, so it logs only how many it deleted, and its failures.
+ */
+@Singleton
+internal class RoomCleanup
+@Inject
+constructor(
+    private val settings: CleanupSettingsRepository,
+    private val held: HeldVideo,
+    private val downloadDao: DownloadDao,
+    private val files: DownloadFiles,
+    private val night: CleanupNight,
+    private val clock: Clock,
+    private val zone: CurrentZone,
+    @DownloadFilesDispatcher private val filesDispatcher: CoroutineDispatcher,
+    logger: Logger,
+) : Cleanup {
+    private val log = logger.withTag("Cleanup")
+    private val running = Mutex()
+
+    override suspend fun startNight(runStart: Instant): CleanupRun.Overnight? {
+        val zone = zone.now()
+        val local =
+            LocalDateTime.ofInstant(
+                java.time.Instant.ofEpochMilli(runStart.toEpochMilliseconds()),
+                zone,
+            )
+        if (!isNightRun(local.toLocalTime())) return CleanupRun.Overnight(runStart, night = false)
+        val stored =
+            try {
+                night.read()
+            } catch (error: IOException) {
+                log.warn("Cleanup night not read", error = error)
+                // This run deletes nothing, and its start lets the night's next runs count again.
+                record(runStart)
+                return null
+            }
+        val reference = nightReference(stored, runStart, zone)
+        if (reference.recorded && !record(runStart)) return null
+        return CleanupRun.Overnight(reference.reference, night = true)
+    }
+
+    /** Stores [start] as the night's first night run, and says whether it could. */
+    private suspend fun record(start: Instant): Boolean =
+        try {
+            night.write(start)
+            true
+        } catch (error: IOException) {
+            log.warn("Cleanup night not written", error = error)
+            false
+        }
+
+    override suspend fun runOvernight(night: CleanupRun.Overnight?): Int =
+        if (night == null) 0 else run { cleanupCutoffs(it, night) }
+
+    override suspend fun runRightAway(): Int = run {
+        cleanupCutoffs(it, CleanupRun.RightAway(clock.now()))
+    }
+
+    /**
+     * Reads the settings, takes [cutoffs] from them, and deletes what is due, one run at a time.
+     * Unreadable settings delete nothing.
+     */
+    private suspend fun run(
+        cutoffs: (CleanupSettings) -> CleanupCutoffs,
+    ): Int = running.withLock {
+        val current = settings.settingsForCleanup.first() ?: return@withLock 0
+        val due = cutoffs(current)
+        if (due.none) return@withLock 0
+        val removed =
+            downloadDao.removeForCleanup(
+                watchedBefore = due.watchedBefore,
+                unwatchedBefore = due.unwatchedBefore,
+                held = held.video.value?.value,
+            )
+        if (removed.isEmpty()) return@withLock 0
+        // The rows are gone, so their folders go too, even if the caller is cancelled now. A
+        // folder left behind is deleted by the queue runner's sweep.
+        withContext(NonCancellable + filesDispatcher) {
+            for (row in removed) {
+                files.delete(row.folder)
+            }
+        }
+        log.info("Cleanup deleted downloads", LogField.count("downloads", removed.size))
+        removed.size
+    }
+}
