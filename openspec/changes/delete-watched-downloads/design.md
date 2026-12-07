@@ -74,7 +74,19 @@ RoomCleanup in `:core:data` implements `Cleanup` with `runOvernight(): Int` and 
 
 ### The overnight hook
 
-`overnightRun` gets a `cleanup: Cleanup` and calls it between the check step and the downloads: `runCleanup` logs "Cleanup failed" with the error for any exception but a cancel, which it throws on, and the downloads run either way. OvernightWorker and DownloadWorkerFactory pass it. It runs in every run, not once a period, because it is cheap and a run that frees space helps the downloads after it. The change to OvernightWork.kt is these few lines. Agreed with #61's session on December 7, 2026: in #61's reshaped `overnightRun`, `runCleanup` sits between the check line and `runDownloads`; #61's tries run the whole of `overnightRun` again, so cleanup runs at each try, which is cheap and finds nothing new; a cleanup failure asks for no try; whoever merges second rebases.
+`overnightRun` gets a `cleanup: Cleanup` and calls it between the check step and the downloads: `runCleanup` logs "Cleanup failed" with the error for any exception but a cancel, which it throws on, and the downloads run either way. OvernightWorker and DownloadWorkerFactory pass it. It runs in every run, not once a period, because it is cheap and a run that frees space helps the downloads after it, such as one whose video the player held before. The change to OvernightWork.kt is these few lines. Agreed with #61's session on December 7, 2026: in #61's reshaped `overnightRun`, `runCleanup` sits between the check line and `runDownloads`; #61's tries run the whole of `overnightRun` again, so cleanup runs at each try, which is cheap, and the night's reference below keeps a try from deleting more than the night's first run would have; a cleanup failure asks for no try; whoever merges second rebases.
+
+### The night's reference time
+
+ADR 0012 says WorkManager runs a stopped job again at once in the same period, and a night of many downloads takes many runs; #61 adds tries. Counting each run from its own start would let a run at 00:30 delete a video watched at 21:00 that the 23:00 run kept, against the spec. So the overnight cleanup counts from the period's first cleanup run:
+
+- CleanupNight, in `:core:data`, keeps that run's time in milliseconds in the file `cleanup-night` in noBackupFilesDir, as FileCheckEnded keeps `overnight-check-ended`. It holds no user data.
+- At the start of `runOvernight`, a stored time less than 12 hours old, and not in the future, is the reference. Otherwise the run's own time is, and it is written first. The overnight work's period is 12 hours with no flex, so the next period's first run always comes at least 12 hours after the last one and sets a new reference.
+- The reference is the "now" of every cutoff, and its local time of day decides the night run.
+- A file that can't be read or written makes that run delete nothing and log "Cleanup night not read" or "Cleanup night not written", as the spec's "Cleanup deletes nothing it can't check" asks. The downloads still run.
+- "Right away" doesn't use it: it counts from the moment it runs.
+
+Tests: a second run 90 minutes after the first uses the first's time and keeps a video the first kept; a run 12 hours later sets a new reference; a time in the future is replaced; a failed read or write deletes nothing.
 
 ### The "Right away" watcher
 
@@ -91,7 +103,7 @@ The card follows the "Settings" frames: the section title in the same style as "
 
 ### ADR 0005
 
-A dated note: the four timings and the switch as built, "The next night" as 3 hours in a run between 18:00 and 06:00 local time and 24 hours in any other run, a watched video downloaded again left to the two-week switch, "Right away" running outside the overnight job once the player lets go, the video in the player and a kept video never deleted, nothing deleted while anything can't be read, and the known risk below.
+A dated note: the four timings and the switch as built, "The next night" as 3 hours in a run between 18:00 and 06:00 local time and 24 hours in any other run, a watched video downloaded again left to the two-week switch, a download that was watched by streaming while it ran deleted under "Right away" as soon as it finishes, the night's later runs counting from its first, "Right away" running outside the overnight job once the player lets go, the video in the player and a kept video never deleted, nothing deleted while anything can't be read, and the known risk below.
 
 ## Risks / Trade-offs
 

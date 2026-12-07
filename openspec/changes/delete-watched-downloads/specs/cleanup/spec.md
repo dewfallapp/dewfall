@@ -33,8 +33,8 @@ While "Delete watched videos" is "The next night", an overnight run that starts 
 - **THEN** that run deletes the download
 
 #### Scenario: Charging in the day
-- **WHEN** the user finishes a downloaded video at 08:00, charges the phone on Wi-Fi at 12:00, when the overnight work runs, and plugs it in again at 23:00
-- **THEN** the 12:00 run keeps the download, and the 23:00 run deletes it
+- **WHEN** the user finishes a downloaded video at 08:00, charges the phone on Wi-Fi at 12:00, when the overnight work runs, and plugs it in again at 23:00, so the work's next run starts after midnight
+- **THEN** the 12:00 run keeps the download, and the run after midnight deletes it
 
 #### Scenario: A phone that only charges in the day
 - **WHEN** the user finishes a downloaded video at 10:00 on Monday, and the phone charges on Wi-Fi only at 12:00 on Monday and at 12:00 on Tuesday
@@ -55,6 +55,17 @@ While "Delete watched videos" is "The next night", an overnight run that starts 
 #### Scenario: Marked unwatched again
 - **WHEN** a video was marked watched on Monday, marked unwatched on Tuesday, and the overnight work runs on Wednesday
 - **THEN** the download stays
+
+### Requirement: A night's later runs count from its first run
+The overnight work can run several times in one period, such as after Android stops it or when it tries again. Each of its runs that starts less than 12 hours after the period's first run SHALL use that first run's time, both as the time it counts back from and to decide whether it is a night run.
+
+#### Scenario: Downloads that run past midnight
+- **WHEN** the user finishes a downloaded video at 21:00, plugs the phone in on Wi-Fi at 23:00, when the overnight work runs, and the work runs again at 00:30 and 02:00 that night
+- **THEN** every run that night keeps the download, and the next night's run deletes it
+
+#### Scenario: The next period
+- **WHEN** the overnight work first ran at 23:00 on Monday, and runs next at 23:00 on Tuesday
+- **THEN** Tuesday's run counts from 23:00 on Tuesday
 
 ### Requirement: Watched videos can be deleted after a week
 While "Delete watched videos" is "After a week", the app's overnight work SHALL delete the finished download of a watched video in its first run that starts at least 7 days after the video was marked watched.
