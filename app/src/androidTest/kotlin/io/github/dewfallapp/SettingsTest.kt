@@ -137,10 +137,10 @@ class SettingsTest {
             .performScrollTo()
             .performClick()
         waitFor(hasText(afterAWeek) and isSelectable() and isSelected())
-        assertEquals(
-            CleanupSettings(WatchedCleanup.AFTER_A_WEEK, clearUnwatched = true),
-            runBlocking { cleanup.settings.first() },
-        )
+        // The two writes finish in the app-wide scope, maybe after the screen shows them.
+        val chosen = CleanupSettings(WatchedCleanup.AFTER_A_WEEK, clearUnwatched = true)
+        compose.waitUntil(SCREEN_TIMEOUT_MS) { runBlocking { cleanup.settings.first() } == chosen }
+        assertEquals(chosen, runBlocking { cleanup.settings.first() })
 
         compose.activityRule.scenario.recreate()
 
