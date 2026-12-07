@@ -10,6 +10,7 @@ import io.github.dewfallapp.core.download.DownloadsAfterStop
 import io.github.dewfallapp.core.download.FIRST_WORK_JOB_ID
 import io.github.dewfallapp.core.download.LAST_WORK_JOB_ID
 import io.github.dewfallapp.core.download.OvernightSchedule
+import io.github.dewfallapp.core.download.SpaceWaitNotice
 import javax.inject.Inject
 
 /**
@@ -17,8 +18,9 @@ import javax.inject.Inject
  * WorkManager its configuration, so WorkManager starts on demand with the download worker's
  * factory, and at the process's start it checks whether the user stopped the app while a download
  * ran, so the downloads pause, schedules the overnight work, keeping a schedule that exists, and
- * starts "Right away" cleanup, which acts only while that choice is set. See ADR 0005, ADR 0010 and
- * ADR 0012.
+ * starts "Right away" cleanup, which acts only while that choice is set, and starts following the
+ * wait for space, whose notification any process start may post or take away. See ADR 0005, ADR
+ * 0010, ADR 0012 and docs/architecture.md#the-wait-for-space.
  */
 @HiltAndroidApp
 class DewfallApplication : Application(), Configuration.Provider {
@@ -26,6 +28,7 @@ class DewfallApplication : Application(), Configuration.Provider {
     @Inject internal lateinit var downloadsAfterStop: DownloadsAfterStop
     @Inject internal lateinit var overnightSchedule: OvernightSchedule
     @Inject internal lateinit var rightAwayCleanup: RightAwayCleanup
+    @Inject internal lateinit var spaceWaitNotice: SpaceWaitNotice
 
     override val workManagerConfiguration: Configuration
         get() = downloadWorkConfiguration(workerFactory)
@@ -35,6 +38,7 @@ class DewfallApplication : Application(), Configuration.Provider {
         downloadsAfterStop.check()
         overnightSchedule.schedule()
         rightAwayCleanup.start()
+        spaceWaitNotice.start()
     }
 }
 

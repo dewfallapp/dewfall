@@ -18,7 +18,7 @@ import kotlinx.coroutines.Dispatchers
  * WorkManager worker below, with the backup jobs beside the user-initiated job. See ADR 0010. It
  * also binds how the overnight work is enqueued, which ADR 0012 describes, and the request that the
  * check saves a subscribed channel's picture with, which shares the thumbnail saver's
- * ImageFileFetch.
+ * ImageFileFetch, and how the wait for space's notification posts.
  */
 @Module
 @InstallIn(SingletonComponent::class)
@@ -42,6 +42,11 @@ internal interface DownloadEngineModule {
     @Binds fun bindWorkJobs(jobs: JobSchedulerWorkJobs): WorkJobs
 
     @Binds fun bindPeriodicEnqueue(enqueue: WorkManagerPeriodicEnqueue): PeriodicEnqueue
+
+    @Binds
+    fun bindSpaceWaitNotifications(
+        notifications: AndroidSpaceWaitNotifications,
+    ): SpaceWaitNotifications
 
     companion object {
         @Provides

@@ -124,13 +124,13 @@ class AppNavigationTest {
         navigation.openVideo(VIDEO)
         navigation.select(Destination.INBOX)
 
-        navigation.showFirstScreen(Destination.SETTINGS)
+        navigation.select(Destination.SETTINGS, firstScreen = true)
         assertEquals(Destination.SETTINGS, navigation.selected)
         assertEquals(listOf<NavKey>(InboxKey, SettingsKey), shown())
         assertTrue(navigation.showsNavigationBar())
 
         navigation.select(Destination.INBOX)
-        navigation.showFirstScreen(Destination.DOWNLOADS)
+        navigation.select(Destination.DOWNLOADS, firstScreen = true)
         assertEquals(Destination.DOWNLOADS, navigation.selected)
         assertEquals(listOf<NavKey>(InboxKey, DownloadsKey), shown())
         assertTrue(navigation.showsNavigationBar())

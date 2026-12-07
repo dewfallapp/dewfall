@@ -1,0 +1,209 @@
+package io.github.dewfallapp.core.download
+
+import io.github.dewfallapp.core.data.download.SpaceWaitRecord
+import io.github.dewfallapp.core.data.download.SpaceWaitState
+import io.github.dewfallapp.core.logging.LogLevel
+import io.github.dewfallapp.core.logging.LogWriter
+import io.github.dewfallapp.core.logging.Logger
+import io.github.dewfallapp.core.model.SpaceRoom
+import io.github.dewfallapp.core.model.SpaceWait
+import io.github.dewfallapp.core.model.StorageLimit
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+
+private val THREE = SpaceWait(videos = 3, SpaceRoom.AtLimit(StorageLimit.GB_10))
+private val FOUR = SpaceWait(videos = 4, SpaceRoom.AtLimit(StorageLimit.GB_10))
+
+private val NO_WAIT = SpaceWaitState(exists = false, holds = false, notified = false, wait = null)
+
+private fun holding(wait: SpaceWait, notified: Boolean = false) =
+    SpaceWaitState(exists = true, holds = true, notified = notified, wait = wait)
+
+/**
+ * A record of the wait for space that answers from [state], as the database would: marking it
+ * notified sets [SpaceWaitState.notified], and ending a wait that no longer holds deletes its row.
+ * A test can make its next [failedReads] collections throw.
+ */
+private class FakeRecord(initial: SpaceWaitState) : SpaceWaitRecord {
+    val state = MutableStateFlow(initial)
+    val writes = mutableListOf<String>()
+    var failedReads = 0
+    var failedMarks = 0
+
+    // Each collection reads again, as Room's Flows do.
+    override fun state(): Flow<SpaceWaitState> = flow {
+        if (failedReads > 0) {
+            failedReads--
+            throw IllegalStateException("The database can't be read")
+        }
+        emitAll(state)
+    }
+
+    override suspend fun markNotified() {
+        writes += "markNotified"
+        if (failedMarks > 0) {
+            failedMarks--
+            throw IllegalStateException("The database can't be written")
+        }
+        state.update { it.copy(notified = true) }
+    }
+
+    override suspend fun endIfOver() {
+        writes += "endIfOver"
+        state.update { if (it.exists && !it.holds) NO_WAIT else it }
+    }
+}
+
+/** Records the posts and cancels. A test can make a post throw, as a refused one may. */
+private class FakeNotifications : SpaceWaitNotifications {
+    val changes = mutableListOf<String>()
+    var failPosts = false
+
+    override fun post(wait: SpaceWait) {
+        changes += "post ${wait.videos}"
+        check(!failPosts) { "Android refused the notification" }
+    }
+
+    override fun cancel() {
+        changes += "cancel"
+    }
+}
+
+// UnconfinedTestDispatcher, advanceTimeBy and runCurrent are still marked experimental.
+@OptIn(ExperimentalCoroutinesApi::class)
+class SpaceWaitNoticeTest {
+    private val notifications = FakeNotifications()
+    private val lines = mutableListOf<String>()
+    // Each line's first line: the message, without the error's summary under it.
+    private val logger =
+        Logger(LogWriter { _, _, text -> lines += text.lineSequence().first() }, LogLevel.DEBUG)
+
+    private fun TestScope.notice(record: FakeRecord) =
+        SpaceWaitNotice(record, notifications, backgroundScope, logger).also { it.start() }
+
+    @Test
+    fun `a wait posts its notification once and records it`() =
+        runTest(UnconfinedTestDispatcher()) {
+            val record = FakeRecord(NO_WAIT)
+            notice(record)
+
+            record.state.value = holding(THREE)
+            runCurrent()
+
+            assertEquals(listOf("cancel", "post 3"), notifications.changes)
+            assertEquals(listOf("markNotified"), record.writes)
+            assertTrue(record.state.value.notified)
+        }
+
+    @Test
+    fun `a wait already notified posts nothing in a new process`() =
+        runTest(UnconfinedTestDispatcher()) {
+            val record = FakeRecord(holding(THREE, notified = true))
+            notice(record)
+            runCurrent()
+
+            assertEquals(emptyList(), notifications.changes)
+            assertEquals(emptyList(), record.writes)
+        }
+
+    @Test
+    fun `a try that keeps the wait, or a video that joins it, posts nothing again`() =
+        runTest(UnconfinedTestDispatcher()) {
+            val record = FakeRecord(holding(THREE))
+            notice(record)
+
+            record.state.value = holding(FOUR, notified = true)
+            runCurrent()
+
+            assertEquals(listOf("post 3"), notifications.changes)
+            assertEquals(listOf("markNotified"), record.writes)
+        }
+
+    @Test
+    fun `a wait that stops holding is ended and its notification goes`() =
+        runTest(UnconfinedTestDispatcher()) {
+            val record = FakeRecord(holding(THREE, notified = true))
+            notice(record)
+
+            record.state.value =
+                SpaceWaitState(exists = true, holds = false, notified = true, wait = null)
+            runCurrent()
+
+            assertEquals(listOf("cancel", "cancel"), notifications.changes)
+            assertEquals(listOf("endIfOver"), record.writes)
+            assertEquals(NO_WAIT, record.state.value)
+        }
+
+    @Test
+    fun `a wait that ended elsewhere takes the notification away`() =
+        runTest(UnconfinedTestDispatcher()) {
+            val record = FakeRecord(holding(THREE, notified = true))
+            notice(record)
+
+            record.state.value = NO_WAIT
+            runCurrent()
+
+            assertEquals(listOf("cancel"), notifications.changes)
+            assertEquals(emptyList(), record.writes)
+        }
+
+    @Test
+    fun `a post that throws is logged and still recorded, as a dropped one is`() =
+        runTest(UnconfinedTestDispatcher()) {
+            notifications.failPosts = true
+            val record = FakeRecord(holding(THREE))
+            notice(record)
+            runCurrent()
+
+            assertEquals(listOf("post 3"), notifications.changes)
+            assertEquals(listOf("markNotified"), record.writes)
+            assertEquals(listOf("Wait for space notification not changed"), lines)
+        }
+
+    @Test
+    fun `a read that throws is logged, and read again after 30 seconds`() =
+        runTest(UnconfinedTestDispatcher()) {
+            val record = FakeRecord(holding(THREE)).apply { failedReads = 1 }
+            notice(record)
+            runCurrent()
+
+            assertEquals(listOf("Wait for space not followed, read again later"), lines)
+            assertEquals(emptyList(), notifications.changes)
+
+            advanceTimeBy(READ_AGAIN)
+            runCurrent()
+
+            assertEquals(listOf("post 3"), notifications.changes)
+            assertEquals(listOf("markNotified"), record.writes)
+        }
+
+    @Test
+    fun `a record that fails is tried again without posting again`() =
+        runTest(UnconfinedTestDispatcher()) {
+            val record = FakeRecord(holding(THREE)).apply { failedMarks = 1 }
+            notice(record)
+            runCurrent()
+
+            assertEquals(listOf("post 3"), notifications.changes)
+            assertEquals(listOf("Wait for space not followed, read again later"), lines)
+
+            advanceTimeBy(READ_AGAIN)
+            runCurrent()
+
+            assertEquals(listOf("post 3"), notifications.changes)
+            assertEquals(listOf("markNotified", "markNotified"), record.writes)
+            assertTrue(record.state.value.notified)
+        }
+}

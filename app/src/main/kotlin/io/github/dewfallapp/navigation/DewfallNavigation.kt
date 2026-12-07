@@ -21,9 +21,12 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -94,9 +97,17 @@ private const val SHOWS_NAVIGATION_BAR = "io.github.dewfallapp.navigation.showsN
  * their last heights stay, so a screen that leaves for the video screen keeps its size, and a list
  * at its end keeps its place (#241). The Box behind them draws the theme's surface color, so the
  * strip a screen keeps for them during a transition matches the screens.
+ *
+ * [opening] is a destination that an intent to MainActivity asked for, such as the wait for space's
+ * notification's "Raise limit". It shows at its first screen, and then [onOpen] runs, so the caller
+ * forgets it.
  */
 @Composable
-internal fun DewfallNavigation(modifier: Modifier = Modifier) {
+internal fun DewfallNavigation(
+    modifier: Modifier = Modifier,
+    opening: Destination? = null,
+    onOpen: () -> Unit = {},
+) {
     val inboxStack = rememberNavBackStack(InboxKey)
     val channelsStack = rememberNavBackStack(ChannelsKey)
     val downloadsStack = rememberNavBackStack(DownloadsKey)
@@ -106,6 +117,15 @@ internal fun DewfallNavigation(modifier: Modifier = Modifier) {
         remember(inboxStack, channelsStack, downloadsStack, settingsStack, selection) {
             AppNavigation(inboxStack, channelsStack, downloadsStack, settingsStack, selection)
         }
+    // A destination that an intent asked for shows at its first screen, as the inbox's storage
+    // banner opens it.
+    val currentOnOpen by rememberUpdatedState(onOpen)
+    LaunchedEffect(opening) {
+        if (opening != null) {
+            navigation.select(opening, firstScreen = true)
+            currentOnOpen()
+        }
+    }
     // The last measured heights of the mini player's box and of the navigation bar, which the
     // screens keep at their bottom.
     val miniPlayerHeight = remember { mutableStateOf(0.dp) }
@@ -285,6 +305,19 @@ private val Destination.filledGlyph: Int
             Destination.SETTINGS -> DesignR.drawable.ic_settings_filled
         }
 
+/** The inbox's screen, with its actions on the back stacks. */
+@Composable
+private fun InboxEntry(navigation: AppNavigation) {
+    Inbox(
+        onOpenVideo = { videoId -> navigation.openVideo(videoId) },
+        onOpenChannel = { channelId -> navigation.openChannel(InboxKey, channelId) },
+        onOpenSearch = { navigation.openSearch(InboxKey) },
+        onImportFromTakeout = { navigation.openTakeoutImport(InboxKey) },
+        onRaiseLimit = { navigation.select(Destination.SETTINGS, firstScreen = true) },
+        onManageDownloads = { navigation.select(Destination.DOWNLOADS, firstScreen = true) },
+    )
+}
+
 /**
  * The screens on the back stacks, and the actions that move between them. Only :app sees Navigation
  * 3, so each screen gets plain actions. The video screen's entry fills the window, and the entries
@@ -292,16 +325,7 @@ private val Destination.filledGlyph: Int
  * docs/architecture.md#navigation.
  */
 private fun EntryProviderScope<NavKey>.screens(navigation: AppNavigation) {
-    entry<InboxKey>(metadata = mapOf(SHOWS_NAVIGATION_BAR to true)) {
-        Inbox(
-            onOpenVideo = { videoId -> navigation.openVideo(videoId) },
-            onOpenChannel = { channelId -> navigation.openChannel(InboxKey, channelId) },
-            onOpenSearch = { navigation.openSearch(InboxKey) },
-            onImportFromTakeout = { navigation.openTakeoutImport(InboxKey) },
-            onRaiseLimit = { navigation.showFirstScreen(Destination.SETTINGS) },
-            onManageDownloads = { navigation.showFirstScreen(Destination.DOWNLOADS) },
-        )
-    }
+    entry<InboxKey>(metadata = mapOf(SHOWS_NAVIGATION_BAR to true)) { InboxEntry(navigation) }
     entry<ChannelsKey>(metadata = mapOf(SHOWS_NAVIGATION_BAR to true)) {
         Channels(
             onOpenChannel = { channelId -> navigation.openChannel(ChannelsKey, channelId) },
