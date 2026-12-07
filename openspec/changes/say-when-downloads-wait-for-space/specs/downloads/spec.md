@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: The app says when its own downloads wait for space
-When a download that the app started by itself stops to wait for space, as "The storage limit stops the app's own downloads" says, the app's own downloads SHALL wait for space until one of these happens: one of the app's own downloads finishes; the download that waits is paused, cancelled or removed, or fails; the user chooses a storage limit in Settings; or a download is cancelled or removed, by the user or by the app's cleanup, which frees room. The app's later tries of its downloads, the same night or on a later night, SHALL NOT end the wait or begin a new one while they find no room. While they wait for space, each download that the app queued by itself and that waits SHALL say "Waiting for space" with the `pause_circle` glyph instead of "Waiting to download", the inbox SHALL show its storage banner, as the inbox spec says, and the app SHALL post the notification that "A notification says when the app's own downloads wait for space" describes. A download that the user asked for SHALL never say "Waiting for space". The app SHALL keep on the phone only when the wait began, with that download, and SHALL NOT log it.
+When a download that the app started by itself stops to wait for space, as "The storage limit stops the app's own downloads" says, the app's own downloads SHALL wait for space until one of these happens: the download that waits writes new bytes, or one of the app's own downloads finishes; the download that waits is paused, cancelled or removed, or fails; the user chooses a storage limit in Settings; or a download is cancelled or removed, by the user or by the app's cleanup, which frees room. The app's later tries of its downloads, the same night or on a later night, SHALL NOT end the wait or begin a new one while they find no room. While they wait for space, each download that the app queued by itself and that waits SHALL say "Waiting for space" with the `pause_circle` glyph instead of "Waiting to download", the inbox SHALL show its storage banner, as the inbox spec says, and the app SHALL post the notification that "A notification says when the app's own downloads wait for space" describes. A download that the user asked for SHALL never say "Waiting for space". The app SHALL keep on the phone only when the wait began, with that download, and SHALL NOT log it.
 
 #### Scenario: At the limit overnight
 - **WHEN** the limit is 10 GB, downloads take 10.2 GB, and the app's overnight run meets the first of its 3 queued videos
@@ -29,7 +29,7 @@ When a download that the app started by itself stops to wait for space, as "The 
 
 #### Scenario: A try that finds room
 - **WHEN** the app's downloads wait for space because the space couldn't be read, and a later try can read it and finds room
-- **THEN** that download runs, and once it finishes, the app's other waiting downloads say "Waiting to download", the banner goes and the notification goes
+- **THEN** that download runs, and once it writes its first new bytes, the app's other waiting downloads say "Waiting to download", the banner goes and the notification goes
 
 #### Scenario: The user's own download
 - **WHEN** the app's downloads wait for space and the user taps "Download" on another video

@@ -26,7 +26,7 @@
 
 ### The record: `space_wait_at` on the download's row
 
-`downloads` gets a nullable column, `space_wait_at` (an Instant, as `updated_at` is). DownloadQueue gets `waitForSpace(videoId, tries)`, which does what `backToWaiting` does and also sets `space_wait_at` to now when it is null, `COALESCE(space_wait_at, :now)`, in one UPDATE, so a later try that waits again keeps the time the wait began. `DownloadOutcomes.waitForSpace` calls it instead of `backToWaiting`. That is the only line that changes in `:core:download`'s run code.
+`downloads` gets two nullable columns: `space_wait_at`, when the wait began (an Instant, as `updated_at` is), and `space_wait_bytes`, the row's `downloaded_bytes` when it last waited. DownloadQueue gets `waitForSpace(videoId, tries)`, which does what `backToWaiting` does, in one UPDATE that also sets `space_wait_bytes` to the row's `downloaded_bytes`, and `space_wait_at` to now only when it is null or the row's bytes grew past `space_wait_bytes`. SQLite's SET reads the old values, so the comparison sees the bytes from before this wait. So a later try that waits again without writing keeps the time the wait began, and a wait after new bytes is a new wait. `DownloadOutcomes.waitForSpace` calls it instead of `backToWaiting`. That is the only line that changes in `:core:download`'s run code.
 
 Three writes clear every row's `space_wait_at`, through one DAO query, `clearSpaceWaits()`, which takes no parameters:
 
@@ -34,7 +34,7 @@ Three writes clear every row's `space_wait_at`, through one DAO query, `clearSpa
 - `DownloadDao.remove`, in its transaction, when it removed a row: a cancel or a removal frees room. #64's `removeForCleanup` calls the same `clearSpaceWaits()` in its transaction when it deleted a row, as agreed with #64's session on December 7, 2026: whichever pull request merges second adds that call.
 - A limit chosen in Settings: `StorageLimitRepository.set` clears them after a write that succeeded.
 
-The app's own downloads **wait for space** while some row with `space_wait_at` set is `by_app` and WAITING or DOWNLOADING. So a pause, a cancel, a removal or a failure of that row ends the wait without its own write, and so does the row becoming the user's on Resume, which sets `by_app` to false.
+The app's own downloads **wait for space** while some row with `space_wait_at` set is `by_app`, WAITING or DOWNLOADING, and holds no more bytes than `space_wait_bytes`. A try that finds room ends the wait with its first progress write, which VideoDownloader already makes, so the wait needs no write of its own there. So a pause, a cancel, a removal or a failure of that row ends the wait without its own write, and so does the row becoming the user's on Resume, which sets `by_app` to false.
 
 A claim doesn't clear the marks. #61 (retry-overnight-work) runs the overnight work again after 15 minutes, 30 minutes, 1, 2 and 4 hours while an app download waits, and each try claims the newest waiting row, which reaches the same budget check within milliseconds. Counting DOWNLOADING keeps the wait through the claim, and COALESCE keeps its time, so a try that finds no room changes nothing that the rows, the banner or the notification show. Agreed with #61's session on December 7, 2026.
 
@@ -42,11 +42,11 @@ A claim doesn't clear the marks. #61 (retry-overnight-work) runs the overnight w
 - **Why a time, not a boolean:** the notification posts once per wait, and the time tells a new wait from one it already posted (below).
 - **Why clear on these writes instead of comparing the limit and the space live:** a live rule would have to copy the engine's budget, which counts a download's files on disk, its known rest and its thumbnail, and would drift from it. The record says only what happened. The clears cover the ways room comes back, and a later try either downloads or keeps the wait.
 - **Why every row's mark:** a later night may claim a newer video first, which fits and finishes, and the old mark must not keep the banner up after that. Its `finish` clears every mark, and if the older row then waits again, that is a new wait.
-- **Why not clear when a file starts:** that point is inside VideoDownloader, which #61 and #318 change. `finish` is a queue write. The cost is below, under Risks.
+- **Why the bytes, not a write when a file starts:** that point is inside VideoDownloader, which #61 and #318 change. The progress writes that a started file makes already raise `downloaded_bytes`, so comparing them with `space_wait_bytes` ends the wait there with no new write. The coordinating session suggested it with answer 7.
 
 ### What the screens read
 
-`:core:model` gets `SpaceWait(videos: Int, room: SpaceRoom, since: Instant)`, with `SpaceRoom` one of `AT_LIMIT`, `BELOW_LIMIT` and `UNREADABLE`, and the limit for the first two. `DownloadsRepository.spaceWait(): Flow<SpaceWait?>` combines three reads: a DAO query for the count of WAITING or DOWNLOADING `by_app` rows and the latest `space_wait_at` among them, null when no such row has one; `bytesInUse()`, caught as unreadable; and `StorageLimitRepository.limitForDownloads`, whose null is unreadable. `videos` counts every waiting row of the app's, since the run stops at the first.
+`:core:model` gets `SpaceWait(videos: Int, room: SpaceRoom, since: Instant)`, with `SpaceRoom` one of `AT_LIMIT`, `BELOW_LIMIT` and `UNREADABLE`, and the limit for the first two. `DownloadsRepository.spaceWait(): Flow<SpaceWait?>` combines three reads: a DAO query for the count of WAITING or DOWNLOADING `by_app` rows and the latest `space_wait_at` among the rows whose wait holds, null when none; `bytesInUse()`, caught as unreadable; and `StorageLimitRepository.limitForDownloads`, whose null is unreadable. `videos` counts every waiting row of the app's, since the run stops at the first.
 
 `DownloadStatus.Waiting` gets `forSpace: Boolean = false`, true for a WAITING `by_app` row while the wait holds. RoomDownloadsRepository's `statuses()` and `downloads()` compute it from the whole list they already read, and `status(videoId)` from a second small query, so every reader agrees.
 
@@ -90,7 +90,8 @@ It uses DownloadNotifications' channel, its own ID, 2002, the `pause_circle` gly
 
 - [The count in a posted notification can go stale, such as when a waiting video leaves the inbox] → Its words are those of the moment the wait began, and the inbox's banner, which follows the queue, has the count now. Removing or cancelling ends the wait and takes the notification away.
 - [A wait recorded while the space couldn't be read keeps "near your limit" words once the space reads again below the limit] → It lasts until the next night's run, or until the user changes the limit or removes a download. It is rare, and the words still say the downloads wait.
-- [A try that finds room, such as after the space can be read again, downloads while the banner and the notification still say the downloads are paused, until that download finishes] → Room comes back without a user action only that way, or when a video that left the inbox takes its unfinished download's bytes with it, which is rare. The row itself says "Downloading". Ending the wait when a file starts would need a write inside VideoDownloader.
+- [A try that finds room still shows "Downloads paused" from its claim until its first progress write, a links call and up to about a second of writing] → Short, and the row itself says "Downloading".
+- [A waiting download whose formats change starts its files again from 0 bytes, so the wait holds until it passes its old bytes] → The formats change only when YouTube no longer offers them, which is rare, and its `finish` ends the wait in any case.
 - [Room runs the space wait query again after every write to `downloads`, progress writes included, in a process-long collector] → The query is one indexed count, the Flow is distinct until changed, and the notice does nothing unless the wait changes.
 - [#61, #318 and #64 touch `:core:download` and the DAOs in parallel] → The run code changes by one call, and the DAO changes are a new query and additions to `finish` and `remove`. `claimNextForApp` doesn't change. The coordinating session told their sessions, and #64 and #61 agreed the seams.
 
