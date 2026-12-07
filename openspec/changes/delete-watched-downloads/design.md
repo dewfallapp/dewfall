@@ -27,7 +27,7 @@
 
 ### The model
 
-`:core:model` gets `WatchedCleanup`, an enum of NEXT_NIGHT, RIGHT_AWAY, AFTER_A_WEEK and NEVER in the order the card shows, with `DEFAULT = NEXT_NIGHT`, and `CleanupSettings(watched: WatchedCleanup, clearUnwatched: Boolean)` with `DEFAULT = CleanupSettings(NEXT_NIGHT, false)`. A pure function in `:core:model`, `cleanupCutoffs(settings, now, nightRun: Boolean, overnight: Boolean)`, returns the two cutoffs the query takes. `isNightRun(localTime)`, another pure function, says whether a run's local time of day is at or after 18:00 and before 06:00. RoomCleanup computes it at the start of each run from the clock and the phone's time zone at that moment (`ZoneId.systemDefault()` through an injected provider, so tests fix it; java.time is in Android since API 26):
+`:core:model` gets `WatchedCleanup`, an enum of NEXT_NIGHT, RIGHT_AWAY, AFTER_A_WEEK and NEVER in the order the card shows, with `DEFAULT = NEXT_NIGHT`, and `CleanupSettings(watched: WatchedCleanup, clearUnwatched: Boolean)` with `DEFAULT = CleanupSettings(NEXT_NIGHT, false)`. A pure function in `:core:model`, `cleanupCutoffs(settings, now, nightRun: Boolean, overnight: Boolean)`, returns the two cutoffs the query takes. `isNightRun(localTime)`, another pure function, says whether a run's local time of day is at or after 18:00 and before 06:00. RoomCleanup computes it at the start of each run from the clock and the phone's time zone at that moment (`ZoneId.systemDefault()` through an injected provider, so tests fix it; Animal Sniffer checks `:core:model`'s java.time calls against minSdk 29):
 
 | Setting | Overnight run | Right-away watcher |
 |---|---|---|
@@ -78,15 +78,16 @@ RoomCleanup in `:core:data` implements `Cleanup` with `runOvernight(): Int` and 
 
 ### The night's reference time
 
-ADR 0012 says WorkManager runs a stopped job again at once in the same period, and a night of many downloads takes many runs; #61 adds tries. Counting each run from its own start would let a run at 00:30 delete a video watched at 21:00 that the 23:00 run kept, against the spec. So the overnight cleanup counts from the period's first cleanup run:
+ADR 0012 says WorkManager runs a stopped job again at once in the same period, and a night of many downloads takes many runs; #61 adds tries. Counting each run from its own start would let a run at 00:30 delete a video watched at 21:00 that the 23:00 run kept. Counting from the period's first run instead would let a daytime run stopped at 12:30 make the 23:00 run a day run, keeping a video watched at 15:00 (the fourth plan check). So the reference follows the night window, not the period:
 
-- CleanupNight, in `:core:data`, keeps that run's time in milliseconds in the file `cleanup-night` in noBackupFilesDir, as FileCheckEnded keeps `overnight-check-ended`. It holds no user data.
-- At the start of `runOvernight`, a stored time less than 12 hours old, and not in the future, is the reference. Otherwise the run's own time is, and it is written first. The overnight work's period is 12 hours with no flex, so the next period's first run always comes at least 12 hours after the last one and sets a new reference.
-- The reference is the "now" of every cutoff, and its local time of day decides the night run.
-- A file that can't be read or written makes that run delete nothing and log "Cleanup night not read" or "Cleanup night not written", as the spec's "Cleanup deletes nothing it can't check" asks. The downloads still run.
+- A run's own local time decides whether it is a night run: at or after 18:00 and before 06:00, in the phone's time zone at the run.
+- A day run counts back from its own start, with 24 hours, and doesn't touch the file.
+- A night run belongs to the night that starts at 18:00 on the local date of (its start − 18 h), the night's key. CleanupNight, in `:core:data`, keeps the start of the night's first night run in milliseconds in the file `cleanup-night` in noBackupFilesDir, as FileCheckEnded keeps `overnight-check-ended`. It holds no user data. A stored time with the same key, not after the run's start, is the reference; otherwise the run's own start is, and it is written before anything is deleted.
+- The reference is the "now" of every cutoff of that run: 3 hours for "The next night", 7 days, and 14 days.
+- A file that can't be read or written makes that night run delete nothing and log "Cleanup night not read" or "Cleanup night not written", as the spec's "Cleanup deletes nothing it can't check" asks. The downloads still run.
 - "Right away" doesn't use it: it counts from the moment it runs.
 
-Tests: a second run 90 minutes after the first uses the first's time and keeps a video the first kept; a run 12 hours later sets a new reference; a time in the future is replaced; a failed read or write deletes nothing.
+The key and the reference are pure functions in `:core:model` (`nightKey`, `nightReference(stored, start, zone)`), with JVM tests: a second night run at 00:30 and at 05:59 uses the 23:00 start and keeps a video the first kept; a night run the next evening sets a new reference; a day run uses its own time and leaves the file; the daytime run stopped at 12:30 then a 23:00 run that deletes a video watched at 15:00; a stored time after the run's start is replaced; and a time zone change, which only changes the key's local date. RoomCleanup's tests check that a failed read or write deletes nothing.
 
 ### The "Right away" watcher
 
@@ -109,6 +110,8 @@ A dated note: the four timings and the switch as built, "The next night" as 3 ho
 
 - **A damaged settings file means the defaults.** ADR 0013's corruption handler replaces a file it can't parse with empty settings, so a user who chose "Never" would get "The next night" again, and watched downloads would go the next night. Kept videos stay. The risk is rare, and a separate handler for cleanup would need a second store. The approval question names it.
 - **"Right away" waits for the mini player.** A minimized video that is never closed keeps its file until another video opens or the app's process ends. That is the cost of never breaking playback.
+- **The service ending under a paused mini player.** HeldVideo turns null when PlaybackService is destroyed. If Android destroys the service while the mini player still shows a paused video, "Right away" deletes the download, and play then streams. The hand check pauses a video in the mini player and leaves the app in the background for 10 minutes to see whether that happens, and the pull request records the answer.
+- **A video opened and closed before any save.** The two-week rule counts "opened" from `watch_state.updated_at`. The hand check opens a downloaded video for a few seconds and closes it, and checks that it has a watch state; if it has none, the pull request says so and a follow-up issue is drafted.
 - **The player's first moment.** Between PlaybackService finding a download's files and `itemChanged`, the video isn't held yet, so a cleanup that runs in that moment can delete the files the player is about to open. The outcome is the existing one of docs/architecture.md's "Downloaded files that go away": "This video stopped playing.", and "Try again" streams. The window is a few milliseconds, and only a video already due for deletion can fall in it.
 - **A stored value this version doesn't know**, which only a downgrade can leave: the screen shows "The next night" marked, while cleanup counts it as unreadable and deletes nothing until the user chooses again.
 - **A clock that jumps** forward deletes sooner, and backward later. Times in the future count as not yet due.

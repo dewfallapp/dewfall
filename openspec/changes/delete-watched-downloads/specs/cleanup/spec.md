@@ -57,15 +57,19 @@ While "Delete watched videos" is "The next night", an overnight run that starts 
 - **THEN** the download stays
 
 ### Requirement: A night's later runs count from its first run
-The overnight work can run several times in one period, such as after Android stops it or when it tries again. Each of its runs that starts less than 12 hours after the period's first run SHALL use that first run's time, both as the time it counts back from and to decide whether it is a night run.
+The overnight work can run several times in one night, such as after Android stops it or when it tries again. A night run SHALL count back from the start of the first night run of the same night, from 18:00 to 06:00 phone-local time. A run at any other hour SHALL count back from its own start.
 
 #### Scenario: Downloads that run past midnight
 - **WHEN** the user finishes a downloaded video at 21:00, plugs the phone in on Wi-Fi at 23:00, when the overnight work runs, and the work runs again at 00:30 and 02:00 that night
 - **THEN** every run that night keeps the download, and the next night's run deletes it
 
-#### Scenario: The next period
+#### Scenario: The next night
 - **WHEN** the overnight work first ran at 23:00 on Monday, and runs next at 23:00 on Tuesday
 - **THEN** Tuesday's run counts from 23:00 on Tuesday
+
+#### Scenario: A daytime run that was stopped
+- **WHEN** the phone charges on Wi-Fi at 12:00, the overnight work runs and is stopped when the phone is unplugged at 12:30, the user finishes a downloaded video at 15:00, and plugs the phone in on Wi-Fi at 23:00, when the work runs again
+- **THEN** the 23:00 run counts as a night run from 23:00, and deletes the download
 
 ### Requirement: Watched videos can be deleted after a week
 While "Delete watched videos" is "After a week", the app's overnight work SHALL delete the finished download of a watched video in its first run that starts at least 7 days after the video was marked watched.
