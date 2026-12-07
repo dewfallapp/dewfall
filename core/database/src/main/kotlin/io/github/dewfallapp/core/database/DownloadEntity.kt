@@ -81,6 +81,11 @@ data class DownloadEntity(
      * again after a failure, makes it the user's. See the background-sync spec.
      */
     @ColumnInfo(name = "by_app", defaultValue = "0") val byApp: Boolean = false,
+    /**
+     * The bytes that the row held when it met the limit during the wait for space, or null when it
+     * didn't. More bytes than these end the wait, since its file started. See [SpaceWaitEntity].
+     */
+    @ColumnInfo(name = "space_wait_bytes") val spaceWaitBytes: Long? = null,
 )
 
 /**

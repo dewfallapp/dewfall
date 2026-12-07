@@ -23,6 +23,7 @@ const val DATABASE_NAME = "dewfall.db"
             DownloadEntity::class,
             KeptVideoEntity::class,
             DownloadHistoryEntity::class,
+            SpaceWaitEntity::class,
         ],
     version = 1,
     exportSchema = true,

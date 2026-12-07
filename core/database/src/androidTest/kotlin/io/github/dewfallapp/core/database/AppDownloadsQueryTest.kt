@@ -6,6 +6,7 @@ import io.github.dewfallapp.core.model.VideoKind
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.days
@@ -232,6 +233,28 @@ class AppDownloadsQueryTest {
         // Their history stays, so the app never queues them again.
         channels.subscribe(channel(id = CHANNEL_B, subscribedAt = WEDNESDAY))
         assertEquals(emptyList(), candidates())
+    }
+
+    @Test
+    fun aRowThatLeftTheInboxWithBytesEndsTheWaitForSpace() = runTest {
+        channels.subscribe(channel(subscribedAt = MONDAY))
+        val a = (1..3).map { video(videoId(it), publishedAt = TUESDAY + it.hours) }
+        videos.saveChannelUploads(details(), listed(TUESDAY, *a.toTypedArray()))
+        assertEquals(3, queueForApp(TUESDAY))
+        // 3 runs, meets the limit with 100 bytes and waits; 1 waits with none.
+        app.markAppDownloading(videoId(3), WEDNESDAY)
+        queue.setProgress(videoId(3), 100, WEDNESDAY)
+        queue.waitForSpace(videoId(3), youtubeTries = 0, WEDNESDAY)
+
+        // 1, which holds no bytes, leaves the inbox: the wait goes on.
+        watch.markWatched(videoId(1), WEDNESDAY)
+        assertEquals(1, app.removeLeftInbox(VideoKind.VIDEO))
+        assertTrue(downloads.spaceWait().first().holds)
+
+        // 3, which holds bytes, leaves it: the wait ends.
+        watch.markWatched(videoId(3), WEDNESDAY)
+        assertEquals(1, app.removeLeftInbox(VideoKind.VIDEO))
+        assertFalse(downloads.spaceWait().first().exists)
     }
 
     @Test

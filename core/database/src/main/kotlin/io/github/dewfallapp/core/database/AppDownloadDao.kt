@@ -16,6 +16,9 @@ import kotlin.time.Instant
  * inbox. Every function is main-safe: Room runs the queries on its own context. See the
  * background-sync spec and docs/architecture.md#downloads-and-cleanup.
  */
+// A DAO is the list of its table's queries, and a transaction may call only its own DAO's, so the
+// wait for space's queries sit in each DAO that ends it.
+@Suppress("TooManyFunctions")
 @Dao
 abstract class AppDownloadDao {
     /**
@@ -88,33 +91,66 @@ abstract class AppDownloadDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     abstract suspend fun insertHistory(rows: List<DownloadHistoryEntity>): List<Long>
 
+    @Query("SELECT EXISTS (SELECT 1 FROM space_wait) AND NOT " + SPACE_WAIT_HOLDS)
+    abstract suspend fun spaceWaitIsOver(): Boolean
+
+    @Query(DELETE_SPACE_WAIT) abstract suspend fun deleteSpaceWait(): Int
+
+    @Query(CLEAR_SPACE_WAIT_BYTES) abstract suspend fun clearSpaceWaitBytes(): Int
+
     /**
      * Queues the app's [rows], which [appCandidates] chose, and records each in `download_history`,
      * in one transaction. A row whose video had a download in between, which put it in the history,
-     * or still has one, is left out, since [appCandidates] read outside this transaction. Returns
-     * how many it queued.
+     * or still has one, is left out, since [appCandidates] read outside this transaction. A wait
+     * for space whose row is left but which no longer holds ends first, so the new rows never bring
+     * it back. Returns how many it queued.
      */
     @Transaction
     open suspend fun queueForApp(rows: List<DownloadEntity>): Int {
+        if (spaceWaitIsOver()) {
+            deleteSpaceWait()
+            clearSpaceWaitBytes()
+        }
         val history = insertHistory(rows.map { DownloadHistoryEntity(it.videoId) })
         val fresh = rows.zip(history).filter { (_, id) -> id != -1L }.map { it.first }
         return insertAppRows(fresh).count { it != -1L }
     }
 
+    @Query(
+        "SELECT EXISTS (SELECT 1 FROM downloads WHERE " + LEFT_INBOX + " AND downloaded_bytes > 0)",
+    )
+    abstract suspend fun leftInboxHoldsBytes(video: VideoKind): Boolean
+
+    @Query("DELETE FROM downloads WHERE " + LEFT_INBOX)
+    abstract suspend fun deleteLeftInbox(video: VideoKind): Int
+
     /**
      * Deletes the app's own waiting downloads whose video the inbox no longer shows and that the
      * user doesn't keep, such as after an unsubscribe or a watched mark. Their history rows stay,
      * so the app never queues them again, and the run's next sweep of the download folders deletes
-     * their bytes. Paused and failed rows stay. Returns how many it deleted.
+     * their bytes. Paused and failed rows stay. One that held bytes frees room, so it ends the wait
+     * for space, in the same transaction. Returns how many it deleted.
      */
-    @Query(
-        "DELETE FROM downloads WHERE by_app = 1 AND state = 'WAITING' " +
-            "AND video_id NOT IN (SELECT video_id FROM kept_videos) " +
-            "AND video_id NOT IN (SELECT v.id " +
-            INBOX_FROM +
-            " WHERE " +
-            INBOX_WHERE +
-            ")",
-    )
-    abstract suspend fun removeLeftInbox(video: VideoKind): Int
+    @Transaction
+    open suspend fun removeLeftInbox(video: VideoKind): Int {
+        val freesRoom = leftInboxHoldsBytes(video)
+        val deleted = deleteLeftInbox(video)
+        if (freesRoom) {
+            deleteSpaceWait()
+            clearSpaceWaitBytes()
+        }
+        return deleted
+    }
+
+    private companion object {
+        /** The app's own waiting downloads that left the inbox and that the user doesn't keep. */
+        const val LEFT_INBOX =
+            "by_app = 1 AND state = 'WAITING' " +
+                "AND video_id NOT IN (SELECT video_id FROM kept_videos) " +
+                "AND video_id NOT IN (SELECT v.id " +
+                INBOX_FROM +
+                " WHERE " +
+                INBOX_WHERE +
+                ")"
+    }
 }

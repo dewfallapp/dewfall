@@ -80,6 +80,13 @@ private class FakeDownloadQueueDao(
         return 1
     }
 
+    override suspend fun markFailed(
+        videoId: String,
+        failure: DownloadFailure,
+        keepBytes: Boolean,
+        now: Instant,
+    ) = error("Not used")
+
     override suspend fun fail(
         videoId: String,
         failure: DownloadFailure,
@@ -95,6 +102,8 @@ private class FakeDownloadQueueDao(
     override suspend fun nextWaiting() = error("Not used")
 
     override suspend fun markDownloading(videoId: String, now: Instant) = error("Not used")
+
+    override suspend fun forgetFormats(videoId: String, now: Instant) = error("Not used")
 
     override suspend fun clearFormats(videoId: String, now: Instant) = error("Not used")
 
