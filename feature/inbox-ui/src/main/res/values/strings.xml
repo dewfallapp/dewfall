@@ -29,7 +29,7 @@
     <string name="inbox_end">That\'s everything for now.</string>
 
     <string name="inbox_no_channels_title">No channels yet</string>
-    <string name="inbox_no_channels_body">Find channels with Search YouTube. Their new videos show here.</string>
+    <string name="inbox_no_channels_body">Find channels with Search YouTube. Their new videos download overnight and wait for you here.</string>
     <!-- The content description of the glyph above "No channels yet". -->
     <string name="inbox_no_channels_icon">Channels</string>
     <string name="inbox_search_button">Search YouTube</string>
