@@ -1,6 +1,5 @@
 package io.github.dewfallapp.core.data.cleanup
 
-import io.github.dewfallapp.core.data.download.FakeDownloadDao
 import io.github.dewfallapp.core.logging.LogLevel
 import io.github.dewfallapp.core.logging.LogWriter
 import io.github.dewfallapp.core.logging.Logger
@@ -69,7 +68,7 @@ class RightAwayCleanupTest {
             RightAwayCleanup(
                 settings,
                 held,
-                FakeDownloadDao(watchedFinished = countedIds),
+                FakeCleanupDao(watchedFinished = countedIds),
                 cleanup,
                 backgroundScope,
                 logger,
@@ -163,7 +162,7 @@ class RightAwayCleanupTest {
             RightAwayCleanup(
                 settings,
                 held,
-                FakeDownloadDao(watchedFinished = failingIds),
+                FakeCleanupDao(watchedFinished = failingIds),
                 cleanup,
                 backgroundScope,
                 logger,

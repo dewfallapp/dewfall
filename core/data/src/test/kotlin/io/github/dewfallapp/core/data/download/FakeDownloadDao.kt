@@ -53,9 +53,8 @@ internal fun row(
 /**
  * Records the repository's calls as text, answers its reads with [rows], or throws [rowError] from
  * `row`, and can hold a write until the test lets it go. [downloadFlow], when given, replaces the
- * one video's Flow of its row, and [finishedFolders] the finished downloads' folders. Cleanup's
- * delete returns [cleanupRows], or throws [cleanupError], and [watchedFinished] is its Flow of
- * watched IDs. The engine's calls aren't used here.
+ * one video's Flow of its row, and [finishedFolders] the finished downloads' folders. The engine's
+ * calls aren't used here.
  */
 internal class FakeDownloadDao(
     private val rows: List<DownloadEntity> = emptyList(),
@@ -66,9 +65,6 @@ internal class FakeDownloadDao(
     private val downloadFlow: Flow<DownloadEntity?>? = null,
     private val finishedFolders: Flow<List<String>> =
         flowOf(rows.filter { it.state == DownloadState.DOWNLOADED }.map { it.folder }),
-    private val cleanupRows: List<DownloadEntity> = emptyList(),
-    private val cleanupError: Throwable? = null,
-    private val watchedFinished: Flow<List<String>> = flowOf(emptyList()),
 ) : DownloadDao(), DownloadFolderDao {
     val calls = mutableListOf<String>()
     var requestedRow: DownloadEntity? = null
@@ -121,25 +117,4 @@ internal class FakeDownloadDao(
     override suspend fun insertHistory(history: DownloadHistoryEntity) = error("Not used")
 
     override suspend fun requeue(videoId: String, now: Instant) = error("Not used")
-
-    override suspend fun removeForCleanup(
-        watchedBefore: Instant?,
-        unwatchedBefore: Instant?,
-        held: String?,
-    ): List<DownloadEntity> {
-        calls += "removeForCleanup $watchedBefore $unwatchedBefore $held"
-        gate?.await()
-        cleanupError?.let { throw it }
-        return cleanupRows
-    }
-
-    override suspend fun cleanupCandidates(
-        watchedBefore: Instant?,
-        unwatchedBefore: Instant?,
-        held: String?,
-    ) = error("Not used")
-
-    override suspend fun deleteDownloaded(videoIds: List<String>) = error("Not used")
-
-    override fun watchedFinishedIds(): Flow<List<String>> = watchedFinished
 }

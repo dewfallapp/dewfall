@@ -42,7 +42,7 @@ None.
 
 - `:core:model`: the four choices of "Delete watched videos".
 - `:core:data`: a repository for the two cleanup settings in the settings store, with a read for the screen that falls back to the defaults and a read for cleanup that says when they can't be read; a Cleanup class that picks and deletes the downloads, in one transaction with the Keep marks and the watch states.
-- `:core:database`: DownloadDao queries that select and delete the downloads each rule allows, inside one transaction. No schema change: the rules read `downloads.updated_at`, which is a finished download's finish time, and `watch_state`.
+- `:core:database`: CleanupDao, queries on the `downloads` table that select and delete the downloads each rule allows, inside one transaction. No schema change: the rules read `downloads.updated_at`, which is a finished download's finish time, and `watch_state`.
 - `:core:playback`: WatchProgress exposes the video the player holds, so cleanup can leave it alone. Nothing else in playback changes.
 - `:core:download`: the overnight run calls cleanup before its downloads. #61 works in the same file, so the hook stays one call.
 - `:app`: starts the "Right away" cleanup in the app-wide scope at each start of the process.

@@ -12,11 +12,12 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.runner.RunWith
 
-/** The cleanup spec's choice of finished downloads, as DownloadDao's cleanup queries make it. */
+/** The cleanup spec's choice of finished downloads, as CleanupDao's queries make it. */
 @RunWith(AndroidJUnit4::class)
 class CleanupQueryTest {
     private val database = inMemoryDatabase()
     private val downloads = database.downloadDao()
+    private val cleanup = database.cleanupDao()
     private val watch = database.watchStateDao()
     private val kept = database.keptVideoDao()
 
@@ -54,10 +55,10 @@ class CleanupQueryTest {
     }
 
     private suspend fun watchedRule(held: String? = null) =
-        downloads.cleanupCandidates(cutoff, null, held).map { it.videoId }.sorted()
+        cleanup.cleanupCandidates(cutoff, null, held).map { it.videoId }.sorted()
 
     private suspend fun unwatchedRule(held: String? = null) =
-        downloads.cleanupCandidates(null, cutoff, held).map { it.videoId }.sorted()
+        cleanup.cleanupCandidates(null, cutoff, held).map { it.videoId }.sorted()
 
     @Test
     fun theWatchedRuleTakesMarksAtOrBeforeItsCutoff() = runTest {
@@ -102,7 +103,7 @@ class CleanupQueryTest {
         kept.keep(videoId(1), MONDAY)
         kept.keep(videoId(2), MONDAY)
 
-        assertEquals(emptyList(), downloads.cleanupCandidates(cutoff, cutoff, null))
+        assertEquals(emptyList(), cleanup.cleanupCandidates(cutoff, cutoff, null))
     }
 
     @Test
@@ -132,7 +133,7 @@ class CleanupQueryTest {
             download(i + 10, updated = MONDAY, state = state)
         }
 
-        assertEquals(emptyList(), downloads.cleanupCandidates(cutoff, cutoff, null))
+        assertEquals(emptyList(), cleanup.cleanupCandidates(cutoff, cutoff, null))
     }
 
     @Test
@@ -143,7 +144,7 @@ class CleanupQueryTest {
 
         assertEquals(emptyList(), watchedRule())
         assertEquals(listOf(videoId(1)), unwatchedRule())
-        assertEquals(emptyList(), downloads.watchedFinishedIds().first())
+        assertEquals(emptyList(), cleanup.watchedFinishedIds().first())
     }
 
     @Test
@@ -153,7 +154,7 @@ class CleanupQueryTest {
 
         assertEquals(listOf(videoId(1)), watchedRule())
         assertEquals(emptyList(), unwatchedRule())
-        assertEquals(listOf(videoId(1)), downloads.watchedFinishedIds().first())
+        assertEquals(listOf(videoId(1)), cleanup.watchedFinishedIds().first())
     }
 
     @Test
@@ -162,7 +163,7 @@ class CleanupQueryTest {
         download(2)
         watchState(2, before)
 
-        assertEquals(emptyList(), downloads.cleanupCandidates(null, null, null))
+        assertEquals(emptyList(), cleanup.cleanupCandidates(null, null, null))
     }
 
     @Test
@@ -178,7 +179,7 @@ class CleanupQueryTest {
         watchState(5, before)
         kept.keep(videoId(5), MONDAY)
 
-        val removed = downloads.removeForCleanup(cutoff, cutoff, null).map { it.videoId }.sorted()
+        val removed = cleanup.removeForCleanup(cutoff, cutoff, null).map { it.videoId }.sorted()
 
         assertEquals(listOf(videoId(1), videoId(2)), removed)
         val left = downloads.downloads().first().map { it.videoId }.sorted()
@@ -191,7 +192,7 @@ class CleanupQueryTest {
             download(n, updated = before)
         }
 
-        assertEquals(1200, downloads.removeForCleanup(null, cutoff, null).size)
+        assertEquals(1200, cleanup.removeForCleanup(null, cutoff, null).size)
         assertEquals(emptyList(), downloads.downloads().first())
     }
 
@@ -210,6 +211,6 @@ class CleanupQueryTest {
         download(6)
         watchState(6, watchedAt = null, updated = before)
 
-        assertEquals(listOf(videoId(1), videoId(2)), downloads.watchedFinishedIds().first())
+        assertEquals(listOf(videoId(1), videoId(2)), cleanup.watchedFinishedIds().first())
     }
 }

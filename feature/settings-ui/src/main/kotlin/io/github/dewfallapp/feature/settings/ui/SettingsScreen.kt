@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialogDefaults
 import androidx.compose.material3.BasicAlertDialog
@@ -28,7 +27,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -45,9 +43,7 @@ import androidx.compose.ui.unit.dp
 import io.github.dewfallapp.core.designsystem.R as DesignR
 import io.github.dewfallapp.core.designsystem.theme.DewfallSpacing
 import io.github.dewfallapp.core.designsystem.theme.ReadableWidth
-import io.github.dewfallapp.core.model.CleanupSettings
 import io.github.dewfallapp.core.model.StorageLimit
-import io.github.dewfallapp.core.model.WatchedCleanup
 import io.github.dewfallapp.core.ui.fileSizeText
 import io.github.dewfallapp.feature.settings.logic.SettingsIntent
 import io.github.dewfallapp.feature.settings.logic.SettingsState
@@ -56,16 +52,13 @@ import io.github.dewfallapp.feature.settings.logic.SettingsState
 private val RowHeight = 56.dp
 
 /** The space above and below a row's words, as the frames have it. */
-private val RowPadding = 12.dp
+internal val RowPadding = 12.dp
 
 /** The space around the dialog's body, as Material's AlertDialog has it. */
 private val DialogPadding = 24.dp
 
 /** The smallest height of a choice in the dialog, Material's 48dp touch target and more. */
-private val ChoiceHeight = 48.dp
-
-/** The space above and below a choice of the Cleanup card, as the frames have it. */
-private val ChoicePadding = 8.dp
+internal val ChoiceHeight = 48.dp
 
 /**
  * The Settings screen, after the design's "Settings" frames: its top bar, then the "Overnight
@@ -238,82 +231,9 @@ private fun BatteryRow(onClick: () -> Unit) {
     }
 }
 
-/** The words of each choice of "Delete watched videos", in the card's order. */
-private val WatchedCleanup.label: Int
-    get() =
-        when (this) {
-            WatchedCleanup.NEXT_NIGHT -> R.string.settings_cleanup_next_night
-            WatchedCleanup.RIGHT_AWAY -> R.string.settings_cleanup_right_away
-            WatchedCleanup.AFTER_A_WEEK -> R.string.settings_cleanup_after_a_week
-            WatchedCleanup.NEVER -> R.string.settings_cleanup_never
-        }
-
-/**
- * The Cleanup card's rows: "Delete watched videos", a heading for screen readers, its four choices
- * as a radio group, and the switch row. Until [cleanup] is read, no choice is marked, the switch is
- * off, and none of them can be tapped. The radio group follows Compose's radio button guide, as the
- * storage limit's dialog does, and the switch row is one toggleable item, with the Switch itself
- * taking no tap, so a screen reader reads each row as one item.
- */
-@Composable
-internal fun CleanupCard(cleanup: CleanupSettings?, onIntent: (SettingsIntent) -> Unit) {
-    val read = cleanup != null
-    Text(
-        text = stringResource(R.string.settings_cleanup_watched),
-        style = MaterialTheme.typography.bodyLarge,
-        color = MaterialTheme.colorScheme.onSurface,
-        modifier =
-            Modifier.padding(horizontal = DewfallSpacing.md)
-                .padding(top = RowPadding, bottom = DewfallSpacing.xs)
-                .semantics { heading() },
-    )
-    Column(modifier = Modifier.selectableGroup()) {
-        for (choice in WatchedCleanup.entries) {
-            val selected = cleanup?.watched == choice
-            Row(
-                modifier =
-                    Modifier.fillMaxWidth()
-                        .heightIn(min = ChoiceHeight)
-                        .selectable(
-                            selected = selected,
-                            enabled = read,
-                            role = Role.RadioButton,
-                            onClick = { onIntent(SettingsIntent.ChooseWatched(choice)) },
-                        )
-                        .padding(horizontal = DewfallSpacing.md, vertical = ChoicePadding),
-                horizontalArrangement = Arrangement.spacedBy(DewfallSpacing.md),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                RadioButton(selected = selected, onClick = null, enabled = read)
-                Text(
-                    text = stringResource(choice.label),
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-            }
-        }
-    }
-    val on = cleanup?.clearUnwatched == true
-    SettingRow(
-        modifier =
-            Modifier.toggleable(
-                value = on,
-                enabled = read,
-                role = Role.Switch,
-                onValueChange = { onIntent(SettingsIntent.SetClearUnwatched(it)) },
-            ),
-    ) {
-        RowText(
-            title = stringResource(R.string.settings_cleanup_unwatched_title),
-            text = stringResource(R.string.settings_cleanup_unwatched_text),
-        )
-        Switch(checked = on, onCheckedChange = null, enabled = read)
-    }
-}
-
 /** A row of a card, with an optional [glyph] at its start that sits next to its own words. */
 @Composable
-private fun SettingRow(
+internal fun SettingRow(
     modifier: Modifier = Modifier,
     @DrawableRes glyph: Int? = null,
     content: @Composable RowScope.() -> Unit,
@@ -342,7 +262,7 @@ private fun SettingRow(
 
 /** A row's [title] and its [text] under it, which take the row's free width. */
 @Composable
-private fun RowScope.RowText(title: String, text: String) {
+internal fun RowScope.RowText(title: String, text: String) {
     Column(modifier = Modifier.weight(1f)) {
         Text(
             text = title,

@@ -1,7 +1,7 @@
 package io.github.dewfallapp.core.data.cleanup
 
 import io.github.dewfallapp.core.data.database.ApplicationScope
-import io.github.dewfallapp.core.database.DownloadDao
+import io.github.dewfallapp.core.database.CleanupDao
 import io.github.dewfallapp.core.logging.Logger
 import io.github.dewfallapp.core.model.WatchedCleanup
 import java.util.concurrent.atomic.AtomicBoolean
@@ -45,7 +45,7 @@ class RightAwayCleanup
 internal constructor(
     private val settings: CleanupSettingsRepository,
     private val held: HeldVideo,
-    private val downloadDao: DownloadDao,
+    private val cleanupDao: CleanupDao,
     private val cleanup: Cleanup,
     @ApplicationScope private val scope: CoroutineScope,
     logger: Logger,
@@ -90,7 +90,7 @@ internal constructor(
 
     /** The held video's ID and the watched finished downloads' IDs, each time either changes. */
     private fun watched(): Flow<Watched> =
-        combine(held.video, downloadDao.watchedFinishedIds()) { video, ids ->
+        combine(held.video, cleanupDao.watchedFinishedIds()) { video, ids ->
                 Watched(video?.value, ids)
             }
             .distinctUntilChanged()

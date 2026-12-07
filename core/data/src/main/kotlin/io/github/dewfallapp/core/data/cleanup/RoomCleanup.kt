@@ -2,7 +2,7 @@ package io.github.dewfallapp.core.data.cleanup
 
 import io.github.dewfallapp.core.data.download.DownloadFiles
 import io.github.dewfallapp.core.data.download.DownloadFilesDispatcher
-import io.github.dewfallapp.core.database.DownloadDao
+import io.github.dewfallapp.core.database.CleanupDao
 import io.github.dewfallapp.core.logging.LogField
 import io.github.dewfallapp.core.logging.Logger
 import io.github.dewfallapp.core.model.CleanupCutoffs
@@ -40,7 +40,7 @@ internal class RoomCleanup
 constructor(
     private val settings: CleanupSettingsRepository,
     private val held: HeldVideo,
-    private val downloadDao: DownloadDao,
+    private val cleanupDao: CleanupDao,
     private val files: DownloadFiles,
     private val night: CleanupNight,
     private val clock: Clock,
@@ -58,20 +58,23 @@ constructor(
                 java.time.Instant.ofEpochMilli(runStart.toEpochMilliseconds()),
                 zone,
             )
-        if (!isNightRun(local.toLocalTime())) return CleanupRun.Overnight(runStart, night = false)
-        val stored =
-            try {
-                night.read()
-            } catch (error: IOException) {
-                log.warn("Cleanup night not read", error = error)
-                // This run deletes nothing, and its start lets the night's next runs count again.
-                record(runStart)
-                return null
-            }
-        val reference = nightReference(stored, runStart, zone)
-        if (reference.recorded && !record(runStart)) return null
-        return CleanupRun.Overnight(reference.reference, night = true)
+        // A day run counts from its own start, so it reads and writes nothing.
+        val stored = if (isNightRun(local.toLocalTime())) readNight() else Result.success(null)
+        val reference = stored.map { nightReference(it, runStart, zone) }.getOrNull()
+        // An unreadable night deletes nothing this run, and the run's start, written here, lets
+        // the night's next runs count again.
+        val kept = if (reference == null || reference.recorded) record(runStart) else true
+        return reference?.takeIf { kept }?.let { CleanupRun.Overnight(it.reference, it.night) }
     }
+
+    /** The night's first night run's start, or a failure when the record can't be read. */
+    private suspend fun readNight(): Result<Instant?> =
+        try {
+            Result.success(night.read())
+        } catch (error: IOException) {
+            log.warn("Cleanup night not read", error = error)
+            Result.failure(error)
+        }
 
     /** Stores [start] as the night's first night run, and says whether it could. */
     private suspend fun record(start: Instant): Boolean =
@@ -101,7 +104,7 @@ constructor(
         val due = cutoffs(current)
         if (due.none) return@withLock 0
         val removed =
-            downloadDao.removeForCleanup(
+            cleanupDao.removeForCleanup(
                 watchedBefore = due.watchedBefore,
                 unwatchedBefore = due.unwatchedBefore,
                 held = held.video.value?.value,

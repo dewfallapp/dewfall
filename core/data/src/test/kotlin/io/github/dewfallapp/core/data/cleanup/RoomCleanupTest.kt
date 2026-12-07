@@ -2,7 +2,6 @@ package io.github.dewfallapp.core.data.cleanup
 
 import io.github.dewfallapp.core.data.database.FixedClock
 import io.github.dewfallapp.core.data.download.DownloadFiles
-import io.github.dewfallapp.core.data.download.FakeDownloadDao
 import io.github.dewfallapp.core.data.download.row
 import io.github.dewfallapp.core.database.DownloadState
 import io.github.dewfallapp.core.logging.LogLevel
@@ -58,7 +57,7 @@ class RoomCleanupTest {
         root.deleteRecursively()
     }
 
-    private fun TestScope.cleanup(dao: FakeDownloadDao, now: Instant = NIGHT) =
+    private fun TestScope.cleanup(dao: FakeCleanupDao, now: Instant = NIGHT) =
         RoomCleanup(
             settings,
             held,
@@ -80,7 +79,7 @@ class RoomCleanupTest {
 
     @Test
     fun `a day run counts from its own start and leaves the record alone`() = runTest {
-        val run = cleanup(FakeDownloadDao()).startNight(DAY)
+        val run = cleanup(FakeCleanupDao()).startNight(DAY)
 
         assertEquals(CleanupRun.Overnight(DAY, night = false), run)
         assertEquals(0, night.reads)
@@ -89,7 +88,7 @@ class RoomCleanupTest {
 
     @Test
     fun `the night's first run records its start, and a later run counts from it`() = runTest {
-        val cleanup = cleanup(FakeDownloadDao())
+        val cleanup = cleanup(FakeCleanupDao())
 
         assertEquals(CleanupRun.Overnight(NIGHT, night = true), cleanup.startNight(NIGHT))
         val later = NIGHT + 90.minutes
@@ -101,7 +100,7 @@ class RoomCleanupTest {
     fun `a record that can't be read deletes nothing and is written again`() = runTest {
         night.failReads = true
 
-        assertNull(cleanup(FakeDownloadDao()).startNight(NIGHT))
+        assertNull(cleanup(FakeCleanupDao()).startNight(NIGHT))
         assertEquals(listOf(NIGHT), night.writes)
         assertEquals(listOf("Cleanup night not read"), lines.map { it.substringBefore('\n') })
     }
@@ -110,13 +109,13 @@ class RoomCleanupTest {
     fun `a record that can't be written deletes nothing`() = runTest {
         night.failWrites = true
 
-        assertNull(cleanup(FakeDownloadDao()).startNight(NIGHT))
+        assertNull(cleanup(FakeCleanupDao()).startNight(NIGHT))
         assertTrue(lines.single().startsWith("Cleanup night not written"))
     }
 
     @Test
     fun `no overnight run and no settings delete nothing`() = runTest {
-        val dao = FakeDownloadDao(cleanupRows = listOf(finished("aaaaaaaaaaa")))
+        val dao = FakeCleanupDao(rows = listOf(finished("aaaaaaaaaaa")))
 
         assertEquals(0, cleanup(dao).runOvernight(null))
         settings.forCleanup.value = null
@@ -131,7 +130,7 @@ class RoomCleanupTest {
         settings.forCleanup.value =
             CleanupSettings(WatchedCleanup.NEXT_NIGHT, clearUnwatched = true)
         held.video.value = VideoId("bbbbbbbbbbb")
-        val dao = FakeDownloadDao()
+        val dao = FakeCleanupDao()
 
         cleanup(dao).runOvernight(CleanupRun.Overnight(NIGHT, night = true))
 
@@ -143,7 +142,7 @@ class RoomCleanupTest {
 
     @Test
     fun `right away runs only under Right away, and counts from now`() = runTest {
-        val dao = FakeDownloadDao()
+        val dao = FakeCleanupDao()
 
         assertEquals(0, cleanup(dao).runRightAway())
         assertEquals(emptyList(), dao.calls)
@@ -159,7 +158,7 @@ class RoomCleanupTest {
         val gone = finished("aaaaaaaaaaa")
         finished("bbbbbbbbbbb")
 
-        val count = cleanup(FakeDownloadDao(cleanupRows = listOf(gone))).runRightAway()
+        val count = cleanup(FakeCleanupDao(rows = listOf(gone))).runRightAway()
 
         assertEquals(1, count)
         assertFalse(File(root, "f-aaaaaaaaaaa").exists())
@@ -171,7 +170,7 @@ class RoomCleanupTest {
     fun `nothing deleted logs nothing`() = runTest {
         settings.forCleanup.value = CleanupSettings(WatchedCleanup.RIGHT_AWAY, false)
 
-        assertEquals(0, cleanup(FakeDownloadDao()).runRightAway())
+        assertEquals(0, cleanup(FakeCleanupDao()).runRightAway())
         assertEquals(emptyList(), lines)
     }
 
@@ -179,9 +178,9 @@ class RoomCleanupTest {
     fun `a database failure is thrown and deletes no folder`() = runTest {
         settings.forCleanup.value = CleanupSettings(WatchedCleanup.RIGHT_AWAY, false)
         val dao =
-            FakeDownloadDao(
-                cleanupRows = listOf(finished("aaaaaaaaaaa")),
-                cleanupError = IllegalStateException("disk I/O error"),
+            FakeCleanupDao(
+                rows = listOf(finished("aaaaaaaaaaa")),
+                failure = IllegalStateException("disk I/O error"),
             )
 
         assertFailsWith<IllegalStateException> { cleanup(dao).runRightAway() }
@@ -192,7 +191,7 @@ class RoomCleanupTest {
     fun `two runs never overlap`() = runTest {
         settings.forCleanup.value = CleanupSettings(WatchedCleanup.RIGHT_AWAY, false)
         val gate = CompletableDeferred<Unit>()
-        val dao = FakeDownloadDao(gate = gate)
+        val dao = FakeCleanupDao(gate = gate)
         val cleanup = cleanup(dao)
 
         val first = async { cleanup.runRightAway() }

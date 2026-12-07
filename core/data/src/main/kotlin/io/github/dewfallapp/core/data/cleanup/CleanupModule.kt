@@ -7,6 +7,8 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
+import io.github.dewfallapp.core.database.CleanupDao
+import io.github.dewfallapp.core.database.DewfallDatabase
 import java.io.File
 import java.time.ZoneId
 import kotlinx.coroutines.Dispatchers
@@ -15,8 +17,9 @@ import kotlinx.coroutines.Dispatchers
 private const val CLEANUP_NIGHT_FILE = "cleanup-night"
 
 /**
- * Binds the repository of the cleanup settings and cleanup itself, and provides the file of the
- * night's reference and the phone's time zone.
+ * Binds the repository of the cleanup settings and cleanup itself, and provides cleanup's DAO, the
+ * file of the night's reference and the phone's time zone. The DAO comes from whichever database
+ * Hilt provides, so the emulator tests' in-memory one replaces it too.
  */
 @Module
 @InstallIn(SingletonComponent::class)
@@ -29,6 +32,9 @@ internal interface CleanupModule {
     @Binds fun bindCleanup(cleanup: RoomCleanup): Cleanup
 
     companion object {
+        @Provides
+        fun provideCleanupDao(database: DewfallDatabase): CleanupDao = database.cleanupDao()
+
         @Provides fun provideCurrentZone(): CurrentZone = CurrentZone(ZoneId::systemDefault)
 
         @Provides

@@ -134,8 +134,9 @@ data class NightReference(val reference: Instant, val night: Boolean, val record
  */
 fun nightReference(stored: Instant?, start: Instant, zone: ZoneId): NightReference {
     val local = start.localIn(zone)
-    if (!isNightRun(local.toLocalTime()))
+    if (!isNightRun(local.toLocalTime())) {
         return NightReference(start, night = false, recorded = false)
+    }
     val keep =
         stored != null &&
             stored <= start &&
