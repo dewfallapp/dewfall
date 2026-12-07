@@ -1,6 +1,8 @@
 package io.github.dewfallapp.feature.settings.logic
 
+import io.github.dewfallapp.core.model.CleanupSettings
 import io.github.dewfallapp.core.model.StorageLimit
+import io.github.dewfallapp.core.model.WatchedCleanup
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -8,9 +10,13 @@ import kotlin.test.assertTrue
 private val UNREAD = SettingsState()
 private val READ = SettingsState(limit = StorageLimit.GB_10)
 private val CHOOSING = SettingsState(limit = StorageLimit.GB_10, choosing = true)
+private val CLEANUP_READ = READ.copy(cleanup = CleanupSettings.DEFAULT)
+private val CLEANUP_ONLY = SettingsState(cleanup = CleanupSettings(WatchedCleanup.NEVER, true))
+private val CHOOSING_WITH_CLEANUP = CHOOSING.copy(cleanup = CleanupSettings.DEFAULT)
 
 /** Every kind of state the screen can be in. */
-private val ALL_STATES = listOf(UNREAD, READ, CHOOSING)
+private val ALL_STATES =
+    listOf(UNREAD, READ, CHOOSING, CLEANUP_READ, CLEANUP_ONLY, CHOOSING_WITH_CLEANUP)
 
 private fun reduce(state: SettingsState, intent: SettingsIntent) =
     SettingsReducer.reduce(state, intent)
@@ -18,7 +24,7 @@ private fun reduce(state: SettingsState, intent: SettingsIntent) =
 class SettingsReducerTest {
     @Test
     fun `the screen starts with no limit and no dialog`() {
-        assertEquals(SettingsState(limit = null, choosing = false), SettingsState())
+        assertEquals(SettingsState(limit = null, choosing = false, cleanup = null), SettingsState())
     }
 
     @Test
@@ -61,6 +67,28 @@ class SettingsReducerTest {
     }
 
     @Test
+    fun `read cleanup settings show in every state, and leave the rest as it is`() {
+        val read = CleanupSettings(WatchedCleanup.AFTER_A_WEEK, clearUnwatched = true)
+        for (state in ALL_STATES) {
+            val next = reduce(state, SettingsIntent.CleanupRead(read)).state
+
+            assertEquals(state.copy(cleanup = read), next)
+        }
+    }
+
+    @Test
+    fun `a cleanup choice or toggle leaves the card to the phone's answer`() {
+        for (state in ALL_STATES) {
+            for (choice in WatchedCleanup.entries) {
+                assertEquals(state, reduce(state, SettingsIntent.ChooseWatched(choice)).state)
+            }
+            for (on in listOf(true, false)) {
+                assertEquals(state, reduce(state, SettingsIntent.SetClearUnwatched(on)).state)
+            }
+        }
+    }
+
+    @Test
     fun `no intent has an effect`() {
         val intents =
             listOf(
@@ -68,6 +96,9 @@ class SettingsReducerTest {
                 SettingsIntent.OpenLimit,
                 SettingsIntent.CloseLimit,
                 SettingsIntent.ChooseLimit(StorageLimit.GB_50),
+                SettingsIntent.CleanupRead(CleanupSettings.DEFAULT),
+                SettingsIntent.ChooseWatched(WatchedCleanup.RIGHT_AWAY),
+                SettingsIntent.SetClearUnwatched(true),
             )
         for (state in ALL_STATES) {
             for (intent in intents) {
