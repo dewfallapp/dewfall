@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: The app says when its own downloads wait for space
-When a download that the app started by itself stops to wait for space, as "The storage limit stops the app's own downloads" says, the app's own downloads SHALL wait for space until one of these happens: a download of the app's that met the limit writes new bytes; one of the app's own downloads finishes; the user chooses a higher storage limit in Settings; a download that holds bytes is cancelled or removed, by the user or by the app's cleanup, which frees room; or none of the app's own downloads is left to wait. Pausing, resuming or the failure of the download that met the limit, or cancelling it while it holds no bytes, SHALL NOT end the wait for the others. The app's later tries of its downloads, the same night or on a later night, SHALL NOT end the wait or begin a new one while they find no room, and neither SHALL a lower limit or a cancel of a download with no bytes. While they wait for space, each download that the app queued by itself and that waits SHALL say "Waiting for space" with the `pause_circle` glyph instead of "Waiting to download", the inbox SHALL show its storage banner, as the inbox spec says, and the app SHALL post the notification that "A notification says when the app's own downloads wait for space" describes. A download that the user asked for SHALL never say "Waiting for space". The app SHALL keep on the phone only that a wait holds, whether its notification was posted, and the bytes of the downloads that met the limit then, and SHALL NOT log them. A wait that ended SHALL stay ended: a video that the app queues later SHALL NOT bring it back.
+When a download that the app started by itself stops to wait for space, as "The storage limit stops the app's own downloads" says, the app's own downloads SHALL wait for space until one of these happens: a download of the app's that met the limit writes new bytes; one of the app's own downloads finishes; the user chooses a higher storage limit in Settings; a download that holds bytes is cancelled or removed, by the user, by the app's cleanup, or by the app because its video left the inbox, which frees room; or none of the app's own downloads is left to wait. Pausing, resuming or the failure of the download that met the limit, or cancelling it while it holds no bytes, SHALL NOT end the wait for the others. The app's later tries of its downloads, the same night or on a later night, SHALL NOT end the wait or begin a new one while they find no room, and neither SHALL a lower limit or a cancel of a download with no bytes. While they wait for space, each download that the app queued by itself and that waits SHALL say "Waiting for space" with the `pause_circle` glyph instead of "Waiting to download", the inbox SHALL show its storage banner, as the inbox spec says, and the app SHALL post the notification that "A notification says when the app's own downloads wait for space" describes. A download that the user asked for SHALL never say "Waiting for space". The app SHALL keep on the phone only that a wait holds, whether its notification was posted, and the bytes of the downloads that met the limit then, and SHALL NOT log them. A wait that ended SHALL stay ended: a video that the app queues later SHALL NOT bring it back.
 
 #### Scenario: At the limit overnight
 - **WHEN** the limit is 10 GB, downloads take 10.2 GB, and the app's overnight run meets the first of its 3 queued videos
@@ -16,7 +16,7 @@ When a download that the app started by itself stops to wait for space, as "The 
 - **THEN** the download waits, and the app's waiting downloads say "Waiting for space"
 
 #### Scenario: Raising the limit
-- **WHEN** the app's downloads wait for space and the user chooses 20 GB in Settings
+- **WHEN** the app's downloads wait for space at a 10 GB limit and the user chooses 20 GB in Settings
 - **THEN** they say "Waiting to download" again, the inbox's storage banner and the notification go, and the next overnight run tries them again
 
 #### Scenario: Lowering the limit
@@ -156,8 +156,12 @@ Downloads SHALL run in a background job that no screen owns, one video at a time
 - **THEN** the user's video downloads first, and the app's 2 wait for the next time the phone charges on an unmetered network
 
 #### Scenario: Stopped while the app's downloads wait
-- **WHEN** the user's download runs, 3 of the app's own downloads wait, and the user stops Dewfall from Android's Task Manager
+- **WHEN** the user's download runs, 3 of the app's own downloads wait for their turn, with no wait for space, and the user stops Dewfall from Android's Task Manager
 - **THEN** the user's download says "Paused", and the app's 3 still say "Waiting to download"
+
+#### Scenario: Stopped while the app's downloads wait for space
+- **WHEN** the user's download runs, 3 of the app's own downloads wait for space, and the user stops Dewfall from Android's Task Manager
+- **THEN** the user's download says "Paused", and the app's 3 still say "Waiting for space"
 
 #### Scenario: Stopped before the user's download takes over from the app's
 - **WHEN** one of the app's own downloads runs, the user taps "Download" on another video, and stops Dewfall from Android's Task Manager before that video starts downloading
