@@ -19,6 +19,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -231,8 +232,10 @@ internal fun SeekBar(player: Player, modifier: Modifier = Modifier) {
     LaunchedEffect(progress, ticks) { progress.updateTotalTickCount(ticks) }
     var dragged by remember { mutableStateOf<Float?>(null) }
     val description = stringResource(R.string.player_video_position)
+    val state = remember { SliderState() }
+    state.value = dragged ?: progress.currentPositionProgress
     Slider(
-        value = dragged ?: progress.currentPositionProgress,
+        state = state,
         onValueChange = { dragged = it },
         onValueChangeFinished = {
             dragged?.let { player.seekTo(progress.progressToPosition(it)) }
@@ -279,7 +282,7 @@ private fun IdleControls(positionMs: Long?, onPlay: (() -> Unit)?) {
     val description = stringResource(R.string.player_video_position)
     Column(verticalArrangement = Arrangement.spacedBy(DewfallSpacing.sm)) {
         Slider(
-            value = 0f,
+            state = remember { SliderState() },
             onValueChange = {},
             enabled = false,
             modifier = Modifier.fillMaxWidth().semantics { contentDescription = description },

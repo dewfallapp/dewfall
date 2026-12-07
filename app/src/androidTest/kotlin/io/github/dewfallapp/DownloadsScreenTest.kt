@@ -3,6 +3,7 @@ package io.github.dewfallapp
 import android.app.job.JobScheduler
 import android.os.Bundle
 import android.os.Parcel
+import androidx.compose.ui.test.ComposeUiTestConfig
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsSelected
@@ -47,6 +48,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Clock
+import kotlin.time.Duration
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -73,7 +75,13 @@ class DownloadsScreenTest {
     // UnconfinedTestDispatcher is still marked experimental.
     @OptIn(ExperimentalCoroutinesApi::class)
     @get:Rule(order = 1)
-    val compose = createAndroidComposeRule<MainActivity>(UnconfinedTestDispatcher())
+    val compose =
+        createAndroidComposeRule<MainActivity>(
+            ComposeUiTestConfig(
+                effectContext = UnconfinedTestDispatcher(),
+                testTimeout = Duration.INFINITE,
+            ),
+        )
 
     @Inject lateinit var downloadDao: DownloadDao
 

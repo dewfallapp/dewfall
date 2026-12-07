@@ -9,6 +9,10 @@ import org.gradle.kotlin.dsl.configure
 /** Android and Java versions shared by every module. ADR 0006 explains the Android versions. */
 internal object DewfallBuild {
     const val COMPILE_SDK = 37
+
+    /** The minor API level of [COMPILE_SDK]. Compose 1.13 needs 37.1, as ADR 0006 says. */
+    const val COMPILE_SDK_MINOR = 1
+
     const val MIN_SDK = 29
     const val TARGET_SDK = 37
 

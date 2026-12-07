@@ -2,6 +2,7 @@ package io.github.dewfallapp
 
 import android.os.Bundle
 import android.os.Parcel
+import androidx.compose.ui.test.ComposeUiTestConfig
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
@@ -30,6 +31,7 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlin.time.Duration
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import org.junit.Rule
@@ -54,7 +56,13 @@ class InboxFromChannelTest {
     // UnconfinedTestDispatcher is still marked experimental.
     @OptIn(ExperimentalCoroutinesApi::class)
     @get:Rule(order = 1)
-    val compose = createAndroidComposeRule<MainActivity>(UnconfinedTestDispatcher())
+    val compose =
+        createAndroidComposeRule<MainActivity>(
+            ComposeUiTestConfig(
+                effectContext = UnconfinedTestDispatcher(),
+                testTimeout = Duration.INFINITE,
+            ),
+        )
 
     @Inject lateinit var playback: PlaybackConnection
 

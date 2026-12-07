@@ -153,7 +153,7 @@ These apply from Phase 2 on. A pull request that refines them updates this secti
 
 ## Commands
 
-Run these from the repository root. The build needs JDK 17 installed, because every module compiles with a JDK 17 toolchain and Gradle never downloads one. It also needs the Android SDK with the Android 17 (API 37) platform and build tools 36.0.0. Gradle finds the SDK through the ANDROID_HOME environment variable, or through sdk.dir in local.properties. The pull request workflow and the emulator tests workflow install the same platform and build tools, so update .github/workflows/pull-request.yml and .github/workflows/emulator-tests.yml when either changes.
+Run these from the repository root. The build needs JDK 17 installed, because every module compiles with a JDK 17 toolchain and Gradle never downloads one. It also needs the Android SDK with the Android 17 QPR1 (API 37.1) platform and build tools 36.0.0. Gradle finds the SDK through the ANDROID_HOME environment variable, or through sdk.dir in local.properties. The pull request workflow and the emulator tests workflow install the same platform and build tools, so update .github/workflows/pull-request.yml and .github/workflows/emulator-tests.yml when either changes.
 
 - Build the debug APK: `./gradlew assembleDebug`. The APK goes to app/build/outputs/apk/debug/app-debug.apk.
 - Run the unit tests: `./gradlew test`. It runs the tests of the plain Kotlin/JVM modules and the debug unit tests of the Android modules.

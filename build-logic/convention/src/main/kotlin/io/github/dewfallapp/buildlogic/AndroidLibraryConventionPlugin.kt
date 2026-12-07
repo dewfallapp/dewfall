@@ -15,7 +15,12 @@ class AndroidLibraryConventionPlugin : Plugin<Project> {
             pluginManager.apply(DetektConventionPlugin::class.java)
 
             extensions.configure<LibraryExtension> {
-                compileSdk = DewfallBuild.COMPILE_SDK
+                compileSdk {
+                    version =
+                        release(DewfallBuild.COMPILE_SDK) {
+                            minorApiLevel = DewfallBuild.COMPILE_SDK_MINOR
+                        }
+                }
                 defaultConfig {
                     minSdk = DewfallBuild.MIN_SDK
                 }
