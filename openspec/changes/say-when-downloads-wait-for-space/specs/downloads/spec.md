@@ -37,7 +37,7 @@ When a download that the app started by itself stops to wait for space, as "The 
 
 #### Scenario: Tries that find no room
 - **WHEN** one of the app's downloads waits for space at 01:00, and the app's tries at 01:15 and 01:45, and the next night's run, find no room either
-- **THEN** the app's waiting downloads say "Waiting for space" all along, the inbox's storage banner stays as it is, and one "Downloads paused" notification shows for the whole wait, not one for each try
+- **THEN** the app's waiting downloads say "Waiting for space", except that the one a try is running says "Downloading" for the few seconds the try asks YouTube for its links, the inbox's storage banner stays as it is, and one "Downloads paused" notification shows for the whole wait, not one for each try
 
 #### Scenario: A new video on a later night
 - **WHEN** the app's downloads wait for space, the user swiped the notification away, and the next night's check queues a new video, which the run tries first and which finds no room either
