@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: The app's overnight work tries again with a growing wait
-When a run of the app's overnight work ends with its check failed, or with one of the app's downloads waiting for a connection or for space under the storage limit, or stopped by a failure on the phone, the app SHALL run the work again about 15 minutes later, and after each next such end wait twice as long: 30 minutes, 1 hour, 2 hours, then 4 hours. Each try SHALL run only while the phone charges on an unmetered network that Android sees as connected to the internet.
+When a run of the app's overnight work ends with its check failed, or with one of the app's downloads waiting for a connection or for space under the storage limit, or stopped by a failure on the phone, the app SHALL run the work again about 15 minutes later, then wait twice as long after each next such end, up to 4 hours, unless the two requirements below say otherwise. Each try SHALL run only while the phone charges on an unmetered network that Android sees as connected to the internet.
 
 #### Scenario: A short drop of the connection
 - **WHEN** one of the app's downloads is at 40 percent at 23:00, the internet of the home Wi-Fi drops for 5 minutes while the phone stays plugged in, and the download sees the connection drop
@@ -39,14 +39,14 @@ After the fifth try in a row that ends as "The app's overnight work tries again 
 - **THEN** the app goes on with its downloads as soon as Android lets it, and that end is not a try
 
 ### Requirement: A download of the app's that finds no room or that YouTube blocks ends the night
-When one of the app's downloads fails because the phone has no room for it, or YouTube blocks it or answers in a way the app can't read, the app SHALL stop downloading by itself until its next check is due, 12 hours or more later, with no try in between, also when the run's check failed. A download of the app's that fails, such as one whose formats the phone can't decode, SHALL say why, as the downloads spec says, and the app SHALL NOT try it again by itself.
+When one of the app's downloads fails because the phone has no room for it, or waits because YouTube blocked it or answered in a way the app can't read, the app SHALL stop downloading by itself until its next check is due, 12 hours or more later, with no try in between, also when the run's check failed. A download that fails otherwise, such as one that YouTube blocked three times in a row, SHALL fail as the downloads spec says, and the app SHALL go on with its other downloads.
 
 #### Scenario: No room on the phone
 - **WHEN** one of the app's downloads fails with "Not enough space on this phone" and 5 more of the app's wait
 - **THEN** the app stops downloading by itself that night, with no try, and the 5 still say "Waiting to download"
 
 #### Scenario: YouTube blocks a download at night
-- **WHEN** YouTube blocks one of the app's downloads at night
+- **WHEN** YouTube blocks one of the app's downloads at night for the first time, and the download waits
 - **THEN** the app downloads nothing more by itself that night, with no try, and goes on with its downloads after its next check
 
 ## RENAMED Requirements
@@ -95,7 +95,7 @@ Only one check SHALL run at a time, whoever started it, apart from the moment af
 - **THEN** no second check starts then, and the app's next try, about 15 minutes later, runs the app's own check, starting after the last channel that the app's own check reached, or with the first
 
 ### Requirement: The app's check goes on where it stopped
-When a check that the app started stops before the last channel, because its conditions ended, Android ended its run, the app's process ended or it failed, the app's next run SHALL start with the channel after the last one whose answer it kept, in the order of the channels' names, and end with the last channel. A check that reached the last channel, whoever started it, SHALL let the app's next check start with the first.
+When a check that the app started stops before the last channel, because its conditions ended, Android ended its run, the app's process ended or it failed, the app's next run SHALL start with the channel after the last one whose answer it kept, in the order of the channels' names, and end with the last channel. A check that went through the last channel, whoever started it, SHALL let the app's next check start with the first.
 
 #### Scenario: A long list of channels
 - **WHEN** the user subscribes to 600 channels, and Android ends the app's run after it asked for 300 of them
