@@ -2,6 +2,7 @@ package io.github.dewfallapp
 
 import androidx.compose.ui.test.ComposeUiTestConfig
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasClickAction
@@ -9,15 +10,20 @@ import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.isSelected
+import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
+import io.github.dewfallapp.core.data.cleanup.CleanupSettingsRepository
 import io.github.dewfallapp.core.data.storage.StorageLimitRepository
+import io.github.dewfallapp.core.model.CleanupSettings
 import io.github.dewfallapp.core.model.StorageLimit
+import io.github.dewfallapp.core.model.WatchedCleanup
 import io.github.dewfallapp.core.ui.R as CoreUiR
 import io.github.dewfallapp.feature.downloads.ui.R as DownloadsR
 import io.github.dewfallapp.feature.settings.ui.R as SettingsR
@@ -40,7 +46,8 @@ private const val SCREEN_TIMEOUT_MS = 10_000L
 /**
  * The Settings screen with the real repository and TestSettingsModule's store: the navigation bar's
  * Settings destination, the storage limit's dialog, a choice that the Downloads card then shows,
- * and the back gesture to the inbox. See docs/testing.md#emulator-tests.
+ * the Cleanup card's choice and switch, which stay after the activity is made again, and the back
+ * gesture to the inbox. See docs/testing.md#emulator-tests.
  */
 @HiltAndroidTest
 @RunWith(AndroidJUnit4::class)
@@ -61,6 +68,8 @@ class SettingsTest {
 
     @Inject lateinit var limits: StorageLimitRepository
 
+    @Inject lateinit var cleanup: CleanupSettingsRepository
+
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
 
     private val inboxLabel = context.getString(R.string.navigation_inbox)
@@ -70,6 +79,10 @@ class SettingsTest {
     private val wifiTitle = context.getString(SettingsR.string.settings_wifi_title)
     private val cancel = context.getString(SettingsR.string.settings_limit_cancel)
     private val storage = context.getString(DownloadsR.string.downloads_storage)
+    private val afterAWeek = context.getString(SettingsR.string.settings_cleanup_after_a_week)
+    private val nextNight = context.getString(SettingsR.string.settings_cleanup_next_night)
+    private val clearUnwatched =
+        context.getString(SettingsR.string.settings_cleanup_unwatched_title)
 
     @BeforeTest
     fun setUp() {
@@ -111,6 +124,31 @@ class SettingsTest {
 
         waitForNo(hasText(cancel))
         assertEquals(StorageLimit.DEFAULT, runBlocking { limits.limit.first() })
+    }
+
+    @Test
+    fun cleanupChoicesAreSavedAndStayAfterTheActivityIsMadeAgain() {
+        openSettings()
+        waitFor(hasText(nextNight) and isSelectable() and isSelected())
+
+        compose.onNode(hasText(afterAWeek) and isSelectable()).performScrollTo().performClick()
+        compose
+            .onNode(hasText(clearUnwatched, substring = true) and isToggleable())
+            .performScrollTo()
+            .performClick()
+        waitFor(hasText(afterAWeek) and isSelectable() and isSelected())
+        assertEquals(
+            CleanupSettings(WatchedCleanup.AFTER_A_WEEK, clearUnwatched = true),
+            runBlocking { cleanup.settings.first() },
+        )
+
+        compose.activityRule.scenario.recreate()
+
+        waitFor(hasText(afterAWeek) and isSelectable() and isSelected())
+        compose
+            .onNode(hasText(clearUnwatched, substring = true) and isToggleable())
+            .performScrollTo()
+            .assertIsOn()
     }
 
     @Test
