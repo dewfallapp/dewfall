@@ -4,9 +4,11 @@ import io.github.dewfallapp.core.data.download.ChosenFormat
 import io.github.dewfallapp.core.data.download.ChosenFormats
 import io.github.dewfallapp.core.data.download.DownloadFileKind
 import io.github.dewfallapp.core.data.download.QueueState
+import io.github.dewfallapp.core.model.DownloadFailure
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.test.runTest
 
@@ -279,4 +281,138 @@ internal class StorageLimitRunTest : RunnerFixture() {
         assertEquals(QueueState.DOWNLOADED, queue.row(FIRST).state)
         assertTrue(thumbnail(FIRST).exists())
     }
+
+    @Test
+    fun `a full phone over the limit waits for space and never asks for room`() = runTest {
+        room = whole - 1
+        free = 0
+        waiting(FIRST, byApp = true)
+
+        assertEquals(RunOutcome.RETRY, runApp())
+
+        // The limit is checked first, so the download waits rather than failing for space.
+        assertEquals(QueueState.WAITING, queue.row(FIRST).state)
+        assertNull(queue.row(FIRST).failure)
+        assertTrue("Download waits for space" in lines)
+        assertEquals(emptyList(), roomAsked)
+    }
+
+    @Test
+    fun `the app's own download over the limit never asks for room`() = runTest {
+        room = whole - 1
+        waiting(FIRST, byApp = true)
+
+        runApp()
+
+        assertEquals(QueueState.WAITING, queue.row(FIRST).state)
+        assertEquals(emptyList(), roomAsked)
+    }
+
+    @Test
+    fun `a file of unknown size with less than a range left never asks for room`() = runTest {
+        sizesKnown = false
+        room = audioBytes + MAX_IMAGE_BYTES + RANGE - 1
+        waiting(FIRST, byApp = true)
+
+        runApp()
+
+        assertEquals(QueueState.WAITING, queue.row(FIRST).state)
+        assertFalse(videoPart().exists())
+        assertEquals(emptyList(), roomAsked)
+    }
+
+    @Test
+    fun `a file of unknown size with exactly a range left writes that range`() = runTest {
+        sizesKnown = false
+        room = audioBytes + MAX_IMAGE_BYTES + RANGE
+        waiting(FIRST, byApp = true)
+
+        runApp()
+
+        // The step lets the file start when the writer's first range fits, as the writer does.
+        assertEquals(QueueState.WAITING, queue.row(FIRST).state)
+        assertEquals(RANGE, videoPart().length())
+        assertEquals(1, roomAsked.size)
+    }
+
+    @Test
+    fun `a complete file of unknown size needs no room under the limit`() = runTest {
+        sizesKnown = false
+        val chosen =
+            ChosenFormats(
+                ChosenFormat(136, "video/mp4", null),
+                ChosenFormat(251, "audio/webm", audioBytes),
+            )
+        queue.add(FakeRow(FIRST, FIRST.value + "-folder", chosen = chosen, byApp = true))
+        videoFile().parentFile?.mkdirs()
+        videoFile().writeBytes(video)
+        // Room for the files and the thumbnail, so no range of the video would fit.
+        room = whole
+
+        assertEquals(RunOutcome.DONE, runApp())
+
+        assertEquals(QueueState.DOWNLOADED, queue.row(FIRST).state)
+        assertTrue(audioFile().exists())
+    }
+
+    @Test
+    fun `a wait before a file records the bytes on the phone`() = runTest {
+        // As a run that a stop ended mid-range leaves it: the row lags the part on the phone.
+        sizesKnown = false
+        val chosen =
+            ChosenFormats(
+                ChosenFormat(136, "video/mp4", null),
+                ChosenFormat(251, "audio/webm", audioBytes),
+            )
+        queue.add(
+            FakeRow(
+                FIRST,
+                FIRST.value + "-folder",
+                chosen = chosen,
+                downloadedBytes = RANGE / 2,
+                byApp = true,
+            ),
+        )
+        videoPart().parentFile?.mkdirs()
+        videoPart().writeBytes(video.copyOf(RANGE.toInt()))
+        // Half a range left beside the part, the audio and the thumbnail.
+        room = RANGE + audioBytes + MAX_IMAGE_BYTES + RANGE / 2
+
+        runApp()
+
+        assertEquals(QueueState.WAITING, queue.row(FIRST).state)
+        assertEquals(RANGE, videoPart().length())
+        assertEquals(RANGE, queue.row(FIRST).downloadedBytes)
+        assertEquals(emptyList(), roomAsked)
+    }
+
+    @Test
+    fun `a full phone under the limit asks for room and fails for space, keeping its bytes`() =
+        runTest {
+            val chosen =
+                ChosenFormats(
+                    ChosenFormat(136, "video/mp4", videoBytes),
+                    ChosenFormat(251, "audio/webm", audioBytes),
+                )
+            queue.add(
+                FakeRow(
+                    FIRST,
+                    FIRST.value + "-folder",
+                    chosen = chosen,
+                    downloadedBytes = RANGE,
+                    byApp = true,
+                ),
+            )
+            videoPart().parentFile?.mkdirs()
+            videoPart().writeBytes(video.copyOf(RANGE.toInt()))
+            room = whole
+            free = 0
+
+            assertEquals(RunOutcome.RETRY, runApp())
+
+            assertEquals(QueueState.FAILED, queue.row(FIRST).state)
+            assertEquals(DownloadFailure.NO_SPACE, queue.row(FIRST).failure)
+            assertEquals(RANGE, videoPart().length())
+            assertEquals(1, roomAsked.size)
+        }
 }

@@ -53,9 +53,18 @@ internal fun audioFormat(itag: Int, size: Long?, version: Int = 1) =
         track = null,
     )
 
-/** Free space that is always [bytes], with no cache to clear. */
-internal class SpaceOf(private val bytes: () -> Long) : FreeSpace {
-    override fun makeRoom(folder: java.io.File, bytes: Long) = this.bytes() >= bytes
+/**
+ * Free space that is always [bytes], with no cache to clear. Each [makeRoom] call adds the bytes it
+ * asked for to [asked], so a test can tell whether Android would have been asked to clear cache.
+ */
+internal class SpaceOf(
+    private val bytes: () -> Long,
+    private val asked: MutableList<Long> = mutableListOf(),
+) : FreeSpace {
+    override fun makeRoom(folder: java.io.File, bytes: Long): Boolean {
+        asked += bytes
+        return this.bytes() >= bytes
+    }
 
     override fun usableBytes(folder: java.io.File) = bytes()
 }
@@ -77,6 +86,9 @@ internal abstract class RunnerFixture {
     protected val runState = DownloadRunState()
     protected val lines = mutableListOf<String>()
     protected var free = Long.MAX_VALUE
+
+    /** The bytes of each request for room, in order, each of which may clear cache on a phone. */
+    protected val roomAsked = mutableListOf<Long>()
     protected val clock = TestTimeSource()
 
     /**
@@ -163,7 +175,7 @@ internal abstract class RunnerFixture {
                 files = files,
                 mediaCalls = Provider { routed.calls },
                 decoding = AllDecode,
-                freeSpace = SpaceOf { free },
+                freeSpace = SpaceOf({ free }, roomAsked),
                 writer = FormatWriter(Dispatchers.IO, rangeBytes = 100L * 1024),
                 outcomes = DownloadOutcomes(queue, files, logger),
                 thumbnails =
