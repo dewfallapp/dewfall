@@ -24,3 +24,11 @@ None.
 
 - `:core:download`: the order of the two checks in VideoDownloader's step before each file, and its tests in StorageLimitRunTest, with a fake free space that records each request for room.
 - No schema, dependency, UI text or other module changes. The WAIT_FOR_SPACE outcome and its words (#310) and the overnight run's handling of it (#61) are unchanged.
+
+## The maintainer's answers
+
+1. Question (December 7, 2026, cross-session message from #318's session to the coordinating session): "#318: when the phone is full AND the storage limit is reached for a download the app started by itself, which outcome wins? Today: NO_SPACE (row FAILED, 'Not enough space on this phone', never retried by itself). The change checks the limit first, so it becomes WAIT_FOR_SPACE (row WAITING, tried again next night; once the limit lets it start, a still-full phone fails it with NO_SPACE as before), and Android is never asked to clear other apps' cache for a download the limit stops. Both end the night. [...] Tapped downloads unchanged." Options: "Limit wins, approve (Recommended)" / "Phone full wins".
+
+   Answer, December 7, 2026, cross-session message: "#318: "Limit wins, approve (Recommended)" for check-limit-before-clearing-cache at 37ccc5a1. When the phone is full and the limit is reached, the app's own download waits for space (WAITING, tried again the next night) and Android is never asked to clear cache. Under the limit, a full phone still fails with NO_SPACE. Tapped downloads don't change."
+
+   Answered by the coordinating session under the maintainer's delegation of December 1, 2026.
