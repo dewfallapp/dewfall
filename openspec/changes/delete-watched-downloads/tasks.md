@@ -14,7 +14,7 @@ One pull request on branch `feat/64-deletion-rules`. It closes #64 and archives 
 - [ ] 2.2 Add `HeldVideo` to `:core:data`, bound in `:core:playback` to WatchProgress, which sets it in `itemChanged`, with a JVM test that it follows item changes and clears on null; verify `./gradlew :core:playback:testDebugUnitTest` passes
 - [ ] 2.3 Add `Cleanup` and RoomCleanup (`runOvernight`, `runRightAway`, one Mutex, folders deleted on the files dispatcher in NonCancellable, the count logged) with JVM tests on FakeDownloadDao and fakes of the settings and HeldVideo, as design.md's Testing lists; verify `./gradlew :core:data:testDebugUnitTest` passes
 - [ ] 2.4 Add RightAwayCleanup and start it from DewfallApplication's `onCreate`, with JVM tests: it runs only for RIGHT_AWAY, runs again when the held video lets go, skips when the only watched download is the held one, and recovers from a Flow that throws; verify `./gradlew :core:data:testDebugUnitTest :app:testDebugUnitTest` passes
-- [ ] 2.5 Tell #61's session about the hook, then call cleanup in `overnightRun` between the check step and the downloads, with OvernightWorker and DownloadWorkerFactory passing it, and tests that cleanup runs before the downloads, and that the downloads run when cleanup throws; verify `./gradlew :core:download:testDebugUnitTest` passes
+- [ ] 2.5 Agree the shape of `overnightRun` with #61's session (told on December 7, 2026, answer 7), then call cleanup in `overnightRun` between the check step and the downloads, with OvernightWorker and DownloadWorkerFactory passing it, and tests that cleanup runs before the downloads, and that the downloads run when cleanup throws; verify `./gradlew :core:download:testDebugUnitTest` passes
 
 ## 3. The Settings screen
 
