@@ -21,7 +21,13 @@ While a video plays or is paused, until its notification goes away, Android show
 
 While a video downloads, Android shows a notification that says "Downloading a video" with its progress. It never names the video. On Android 13 and later, Dewfall doesn't ask for permission to show notifications, so until you allow them in the system settings, Android shows the download only in its list of active apps. On Android 14 and later, a download that goes on by itself after the app's process ended may run where Android shows it nowhere, neither in the notifications nor in the list of active apps, until you open the app or, if you allow notifications by then, until the download's next run. Like any download you started, it may use any connection, mobile data included.
 
-The downloads that Dewfall starts by itself while your phone charges show no notification, and Android's list of active apps doesn't list them.
+The downloads that Dewfall starts by itself while your phone charges show no notification while they run, and Android's list of active apps doesn't list them.
+
+## The "Downloads paused" notification
+
+When the downloads that Dewfall starts by itself stop because they reached your storage limit, or the next video doesn't fit under it, Dewfall shows one silent notification that says "Downloads paused", with your storage limit and the number of new videos that wait, such as "Storage is full at your 10 GB limit. 3 new videos are waiting for space." It never names a video or a channel. Dewfall doesn't ask for permission to show notifications, so Android shows it only if you allow them.
+
+By default, Android may show the whole notification on the lock screen, the limit and the number included, so anyone who sees your locked phone may read them. If you hide sensitive notification content on the lock screen, the lock screen shows only "Downloads paused". Android also has a setting that hides silent notifications from the lock screen, which can hide this one there entirely. Apps that may read your notifications, such as apps you gave notification access and some of the phone's own apps, can always read it, and the companion apps of watches and cars may show it on those devices. Dewfall keeps on your phone only that the downloads wait for space, whether it showed the notification, and how much the downloads that reached the limit had downloaded then. It sends none of it anywhere.
 
 ## Network connections
 
