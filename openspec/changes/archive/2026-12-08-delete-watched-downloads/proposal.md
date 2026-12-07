@@ -2,7 +2,7 @@
 
 ## Why
 
-Phase 7 downloads new videos every night, and nothing deletes them yet, so the downloads only grow until the storage limit stops them. docs/roadmap.md's "Decisions already made", item 6, and [ADR 0005](../../../docs/adr/0005-download-deletion-rules.md) set the rules: a video counts as watched at about 90 percent, and the following night's cleanup deletes it; the user can switch this to right away, after a week or never; a kept video is never deleted; and clearing unwatched videos after two weeks is an optional setting. The roadmap's Phase 7 task "Deletion rules and settings" ([#64](https://github.com/dewfallapp/dewfall/issues/64)) asks for them. The phase is done when "yesterday's watched videos are gone".
+Phase 7 downloads new videos every night, and nothing deletes them yet, so the downloads only grow until the storage limit stops them. docs/roadmap.md's "Decisions already made", item 6, and [ADR 0005](../../../../docs/adr/0005-download-deletion-rules.md) set the rules: a video counts as watched at about 90 percent, and the following night's cleanup deletes it; the user can switch this to right away, after a week or never; a kept video is never deleted; and clearing unwatched videos after two weeks is an optional setting. The roadmap's Phase 7 task "Deletion rules and settings" ([#64](https://github.com/dewfallapp/dewfall/issues/64)) asks for them. The phase is done when "yesterday's watched videos are gone".
 
 ## What Changes
 
