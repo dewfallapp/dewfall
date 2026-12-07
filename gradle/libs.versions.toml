@@ -29,7 +29,7 @@ ksp = "2.3.14"
 # Room 3, in the androidx.room3 package, for the runtime, the compiler and the Gradle plugin.
 # Room 2 is deprecated. See docs/architecture.md#build-settings.
 room3 = "3.0.3"
-lifecycle = "2.11.0"
+lifecycle = "2.11.1"
 # The app's navigation between screens. See docs/architecture.md#navigation.
 navigation3 = "1.2.1"
 # The player: ExoPlayer in a media session service. See docs/architecture.md#the-player.
