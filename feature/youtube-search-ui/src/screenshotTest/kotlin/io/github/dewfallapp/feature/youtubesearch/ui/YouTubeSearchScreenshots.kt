@@ -50,6 +50,7 @@ private fun UnsubscribeDialogScreenshot() = UnsubscribeDialogPreview()
     name = "Dark",
     uiMode = Configuration.UI_MODE_NIGHT_YES or Configuration.UI_MODE_TYPE_NORMAL,
 )
+@Preview(name = "LargeFont", fontScale = 2f)
 @Composable
 private fun BeforeTheFirstSearchScreenshot() = BeforeTheFirstSearchPreview()
 

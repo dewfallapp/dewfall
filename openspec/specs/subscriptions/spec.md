@@ -419,11 +419,11 @@ Tapping a row SHALL open that channel's page, with the Channels screen underneat
 - **THEN** one channel page opens, and one back gesture returns to the Channels screen
 
 ### Requirement: The Channels screen says when there are no channels
-When the user subscribes to no channel, the Channels screen SHALL show the channels glyph in a round disc, then say "No channels yet", then "Find channels with Search YouTube. Their new videos show in your inbox.", with a "Search YouTube" button that opens Search YouTube. It SHALL NOT suggest channels.
+When the user subscribes to no channel, the Channels screen SHALL show the channels glyph in a round disc, then say "No channels yet", then "Find channels with Search YouTube. Their new videos download overnight and wait for you in your inbox.", with a "Search YouTube" button that opens Search YouTube. It SHALL NOT suggest channels.
 
 #### Scenario: No channels yet
 - **WHEN** the user subscribes to no channel and opens the Channels screen
-- **THEN** it says "No channels yet" and offers "Search YouTube", and tapping it opens Search YouTube
+- **THEN** it says "No channels yet" and "Find channels with Search YouTube. Their new videos download overnight and wait for you in your inbox.", and offers "Search YouTube", and tapping it opens Search YouTube
 
 ### Requirement: The Channels screen says when it can't be read
 When the app can't read what it keeps on the phone for the Channels screen, the screen SHALL show the error glyph, "Your channels can't be shown" and "Dewfall couldn't read what it keeps on this phone. Restarting the app may help.", and SHALL NOT crash. Its search button and the navigation bar SHALL still work. When the screen shows again after its read stopped, it SHALL read again.

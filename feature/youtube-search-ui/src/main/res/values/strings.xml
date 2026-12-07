@@ -8,7 +8,7 @@
     <string name="youtube_search_clear">Clear search</string>
 
     <string name="youtube_search_intro_title">Find a video or a channel</string>
-    <string name="youtube_search_intro_body">Videos you open from here stream right away. Subscribe to a channel to see its new videos in your inbox.</string>
+    <string name="youtube_search_intro_body">Videos you open from here stream right away. Subscribe to a channel and its new videos download overnight with the rest.</string>
     <string name="youtube_search_loading">Searching YouTube</string>
     <string name="youtube_search_channels_heading">Channels</string>
     <string name="youtube_search_videos_heading">Videos</string>

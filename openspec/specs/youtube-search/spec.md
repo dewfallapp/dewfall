@@ -49,11 +49,11 @@ The screen SHALL send a search to YouTube only when the user presses the on-scre
 - **THEN** no request goes to YouTube, and the results area doesn't change
 
 ### Requirement: The screen explains itself before the first search
-Before the first search, the screen SHALL say that it finds videos and channels, that a video opened from it streams right away, and that a channel's new videos show in the inbox once the user subscribes to it. The line under the screen's title SHALL say "Videos to stream and channels to follow".
+Before the first search, the screen SHALL say "Find a video or a channel", then "Videos you open from here stream right away. Subscribe to a channel and its new videos download overnight with the rest." The line under the screen's title SHALL say "Videos to stream and channels to follow".
 
 #### Scenario: Nothing searched yet
 - **WHEN** the screen opens and nothing has been searched
-- **THEN** it shows "Find a video or a channel", the message, and no results
+- **THEN** it shows "Find a video or a channel", "Videos you open from here stream right away. Subscribe to a channel and its new videos download overnight with the rest.", and no results
 
 ### Requirement: One search at a time
 While a search runs, the screen SHALL show that it is loading. A new search SHALL replace a running one, and the screen SHALL show only the answer to the latest search, even when two searches have the same text.

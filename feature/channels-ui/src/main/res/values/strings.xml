@@ -42,7 +42,7 @@
     </plurals>
 
     <string name="channels_no_channels_title">No channels yet</string>
-    <string name="channels_no_channels_body">Find channels with Search YouTube. Their new videos show in your inbox.</string>
+    <string name="channels_no_channels_body">Find channels with Search YouTube. Their new videos download overnight and wait for you in your inbox.</string>
     <!-- The content description of the glyph above "No channels yet". -->
     <string name="channels_no_channels_icon">Channels</string>
     <string name="channels_search_button">Search YouTube</string>
