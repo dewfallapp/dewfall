@@ -10,7 +10,7 @@ A download SHALL fail, keep no partial files, and say "Download failed" when You
 - **THEN** the video says "Download failed" and the phone keeps none of its files
 
 #### Scenario: A full phone
-- **WHEN** the phone has less free space than the rest of the video's files
+- **WHEN** the phone has less free space than the rest of the video's files, and the storage limit doesn't already stop the download
 - **THEN** the video says "Not enough space on this phone", and a tap on the download button after space was freed goes on from the bytes it had
 
 #### Scenario: An expired link
