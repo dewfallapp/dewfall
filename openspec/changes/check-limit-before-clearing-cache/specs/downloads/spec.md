@@ -18,7 +18,7 @@ A download SHALL fail, keep no partial files, and say "Download failed" when You
 - **THEN** the app fetches new links and goes on from where it stopped
 
 ### Requirement: The storage limit stops the app's own downloads
-A download that the app starts by itself SHALL NOT start a file, or a part of a file, that could take the space that downloads take, as the Downloads screen's card counts it, past the storage limit, counting what the download still needs of its files and its thumbnail. It SHALL keep the bytes it has and wait for space, until the app's next overnight run tries it again. The limit SHALL never delete a download to make room. The limit SHALL be checked before the phone's free storage: a download that the limit stops SHALL wait for space even when the phone's free storage can't hold the rest of its files either, and the app SHALL NOT ask Android to clear cache for it.
+A download that the app starts by itself SHALL NOT start a file, or a part of a file, that could take the space that downloads take, as the Downloads screen's card counts it, past the storage limit, counting what the download still needs of its files and its thumbnail. It SHALL keep the bytes it has and wait for space, until the app's next overnight run tries it again. The limit SHALL never delete a download to make room. The limit SHALL be checked before the phone's free storage: a download that the limit doesn't let start its next file, or the first part of a file whose size YouTube didn't give, SHALL wait for space even when the phone's free storage can't hold the rest of its files either, and the app SHALL NOT ask Android to clear cache for it.
 
 #### Scenario: The app's own download doesn't fit
 - **WHEN** the limit is 10 GB, downloads take 9.5 GB, and a download that the app started by itself needs 800 MB more
@@ -55,6 +55,10 @@ A download that the app starts by itself SHALL NOT start a file, or a part of a 
 #### Scenario: A full phone with the limit reached too
 - **WHEN** the limit is 10 GB, downloads take 9.9 GB, the phone has 100 MB free, and a download that the app started by itself needs 800 MB more
 - **THEN** it writes nothing more, keeps its bytes, waits for space, doesn't say "Not enough space on this phone", and the app doesn't ask Android to clear cache for it
+
+#### Scenario: Less than a part left for a file whose size YouTube doesn't give
+- **WHEN** a download that the app started by itself has a file whose size YouTube didn't give, and the space left under the limit is 5 MB
+- **THEN** it writes nothing of that file, keeps its bytes, waits for space, and the app doesn't ask Android to clear cache for it
 
 #### Scenario: A full phone under the limit
 - **WHEN** the limit is 10 GB, downloads take 5 GB, the phone has 100 MB free, and a download that the app started by itself needs 800 MB more
