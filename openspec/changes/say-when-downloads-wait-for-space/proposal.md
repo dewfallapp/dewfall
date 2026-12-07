@@ -46,7 +46,7 @@ None.
 - `:feature:downloads-logic` and `-ui`: the rows and the card. `:feature:player-logic` and `-ui`: the chip's new state. `:feature:inbox-logic` and `-ui`: the banner, its intents and its actions.
 - `:app`: the inbox's two new actions, and opening Settings or Downloads from the notification's actions.
 - Strings, previews, screenshot tests and their reference images; reducer, ViewModel, repository and DAO tests.
-- docs/architecture.md, a dated note in ADR 0005 that #310 now tells the user, a dated note in ADR 0012 that this notice is separate from #62's and doesn't make the overnight job a foreground one, PRIVACY.md's notification sections, docs/testing.md's hand check, and AGENTS.md's product rule "User data stays on the device", which names the notification's limit and count as a second exception, quoting answers 3 and 9. openspec/config.yaml's copy of that rule gets the same.
+- docs/architecture.md, a dated note in ADR 0005 that #310 now tells the user, a dated note in ADR 0012 that this notice is separate from #62's and doesn't make the overnight job a foreground one, PRIVACY.md's notification sections, docs/testing.md's hand check, and AGENTS.md's product rule "User data stays on the device", which names the notification's limit and count as a second exception, quoting answers 3, 9 and 13. openspec/config.yaml's copy of that rule gets the same.
 - No new dependency. Nothing is sent anywhere.
 - One pull request that closes #310 and archives this change as its last commit.
 
