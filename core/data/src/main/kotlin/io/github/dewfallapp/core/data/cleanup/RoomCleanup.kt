@@ -11,6 +11,7 @@ import io.github.dewfallapp.core.model.CleanupSettings
 import io.github.dewfallapp.core.model.cleanupCutoffs
 import io.github.dewfallapp.core.model.isNightRun
 import io.github.dewfallapp.core.model.nightReference
+import io.github.dewfallapp.core.model.nightStart
 import java.io.IOException
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -61,9 +62,14 @@ constructor(
         // A day run counts from its own start, so it reads and writes nothing.
         val stored = if (isNightRun(local.toLocalTime())) readNight() else Result.success(null)
         val reference = stored.map { nightReference(it, runStart, zone) }.getOrNull()
-        // An unreadable night deletes nothing this run, and the run's start, written here, lets
-        // the night's next runs count again.
-        val kept = if (reference == null || reference.recorded) record(runStart) else true
+        val kept =
+            when {
+                // An unreadable night deletes nothing this run. The night's earliest start, written
+                // here, lets its next runs count again, never deleting more than its first run.
+                reference == null -> record(nightStart(runStart, zone))
+                reference.recorded -> record(runStart)
+                else -> true
+            }
         return reference?.takeIf { kept }?.let { CleanupRun.Overnight(it.reference, it.night) }
     }
 
@@ -103,21 +109,26 @@ constructor(
         val current = settings.settingsForCleanup.first() ?: return@withLock 0
         val due = cutoffs(current)
         if (due.none) return@withLock 0
-        val removed =
-            cleanupDao.removeForCleanup(
-                watchedBefore = due.watchedBefore,
-                unwatchedBefore = due.unwatchedBefore,
-                held = held.video.value?.value,
-            )
-        if (removed.isEmpty()) return@withLock 0
-        // The rows are gone, so their folders go too, even if the caller is cancelled now. A
-        // folder left behind is deleted by the queue runner's sweep.
-        withContext(NonCancellable + filesDispatcher) {
-            for (row in removed) {
-                files.delete(row.folder)
+        // The delete, its folders and the log line finish together, even if the caller is
+        // cancelled meanwhile, as "Right away" is by its own delete's change to the table, so no
+        // row goes without its folder. A folder left behind after a failed delete or a process
+        // that ended goes in the queue runner's sweep.
+        withContext(NonCancellable) {
+            val removed =
+                cleanupDao.removeForCleanup(
+                    watchedBefore = due.watchedBefore,
+                    unwatchedBefore = due.unwatchedBefore,
+                    held = held.video.value?.value,
+                )
+            if (removed.isNotEmpty()) {
+                withContext(filesDispatcher) {
+                    for (row in removed) {
+                        files.delete(row.folder)
+                    }
+                }
+                log.info("Cleanup deleted downloads", LogField.count("downloads", removed.size))
             }
+            removed.size
         }
-        log.info("Cleanup deleted downloads", LogField.count("downloads", removed.size))
-        removed.size
     }
 }

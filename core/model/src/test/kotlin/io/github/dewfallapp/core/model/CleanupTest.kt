@@ -255,6 +255,23 @@ class CleanupTest {
     }
 
     @Test
+    fun `a night's earliest start is 18 00 on its evening`() {
+        val evening = at("2026-12-07", "18:00")
+        assertEquals(evening, nightStart(at("2026-12-08", "00:30"), LONDON))
+        assertEquals(evening, nightStart(at("2026-12-07", "23:00"), LONDON))
+        assertEquals(evening, nightStart(evening, LONDON))
+    }
+
+    @Test
+    fun `a later run counts from the night's earliest start`() {
+        val earliest = nightStart(at("2026-12-08", "00:30"), LONDON)
+        assertEquals(
+            NightReference(earliest, night = true, recorded = false),
+            nightReference(earliest, at("2026-12-08", "02:00"), LONDON),
+        )
+    }
+
+    @Test
     fun `no cutoff for a null side`() {
         assertNull(CleanupCutoffs(null, null).watchedBefore)
         assertFalse(CleanupCutoffs(NOW, null).none)

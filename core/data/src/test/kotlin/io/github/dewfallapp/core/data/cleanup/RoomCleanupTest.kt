@@ -28,6 +28,7 @@ import kotlin.time.Instant
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
@@ -97,13 +98,16 @@ class RoomCleanupTest {
     }
 
     @Test
-    fun `a record that can't be read deletes nothing and is written again`() = runTest {
-        night.failReads = true
+    fun `a record that can't be read deletes nothing and records the night's earliest start`() =
+        runTest {
+            night.failReads = true
 
-        assertNull(cleanup(FakeCleanupDao()).startNight(NIGHT))
-        assertEquals(listOf(NIGHT), night.writes)
-        assertEquals(listOf("Cleanup night not read"), lines.map { it.substringBefore('\n') })
-    }
+            assertNull(cleanup(FakeCleanupDao()).startNight(NIGHT))
+            // 18:00 in London on the night's evening, so the night's next runs delete no more
+            // than its first run would have.
+            assertEquals(listOf(Instant.parse("2026-12-07T18:00:00Z")), night.writes)
+            assertEquals(listOf("Cleanup night not read"), lines.map { it.substringBefore('\n') })
+        }
 
     @Test
     fun `a record that can't be written deletes nothing`() = runTest {
@@ -185,6 +189,23 @@ class RoomCleanupTest {
 
         assertFailsWith<IllegalStateException> { cleanup(dao).runRightAway() }
         assertTrue(File(root, "f-aaaaaaaaaaa").exists())
+    }
+
+    @Test
+    fun `a run cancelled during its delete still deletes the folders`() = runTest {
+        settings.forCleanup.value = CleanupSettings(WatchedCleanup.RIGHT_AWAY, false)
+        val gate = CompletableDeferred<Unit>()
+        val dao = FakeCleanupDao(rows = listOf(finished("aaaaaaaaaaa")), gate = gate)
+
+        val run = launch { cleanup(dao).runRightAway() }
+        runCurrent()
+        // As "Right away"'s next database change cancels the run while the delete runs.
+        run.cancel()
+        gate.complete(Unit)
+        run.join()
+
+        assertFalse(File(root, "f-aaaaaaaaaaa").exists())
+        assertTrue(lines.single().startsWith("Cleanup deleted downloads"))
     }
 
     @Test

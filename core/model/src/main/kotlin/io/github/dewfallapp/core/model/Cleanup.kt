@@ -121,6 +121,20 @@ fun nightKey(start: LocalDateTime): LocalDate =
     start.minusHours(NIGHT_STARTS.toLong()).toLocalDate()
 
 /**
+ * The earliest time that the night of a night run starting at [start], in the phone's time zone
+ * [zone], can have begun: 18:00 on its key's date, and never after [start]. Counting from it can
+ * only delete less than counting from the night's first run, so a run that can't read the first
+ * run's start records this one.
+ */
+fun nightStart(start: Instant, zone: ZoneId): Instant {
+    val evening =
+        nightKey(start.localIn(zone)).atTime(NIGHT_STARTS, 0).atZone(zone).toInstant().let {
+            Instant.fromEpochMilliseconds(it.toEpochMilli())
+        }
+    return minOf(evening, start)
+}
+
+/**
  * Where an overnight run stands: its [reference] time, whether it is a [night] run, and whether the
  * reference must be [recorded] as the night's first night run.
  */
