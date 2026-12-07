@@ -8,7 +8,7 @@
 - WorkManager, as its 2.11.1 sources in the Gradle cache and androidx-main on GitHub show it, read on December 7, 2026 (WorkSpec.kt, WorkerWrapper.kt, WorkSpecDao.kt, WorkerUpdater.kt). The app uses 2.12.0, so the ADR note cites its sources jar, and the hand check below confirms the parts that matter on it:
   - `WorkerWrapper.trySetRunning` adds one to the work's `runAttemptCount` at the start of every run. A stop by the system sets the work back to ENQUEUED and keeps the count; only a success of a periodic work (`resetPeriodic`) sets it back to 0 and sets `lastEnqueueTime` to now.
   - `WorkSpec.calculateNextRunTime`: an override set by `PeriodicWorkRequest.Builder.setNextScheduleTimeOverride` wins over backoff and interval; after the first period it is pushed to at least `lastEnqueueTime` plus 15 minutes (`MIN_PERIODIC_INTERVAL_MILLIS`). Otherwise a work with a count above 0 runs at `lastEnqueueTime` plus the backoff for that count, up to 5 hours, and a periodic one with a count of 0 at `lastEnqueueTime` plus its interval.
-  - An UPDATE of a running work (`updateWorkImpl`) keeps its state, count, `lastEnqueueTime` and period count, raises its generation, sets the new override, and doesn't stop the run: the result is APPLIED_FOR_NEXT_RUN. When that run ends, `resetPeriodic` clears the override only if its generation is the run's own, so an override set during the run survives it. The builder's KDoc names this use: "customize the backoff behavior of a Worker by catching Exceptions in startWork and using this method to schedule a retry".
+  - An UPDATE of a running work (`updateWorkImpl`) keeps its state, count, `lastEnqueueTime` and period count, raises its generation, sets the new override and raises the override's own generation, `nextScheduleTimeOverrideGeneration`, and doesn't stop the run: the result is APPLIED_FOR_NEXT_RUN. When that run ends, `resetPeriodic` clears the override only where `nextScheduleTimeOverrideGeneration` still equals the one the run started with, so an override set during the run survives it. The builder's KDoc names this use: "customize the backoff behavior of a Worker by catching Exceptions in startWork and using this method to schedule a retry".
 
 ## Goals / Non-Goals
 
@@ -54,6 +54,8 @@ A try waits 15 minutes, then 30 minutes, 1 hour, 2 hours and 4 hours, each count
 - A run that ends with nothing to try starts the count again. That includes a run whose check returned STOPPED while the run itself went on, so the check neither failed nor finished, and whose downloads ended DONE.
 
 ### Only a finished check counts for the period
+
+When the app's check comes due while the user's check runs, `runInBackground()` joins it and returns its outcome. The user's check saves no progress for the app (`resumes = false`), so after it fails, the app's next try runs the app's own check from after the last channel that the app's own check reached, or from the first. This change leaves `:core:data` as it is.
 
 `overnight-check-ended` is written only after a FINISHED outcome. A failed check still queues, but no longer counts, so the next run, a try or a run after a stop, goes on with it from the channel where it stopped, as UploadsChecker already does after a stop. The rule "at most one check every 12 hours" holds for checks that went through every channel. A run after a stop of a run whose check failed checks again right away, which is one request for the channel where it stopped.
 

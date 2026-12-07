@@ -92,7 +92,7 @@ Only one check SHALL run at a time, whoever started it, apart from the moment af
 
 #### Scenario: Due during the user's check that fails
 - **WHEN** the user's check runs and the app's check comes due, and the user's check stops because YouTube can't be reached
-- **THEN** no second check starts then, and the app's next try, about 15 minutes later, goes on with the check from the channel where it stopped
+- **THEN** no second check starts then, and the app's next try, about 15 minutes later, runs the app's own check, starting after the last channel that the app's own check reached, or with the first
 
 ### Requirement: The app's check goes on where it stopped
 When a check that the app started stops before the last channel, because its conditions ended, Android ended its run, the app's process ended or it failed, the app's next run SHALL start with the channel after the last one whose answer it kept, in the order of the channels' names, and end with the last channel. A check that reached the last channel, whoever started it, SHALL let the app's next check start with the first.
