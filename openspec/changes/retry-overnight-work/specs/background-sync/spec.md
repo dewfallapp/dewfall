@@ -79,6 +79,21 @@ The app SHALL run the check for new videos that the subscriptions spec describes
 - **WHEN** the phone restarts and is then plugged in on Wi-Fi, and the app isn't opened
 - **THEN** the app's checks go on as before the restart
 
+### Requirement: The app's check and the user's check are one
+Only one check SHALL run at a time, whoever started it, apart from the moment after a cancel that the subscriptions spec's "A check for new videos saves every subscribed channel's uploads" allows. When the app's check is due while the user's check runs, the app SHALL NOT start a second check, and SHALL count the user's check as its own. While the app's check runs, the inbox's "Check for new videos" button SHALL NOT start another check, as the inbox spec's "The inbox shows a running check" says.
+
+#### Scenario: Due during the user's check
+- **WHEN** the user's check runs and the app's check comes due, and the user's check reaches the last channel
+- **THEN** no second check starts, and the app's next check comes 12 hours or more later
+
+#### Scenario: The button during the app's check
+- **WHEN** the app's check runs while the inbox shows
+- **THEN** the "Check for new videos" button can't be tapped, and the line reads "Checking for new videos" until the check ends, then "Inbox", and the button can be tapped again
+
+#### Scenario: Due during the user's check that fails
+- **WHEN** the user's check runs and the app's check comes due, and the user's check stops because YouTube can't be reached
+- **THEN** no second check starts then, and the app's next try, about 15 minutes later, goes on with the check from the channel where it stopped
+
 ### Requirement: The app's check goes on where it stopped
 When a check that the app started stops before the last channel, because its conditions ended, Android ended its run, the app's process ended or it failed, the app's next run SHALL start with the channel after the last one whose answer it kept, in the order of the channels' names, and end with the last channel. A check that reached the last channel, whoever started it, SHALL let the app's next check start with the first.
 
@@ -95,7 +110,7 @@ When a check that the app started stops before the last channel, because its con
 - **THEN** the app's next try, about 15 minutes later, starts with the fourth channel
 
 ### Requirement: The app's downloads stop when the conditions end
-When the phone is unplugged or leaves the unmetered network during one of the app's downloads, it SHALL stop and keep its bytes. When Android stopped the app's work first, the app's downloads SHALL go on the next time the phone charges on an unmetered network, with no new check. When the download saw its connection drop first, they SHALL go on at the app's next try, once the phone charges on an unmetered network, as "The app's overnight work tries again with a growing wait" says.
+When the phone is unplugged or leaves the unmetered network during one of the app's downloads, it SHALL stop and keep its bytes. When Android stopped the app's work first, the app's downloads SHALL go on the next time the phone charges on an unmetered network, with no new check, other than going on with a check that failed. When the download saw its connection drop first, they SHALL go on at the app's next try, once the phone charges on an unmetered network, as "The app's overnight work tries again with a growing wait" says.
 
 #### Scenario: Unplugged in the morning
 - **WHEN** the app's download is at 40 percent and the user unplugs the phone
