@@ -32,3 +32,12 @@ The downloads spec needs no change: its storage limit says a download that waits
 - Docs: a dated note for #61 in ADR 0012, docs/architecture.md's overnight work and storage limit sections, docs/testing.md's hand checks.
 - No new dependency, and no new request: each try sends what a run sends today.
 - Left to their own issues: WorkManager's jobless race for the overnight worker (#288), the overnight notification (#62), the storage-limit check order (#318), the waiting-for-space words (#310).
+
+## The maintainer's answers
+
+Answered by the coordinating session under the maintainer's delegation of December 1, 2026, in a cross-session message on December 7, 2026, to four choices about this change at commit 4eeba423:
+
+1. "Approve the change as it stands at 4eeba423?" Answer: "Approve (Recommended)".
+2. "NO_SPACE: "No try, ends the night as today (Recommended)" / "Try it too"." Answer: "No try, ends the night as today (Recommended)".
+3. "A failed check: "Tries too, only a finished check counts for 12 h (Recommended)" / "Only downloads try; a failed check waits 12 h as today"." Answer: "Tries too, only a finished check counts for 12 h (Recommended)".
+4. "ADR 0012's decision (success + override instead of a changed Result mapping), recorded in a dated note: "Approve (Recommended)" / "No"." Answer: "Approve (Recommended)".
