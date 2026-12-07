@@ -193,7 +193,7 @@ Cleanup SHALL NOT delete the download of the video that the player holds, under 
 - **THEN** the download stays while the player holds the video, and a later run deletes it
 
 ### Requirement: A night's start that can't be kept
-A night run that can't read or save the start of the night's first night run SHALL delete no download. After a failed read, the night's later runs SHALL count from 18:00 that night, which never deletes more than counting from its first run. After the night's first run fails to save its start, the night's next run MAY count from its own start.
+A night run that can't read or save the start of the night's first night run SHALL delete no download. After a failed read, the night's later runs SHALL count from 18:00 that night, which never deletes more than counting from the night's first run, unless 18:00 can't be saved either. When the night's first run can't save its start, or can't read it and can't save 18:00, the night's next run MAY count from its own start.
 
 #### Scenario: The night's start can't be read
 - **WHEN** the user finishes a downloaded video at 21:00, the overnight work runs at 23:00 and again at 00:30, the 00:30 run can't read when the 23:00 run started, and the work runs again at 02:00
@@ -201,6 +201,10 @@ A night run that can't read or save the start of the night's first night run SHA
 
 #### Scenario: The night's start can't be saved
 - **WHEN** the user finishes a downloaded video at 21:00, the overnight work runs at 23:00 and can't save when it started, and the work runs again at 00:30
+- **THEN** the 23:00 run deletes no download, and the 00:30 run counts from 00:30 and deletes the download, which the 23:00 run would have kept
+
+#### Scenario: The night's start can't be read or saved
+- **WHEN** the user finishes a downloaded video at 21:00, the overnight work runs at 23:00, can't read when the night started and can't save 18:00, and the work runs again at 00:30
 - **THEN** the 23:00 run deletes no download, and the 00:30 run counts from 00:30 and deletes the download, which the 23:00 run would have kept
 
 ### Requirement: Cleanup deletes nothing it can't check
