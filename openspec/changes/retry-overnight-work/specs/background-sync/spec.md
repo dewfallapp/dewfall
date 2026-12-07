@@ -1,15 +1,11 @@
 ## ADDED Requirements
 
 ### Requirement: The app's overnight work tries again with a growing wait
-When a run of the app's overnight work ends with its check failed, or with one of the app's downloads waiting for a connection, for YouTube or for space under the storage limit, or stopped by a failure on the phone, the app SHALL run the work again about 15 minutes later, and after each next such end wait twice as long: 30 minutes, 1 hour, 2 hours, then 4 hours. Each try SHALL run only while the phone charges on an unmetered network that Android sees as connected to the internet.
+When a run of the app's overnight work ends with its check failed, or with one of the app's downloads waiting for a connection or for space under the storage limit, or stopped by a failure on the phone, the app SHALL run the work again about 15 minutes later, and after each next such end wait twice as long: 30 minutes, 1 hour, 2 hours, then 4 hours. Each try SHALL run only while the phone charges on an unmetered network that Android sees as connected to the internet.
 
 #### Scenario: A short drop of the connection
 - **WHEN** one of the app's downloads is at 40 percent at 23:00, the internet of the home Wi-Fi drops for 5 minutes while the phone stays plugged in, and the download sees the connection drop
 - **THEN** the app goes on with it from about 40 percent about 15 minutes later, without checking every channel again
-
-#### Scenario: YouTube blocks a download at night
-- **WHEN** YouTube blocks one of the app's downloads at night, and blocks it again at the app's first and second tries
-- **THEN** the download fails after the third block, as the downloads spec says, and the app goes on with its next download in the same run
 
 #### Scenario: The limit raised in the evening
 - **WHEN** one of the app's downloads waits for space under the storage limit at 22:00, and the user raises the limit at 22:20
@@ -27,7 +23,7 @@ When a run of the app's overnight work ends with its check failed, or with one o
 After the fifth try in a row that ends as "The app's overnight work tries again with a growing wait" says, the app SHALL NOT try again, and SHALL wait for its next time, 12 hours or more later. A run that ends with nothing to try again, a run that a download failing for want of room ends, and the end of the fifth try SHALL start the count of tries again. A run that Android stops SHALL neither count as a try nor start the count again.
 
 #### Scenario: YouTube not loading all night
-- **WHEN** the phone charges on home Wi-Fi whose internet works, YouTube isn't loading from 23:00 until the morning, and the app's work runs at 23:00
+- **WHEN** the phone charges on home Wi-Fi whose internet works, YouTube isn't loading from 23:00 until the morning, none of the app's downloads waits, and the app's work runs at 23:00
 - **THEN** the app tries again at about 23:15, 23:45, 00:45, 02:45 and 06:45, and then doesn't run its work by itself before about 18:45
 
 #### Scenario: No internet
@@ -35,19 +31,23 @@ After the fifth try in a row that ends as "The app's overnight work tries again 
 - **THEN** the try doesn't run before Android sees the internet again, and runs soon after 01:00
 
 #### Scenario: A try that works
-- **WHEN** the app's second try of the night downloads every waiting video, and the app's run on the next night ends with YouTube not loading one of its downloads
+- **WHEN** the app's second try of the night downloads every waiting video, and the app's run on the next night ends with its check stopped because YouTube isn't loading
 - **THEN** the app tries again about 15 minutes after that run, not after 1 hour
 
 #### Scenario: Android ends a try's run
 - **WHEN** Android ends the run of the app's first try after 10 minutes of downloads, while the phone still charges on Wi-Fi
 - **THEN** the app goes on with its downloads as soon as Android lets it, and that end is not a try
 
-### Requirement: A download of the app's that finds no room ends the night
-When one of the app's downloads fails because the phone has no room for it, the app SHALL stop downloading by itself until its next check is due, 12 hours or more later, with no try in between. A download of the app's that fails, such as one whose formats the phone can't decode, SHALL say why, as the downloads spec says, and the app SHALL NOT try it again by itself.
+### Requirement: A download of the app's that finds no room or that YouTube blocks ends the night
+When one of the app's downloads fails because the phone has no room for it, or YouTube blocks it or answers in a way the app can't read, the app SHALL stop downloading by itself until its next check is due, 12 hours or more later, with no try in between, also when the run's check failed. A download of the app's that fails, such as one whose formats the phone can't decode, SHALL say why, as the downloads spec says, and the app SHALL NOT try it again by itself.
 
 #### Scenario: No room on the phone
 - **WHEN** one of the app's downloads fails with "Not enough space on this phone" and 5 more of the app's wait
 - **THEN** the app stops downloading by itself that night, with no try, and the 5 still say "Waiting to download"
+
+#### Scenario: YouTube blocks a download at night
+- **WHEN** YouTube blocks one of the app's downloads at night
+- **THEN** the app downloads nothing more by itself that night, with no try, and goes on with its downloads after its next check
 
 ## RENAMED Requirements
 
@@ -134,5 +134,5 @@ When a check that the app started stops because YouTube can't be reached or isn'
 ## REMOVED Requirements
 
 ### Requirement: A download of the app's that can't go on waits for the next night
-**Reason**: With #61, a download of the app's that waits for a connection, for YouTube or for space under the storage limit no longer waits for the next night: the app tries again with a growing wait.
-**Migration**: "The app's overnight work tries again with a growing wait" and "The app's tries stop after five in a row" cover those waits, with the scenario "YouTube blocks a download at night". "A download of the app's that finds no room ends the night" keeps the case of no room on the phone, with the scenario "No room on the phone".
+**Reason**: With #61, a download of the app's that waits for a connection or for space under the storage limit no longer waits for the next night: the app tries again with a growing wait.
+**Migration**: "The app's overnight work tries again with a growing wait" and "The app's tries stop after five in a row" cover those waits. "A download of the app's that finds no room or that YouTube blocks ends the night" keeps the cases of no room on the phone and of YouTube's blocks, with the scenarios "No room on the phone" and "YouTube blocks a download at night".
