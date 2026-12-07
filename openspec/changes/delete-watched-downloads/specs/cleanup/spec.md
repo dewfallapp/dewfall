@@ -193,11 +193,15 @@ Cleanup SHALL NOT delete the download of the video that the player holds, under 
 - **THEN** the download stays while the player holds the video, and a later run deletes it
 
 ### Requirement: Cleanup deletes nothing it can't check
-Cleanup SHALL delete nothing while the settings, the Keep marks or the watch states can't be read, and SHALL try again in a later run. A damaged settings file that the phone replaces with the defaults SHALL count as the defaults.
+Cleanup SHALL delete nothing while the settings, the Keep marks, the watch states or the start of the night's first night run can't be read, and SHALL try again in a later run. A damaged settings file that the phone replaces with the defaults SHALL count as the defaults. When a night run can't read the night's start, the night's later runs SHALL count from 18:00 that night, which never deletes more than counting from its first run.
 
 #### Scenario: The settings can't be read
 - **WHEN** the user chose "Never", and the phone can't read the settings while the overnight work runs
 - **THEN** that run deletes no download, and the next run follows the user's choice once the settings can be read
+
+#### Scenario: The night's start can't be read
+- **WHEN** the user finishes a downloaded video at 21:00, the overnight work runs at 23:00 and again at 00:30, the 00:30 run can't read when the 23:00 run started, and the work runs again at 02:00
+- **THEN** the 00:30 run deletes no download, and the 02:00 run counts from 18:00 and keeps the download
 
 #### Scenario: The database can't be read
 - **WHEN** reading the downloads, the Keep marks or the watch states fails during cleanup
