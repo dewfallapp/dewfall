@@ -1,5 +1,6 @@
 package io.github.dewfallapp.core.playback
 
+import io.github.dewfallapp.core.data.cleanup.HeldVideo
 import io.github.dewfallapp.core.data.watch.WatchStateRepository
 import io.github.dewfallapp.core.model.VideoId
 import javax.inject.Inject
@@ -13,6 +14,9 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emitAll
@@ -40,6 +44,8 @@ private val FOLLOW_RETRY_DELAY = 2.seconds
  * after the service's scope is gone. A write or read that fails logs one constant-text line and the
  * next one goes on. The IDs and positions are user data, so it never logs them. See
  * docs/architecture.md#saving-where-a-video-was-left.
+ *
+ * It is also the [HeldVideo] that cleanup leaves alone: the current item's video, or null.
  */
 @Singleton
 class WatchProgress
@@ -48,7 +54,7 @@ internal constructor(
     private val repository: WatchStateRepository,
     private val log: PlaybackLog,
     dispatchers: PlaybackDispatchers,
-) {
+) : HeldVideo {
     /** One write or read, in the order they were asked for. */
     private sealed interface Operation {
         /** Saves [position] if it isn't null, then marks the video if [marks]. */
@@ -96,6 +102,10 @@ internal constructor(
     /** Only the main thread touches it. */
     private var current: Current? = null
 
+    private val held = MutableStateFlow<VideoId?>(null)
+
+    override val video: StateFlow<VideoId?> = held.asStateFlow()
+
     init {
         scope.launch {
             for (operation in operations) {
@@ -128,6 +138,7 @@ internal constructor(
             } else {
                 null
             }
+        held.value = current?.videoId
     }
 
     /** The current video's ID, while there is one. For tests of what it keeps. */

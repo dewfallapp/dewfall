@@ -450,4 +450,24 @@ class WatchProgressTest {
 
             assertEquals(listOf("save 54m", "mark", "save 58m"), repository.calls)
         }
+
+    @Test
+    fun `the held video follows the current item and clears when none is`() = runTest {
+        val progress = progress()
+        val other = VideoId("dQw4w9WgXcQ")
+        assertNull(progress.video.value)
+
+        progress.itemChanged("p1", VIDEO, live = false)
+        assertEquals(VIDEO, progress.video.value)
+
+        progress.itemChanged("p2", other, live = false)
+        assertEquals(other, progress.video.value)
+
+        // A refresh of the same playback keeps it.
+        progress.itemChanged("p2", other, live = false)
+        assertEquals(other, progress.video.value)
+
+        progress.itemChanged(null, null, live = false)
+        assertNull(progress.video.value)
+    }
 }
