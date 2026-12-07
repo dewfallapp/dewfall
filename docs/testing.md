@@ -1064,6 +1064,18 @@ The Settings screen's reducer, ViewModel and screenshot tests, the storage limit
 - **Layout.** Light, dark, dynamic color, the largest font size, with the dialog open too, because the screenshot tests draw the dialog's body without its window and its scrim, and a tablet-sized window: everything shows and scrolls above the mini player and the navigation bar.
 - **The log.** `adb logcat` shows "Storage limit changed" once for each choice, and never a limit.
 
+## Checking cleanup by hand
+
+The cleanup rules' JVM tests in `:core:model`, the cleanup settings' repository, RoomCleanup and RightAwayCleanup tests in `:core:data`, OvernightWorkTest, the DAO tests of CleanupQueryTest, and the Settings screen's reducer, ViewModel and screenshot tests cover the rules. A change to cleanup or the Cleanup card gets these checks too, on emulators with Android 10 (API 29) and the newest Android:
+
+- **The card.** Below "Overnight downloads", "Cleanup" with "Delete watched videos", its four choices with "The next night" marked, and the switch row, off, on a fresh install. Light, dark, dynamic color, the largest font size and a tablet-sized window: every word shows, and the content scrolls above the mini player and the navigation bar.
+- **Choosing and toggling.** "After a week" is marked once tapped; tapping the switch row, or the switch, turns it on. Close the app from the recent apps and open it again: both stay.
+- **TalkBack.** "Delete watched videos" reads as a heading; each choice as a radio button with its words and whether it is selected; the switch row as one item with its title, its text and its state, that can be toggled. Check the merged nodes with `adb shell uiautomator dump` or Android Studio's Layout Inspector too.
+- **"Right away".** With a finished download played past 90 percent in the mini player, choose "Right away": the download stays on the Downloads screen while the mini player shows it, and leaves once the mini player is closed.
+- **The overnight run.** With "The next night", a finished download marked watched more than 3 hours earlier, and the emulator's clock between 18:00 and 06:00, run the overnight work by hand with `adb shell cmd jobscheduler run -f io.github.dewfallapp <job ID>`, the ID from `adb shell dumpsys jobscheduler`: the download goes, and `adb logcat` shows "Cleanup deleted downloads" with only a count. A second run by hand in the same night keeps a download that the first run kept. A kept download, and a watched video downloaded again, stay.
+- **The watch state.** Open a downloaded video, let it play a few seconds and close it: the video has a watch state, so cleanup's two-week rule counts from it.
+- **The log.** `adb logcat` shows "Cleanup setting changed" once for each change, and never a choice, a video or a time.
+
 ## Checking the battery step from Settings by hand
 
 On emulators with Android 10 and the newest Android, with onboarding ended:

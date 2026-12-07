@@ -1,7 +1,7 @@
 # cleanup Specification
 
 ## Purpose
-Keeps downloads from filling the phone by deleting watched videos by the rules of ADR 0005, while never deleting a video the user marked "keep". Today it holds the Keep mark itself; the cleanup rules join it with #64.
+Keeps downloads from filling the phone by deleting watched videos, and unwatched ones after two weeks when the user turns that on, by the rules of ADR 0005 and the cleanup settings, while never deleting a video the user marked "keep" or the video the player holds. It holds the Keep mark, the deletion rules, when each runs, and what cleanup never deletes.
 
 ## Requirements
 
