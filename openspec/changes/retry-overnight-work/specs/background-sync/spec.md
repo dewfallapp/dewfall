@@ -53,7 +53,7 @@ When one of the app's downloads fails because the phone has no room for it, or Y
 
 - FROM: `### Requirement: A failed check of the app's waits for the next time`
 - TO: `### Requirement: A failed check of the app's goes on at the next try`
-When a check that the app started fails because YouTube can't be reached or isn't loading, or because the phone failed, early or at the last channel, it SHALL NOT count as the app's check for the next 12 hours, and the app's next try SHALL go on with it, as "The app's check goes on where it stopped" says. Only a check that reached the last channel without failing SHALL count.
+
 ## MODIFIED Requirements
 
 ### Requirement: The app checks for new videos by itself while charging on an unmetered network
@@ -125,7 +125,7 @@ When the phone is unplugged or leaves the unmetered network during one of the ap
 - **THEN** the next run downloads the other 7 without checking every channel again
 
 ### Requirement: A failed check of the app's goes on at the next try
-When a check that the app started fails because YouTube can't be reached or isn't loading, or because the phone failed, whether it stopped early or reached the last channel, it SHALL NOT count as the app's check for the next 12 hours. The app's next try SHALL go on with it, as "The app's overnight work tries again with a growing wait" and "The app's check goes on where it stopped" say. Only a check that reached the last channel without failing SHALL count.
+When a check that the app started fails because YouTube can't be reached or isn't loading, or because the phone failed, early or at the last channel, it SHALL NOT count as the app's check for the next 12 hours, and the app's next try SHALL go on with it, as "The app's check goes on where it stopped" says. Only a check that reached the last channel without failing SHALL count.
 
 #### Scenario: No connection overnight
 - **WHEN** the phone charges on home Wi-Fi whose internet works, YouTube can't be reached, and the app's check runs
