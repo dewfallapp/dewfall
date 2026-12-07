@@ -110,7 +110,7 @@ When a check that the app started stops before the last channel, because its con
 - **THEN** the app's next try, about 15 minutes later, starts with the fourth channel
 
 ### Requirement: The app's downloads stop when the conditions end
-When the phone is unplugged or leaves the unmetered network during one of the app's downloads, it SHALL stop and keep its bytes. When Android stopped the app's work first, the app's downloads SHALL go on the next time the phone charges on an unmetered network, with no new check, other than going on with a check that failed. When the download saw its connection drop first, they SHALL go on at the app's next try, once the phone charges on an unmetered network, as "The app's overnight work tries again with a growing wait" says, or, after the fifth try, at the app's next time, 12 hours or more later.
+When the phone is unplugged or leaves the unmetered network during one of the app's downloads, it SHALL stop and keep its bytes. When Android stopped the app's work first, the app's downloads SHALL go on the next time the phone charges on an unmetered network, with no new check, other than going on with a check that failed. When the download saw its connection drop first, they SHALL go on at the app's next try, or, after the fifth try, at the app's next time, 12 hours or more later.
 
 #### Scenario: Unplugged in the morning
 - **WHEN** the app's download is at 40 percent and the user unplugs the phone
