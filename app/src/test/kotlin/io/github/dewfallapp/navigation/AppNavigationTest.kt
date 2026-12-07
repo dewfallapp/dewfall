@@ -117,6 +117,26 @@ class AppNavigationTest {
     }
 
     @Test
+    fun `the storage banner's buttons show Settings and Downloads at their first screens`() {
+        navigation.select(Destination.SETTINGS)
+        navigation.current.openBatterySetting()
+        navigation.select(Destination.DOWNLOADS)
+        navigation.openVideo(VIDEO)
+        navigation.select(Destination.INBOX)
+
+        navigation.showFirstScreen(Destination.SETTINGS)
+        assertEquals(Destination.SETTINGS, navigation.selected)
+        assertEquals(listOf<NavKey>(InboxKey, SettingsKey), shown())
+        assertTrue(navigation.showsNavigationBar())
+
+        navigation.select(Destination.INBOX)
+        navigation.showFirstScreen(Destination.DOWNLOADS)
+        assertEquals(Destination.DOWNLOADS, navigation.selected)
+        assertEquals(listOf<NavKey>(InboxKey, DownloadsKey), shown())
+        assertTrue(navigation.showsNavigationBar())
+    }
+
+    @Test
     fun `search opens from either destination once, and hides the bar`() {
         navigation.select(Destination.CHANNELS)
 

@@ -2,6 +2,9 @@ package io.github.dewfallapp.feature.inbox.ui
 
 import io.github.dewfallapp.core.model.DownloadProgress
 import io.github.dewfallapp.core.model.DownloadStatus
+import io.github.dewfallapp.core.model.SpaceRoom
+import io.github.dewfallapp.core.model.SpaceWait
+import io.github.dewfallapp.core.model.StorageLimit
 import io.github.dewfallapp.core.model.SubscribedChannel
 import io.github.dewfallapp.feature.inbox.logic.InboxContent
 import io.github.dewfallapp.feature.inbox.logic.InboxGroup
@@ -20,7 +23,10 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 
-/** Tests how the inbox's ViewModel follows, starts and pauses the videos' downloads. */
+/**
+ * Tests how the inbox's ViewModel follows, starts and pauses the videos' downloads, and follows the
+ * app's own downloads' wait for space.
+ */
 // setMain, resetMain, UnconfinedTestDispatcher and runCurrent are still marked experimental.
 @OptIn(ExperimentalCoroutinesApi::class)
 class InboxDownloadsViewModelTest {
@@ -95,5 +101,34 @@ class InboxDownloadsViewModelTest {
         viewModel.dispatch(InboxIntent.PauseDownload(VIDEO.id))
 
         assertEquals(2, downloads.writes.size)
+    }
+
+    @Test
+    fun `a shown inbox follows the wait for space`() = runTest {
+        val viewModel = InboxViewModel(subscriptions, storedVideos, checker, downloads)
+        backgroundScope.launch { viewModel.state.collect {} }
+        runCurrent()
+        assertNull(viewModel.state.value.storageBanner)
+
+        val wait = SpaceWait(videos = 3, SpaceRoom.AtLimit(StorageLimit.GB_10))
+        downloads.spaceWait.value = wait
+        runCurrent()
+        assertEquals(wait, viewModel.state.value.storageBanner)
+
+        downloads.spaceWait.value = null
+        runCurrent()
+        assertNull(viewModel.state.value.storageBanner)
+    }
+
+    @Test
+    fun `a wait read that throws shows no storage banner and the inbox as it was`() = runTest {
+        downloads.failSpaceWait = true
+        val viewModel = InboxViewModel(subscriptions, storedVideos, checker, downloads)
+        backgroundScope.launch { viewModel.state.collect {} }
+        runCurrent()
+
+        assertNull(viewModel.state.value.spaceWait)
+        assertEquals(shownContent, viewModel.state.value.content)
+        assertEquals(DownloadStatus.NotDownloaded, viewModel.state.value.downloadOf(VIDEO.id))
     }
 }

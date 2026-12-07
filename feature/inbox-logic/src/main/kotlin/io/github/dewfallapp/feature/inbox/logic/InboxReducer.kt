@@ -13,7 +13,7 @@ import io.github.dewfallapp.core.mvi.Reducer
  * and only an empty list looks at the count. The check for new videos is copied as it comes, and a
  * tap on "Check for new videos" changes nothing here: the ViewModel starts the check. The
  * downloads' statuses are copied as they come too, and a row's download taps change nothing until
- * they come. The inbox has no effects, so its effect type is Nothing.
+ * they come. So is the wait for space. The inbox has no effects, so its effect type is Nothing.
  */
 object InboxReducer : Reducer<InboxState, InboxIntent, Nothing> {
     override fun reduce(state: InboxState, intent: InboxIntent): Next<InboxState, Nothing> =
@@ -26,6 +26,7 @@ object InboxReducer : Reducer<InboxState, InboxIntent, Nothing> {
                 is InboxIntent.CheckChanged -> state.copy(check = intent.check)
                 is InboxIntent.DownloadsChanged -> state.copy(downloads = intent.statuses)
                 InboxIntent.DownloadsUnreadable -> state.copy(downloads = null)
+                is InboxIntent.SpaceWaitRead -> state.copy(spaceWait = intent.spaceWait)
                 // The ViewModel writes the download, and the phone's answer changes the state.
                 is InboxIntent.Download,
                 is InboxIntent.PauseDownload -> state

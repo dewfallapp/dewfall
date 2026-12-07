@@ -298,6 +298,8 @@ private fun EntryProviderScope<NavKey>.screens(navigation: AppNavigation) {
             onOpenChannel = { channelId -> navigation.openChannel(InboxKey, channelId) },
             onOpenSearch = { navigation.openSearch(InboxKey) },
             onImportFromTakeout = { navigation.openTakeoutImport(InboxKey) },
+            onRaiseLimit = { navigation.showFirstScreen(Destination.SETTINGS) },
+            onManageDownloads = { navigation.showFirstScreen(Destination.DOWNLOADS) },
         )
     }
     entry<ChannelsKey>(metadata = mapOf(SHOWS_NAVIGATION_BAR to true)) {

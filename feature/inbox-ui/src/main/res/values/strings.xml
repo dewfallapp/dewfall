@@ -18,6 +18,28 @@
     <string name="inbox_check_failed_youtube_icon">Error</string>
     <string name="inbox_try_again">Try again</string>
 
+    <!-- The banner while the app's own downloads wait for space. %1$d is how many of them wait, at least 1, and %2$s is the storage limit, such as "10 GB". -->
+    <plurals name="inbox_space_at_limit">
+        <item quantity="one">Downloads paused at your %2$s limit. %1$d new video is waiting for space.</item>
+        <item quantity="other">Downloads paused at your %2$s limit. %1$d new videos are waiting for space.</item>
+    </plurals>
+    <!-- As above, when the space that downloads take is below the limit, but the next video doesn't fit under it. -->
+    <plurals name="inbox_space_near_limit">
+        <item quantity="one">Downloads paused near your %2$s limit. %1$d new video is waiting for space.</item>
+        <item quantity="other">Downloads paused near your %2$s limit. %1$d new videos are waiting for space.</item>
+    </plurals>
+    <!-- As above, while the space that downloads take, or the limit, can't be read. %1$d is how many wait. -->
+    <plurals name="inbox_space_unreadable">
+        <item quantity="one">Downloads paused because Dewfall can\'t check its storage right now. %1$d new video is waiting.</item>
+        <item quantity="other">Downloads paused because Dewfall can\'t check its storage right now. %1$d new videos are waiting.</item>
+    </plurals>
+    <!-- The content description of the storage banner's pause_circle glyph. -->
+    <string name="inbox_space_icon">Paused</string>
+    <!-- The storage banner's text button, which opens the Settings screen. -->
+    <string name="inbox_raise_limit">Raise limit</string>
+    <!-- The storage banner's tonal button, which opens the Downloads screen. -->
+    <string name="inbox_manage_downloads">Manage downloads</string>
+
     <!-- What a screen reader says that tapping a row or a card's channel row does. -->
     <string name="inbox_open_video">Open video</string>
     <string name="inbox_open_channel">Open channel</string>

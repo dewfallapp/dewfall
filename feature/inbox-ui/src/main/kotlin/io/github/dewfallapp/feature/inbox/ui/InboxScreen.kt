@@ -49,7 +49,6 @@ import io.github.dewfallapp.core.designsystem.theme.ReadableWidth
 import io.github.dewfallapp.core.model.CHANNEL_CARD_EMBLEM_DP
 import io.github.dewfallapp.core.model.ChannelId
 import io.github.dewfallapp.core.model.DownloadStatus
-import io.github.dewfallapp.core.model.UploadsCheckFailure
 import io.github.dewfallapp.core.model.VideoId
 import io.github.dewfallapp.core.ui.ChannelAvatar
 import io.github.dewfallapp.core.ui.DownloadStatusControl
@@ -71,9 +70,10 @@ private val MessageBadgeSize = 64.dp
  * The inbox: its top bar, then the cards of new videos, or an empty state. It is stateless: it
  * shows [state], with time ago counted from [now] in [zone], and reports taps through
  * [onOpenVideo], [onOpenChannel], [onOpenSearch], [onImportFromTakeout], [onCheck] for "Check for
- * new videos" and the banner's "Try again", and [downloads] for a row's download control. The check
- * button's glyph turns while a check runs only when [glyphTurns], which is false when the phone's
- * animations are off. Before the phone's first answer it shows only the top bar.
+ * new videos" and the banner's "Try again", [onRaiseLimit] and [onManageDownloads] for the storage
+ * banner's buttons, and [downloads] for a row's download control. The check button's glyph turns
+ * while a check runs only when [glyphTurns], which is false when the phone's animations are off.
+ * Before the phone's first answer it shows only the top bar.
  *
  * Its background fills the window behind the system bars. Its content sits in one centered column
  * at most ReadableWidth wide, inside the safe drawing area, so nothing is under the system bars,
@@ -89,6 +89,8 @@ internal fun InboxScreen(
     onOpenSearch: () -> Unit,
     onImportFromTakeout: () -> Unit,
     onCheck: () -> Unit,
+    onRaiseLimit: () -> Unit,
+    onManageDownloads: () -> Unit,
     downloads: RowDownloads,
     glyphTurns: Boolean,
     modifier: Modifier = Modifier,
@@ -113,7 +115,14 @@ internal fun InboxScreen(
                     onOpenChannel = onOpenChannel,
                     onOpenSearch = onOpenSearch,
                     onImportFromTakeout = onImportFromTakeout,
-                    onCheck = onCheck,
+                    banners =
+                        InboxBanners(
+                            check = state.banner,
+                            storage = state.storageBanner,
+                            onTryAgain = onCheck,
+                            onRaiseLimit = onRaiseLimit,
+                            onManageDownloads = onManageDownloads,
+                        ),
                     downloads = downloads,
                     modifier = Modifier.weight(1f),
                 )
@@ -124,7 +133,8 @@ internal fun InboxScreen(
 
 /**
  * What the inbox shows under its top bar for [state]: nothing before the phone's first answer, the
- * cards, or an empty or failed state, each given [modifier].
+ * cards, or an empty or failed state, each given [modifier]. The cards and "You're all caught up"
+ * show [banners] above them.
  */
 @Composable
 private fun Content(
@@ -135,7 +145,7 @@ private fun Content(
     onOpenChannel: (ChannelId) -> Unit,
     onOpenSearch: () -> Unit,
     onImportFromTakeout: () -> Unit,
-    onCheck: () -> Unit,
+    banners: InboxBanners,
     downloads: RowDownloads,
     modifier: Modifier = Modifier,
 ) {
@@ -144,12 +154,11 @@ private fun Content(
         is InboxContent.Videos -> {
             Cards(
                 groups = content.groups,
-                banner = state.banner,
+                banners = banners,
                 now = now,
                 zone = zone,
                 onOpenVideo = onOpenVideo,
                 onOpenChannel = onOpenChannel,
-                onTryAgain = onCheck,
                 downloads = downloads,
                 modifier = modifier,
             )
@@ -164,8 +173,7 @@ private fun Content(
         is InboxContent.CaughtUp -> {
             CaughtUp(
                 channelCount = content.channelCount,
-                banner = state.banner,
-                onTryAgain = onCheck,
+                banners = banners,
                 modifier = modifier,
             )
         }
@@ -234,25 +242,25 @@ private fun TopBar(
 }
 
 /**
- * The cards, one per channel, after the [banner] of a check that stopped early, if any, then the
- * line that ends the list. The list and its scroll state live only here, so after process death the
- * list is first laid out with its cards, and the saved scroll position holds. The banner's slot is
- * always the first item, empty and of no height when there is no banner, because the saved position
- * is an item's index: the banner is gone after process death, and as an item that comes and goes it
- * would move every card's index. So the gaps sit in the items, not in the list's arrangement, and
- * an empty slot adds none. The list's top padding keeps the empty slot the first visible item at
- * the top, so a banner that comes while the list is at the top shows there. The items hold no
- * saveable state, so the state Android saves holds no channel or video ID.
+ * The cards, one per channel, after the banner of [banners], if any, then the line that ends the
+ * list. The list and its scroll state live only here, so after process death the list is first laid
+ * out with its cards, and the saved scroll position holds. The banner's slot is always the first
+ * item, empty and of no height when there is no banner, because the saved position is an item's
+ * index: the check's banner is gone after process death, the storage banner may come or go with the
+ * wait for space, and as an item that comes and goes it would move every card's index. So the gaps
+ * sit in the items, not in the list's arrangement, and an empty slot adds none. The list's top
+ * padding keeps the empty slot the first visible item at the top, so a banner that comes while the
+ * list is at the top shows there. The items hold no saveable state, so the state Android saves
+ * holds no channel or video ID.
  */
 @Composable
 private fun Cards(
     groups: List<InboxGroup>,
-    banner: UploadsCheckFailure?,
+    banners: InboxBanners,
     now: Instant,
     zone: ZoneId,
     onOpenVideo: (VideoId) -> Unit,
     onOpenChannel: (ChannelId) -> Unit,
-    onTryAgain: () -> Unit,
     downloads: RowDownloads,
     modifier: Modifier = Modifier,
 ) {
@@ -264,13 +272,7 @@ private fun Cards(
     ) {
         // Channel IDs start with UC, so this key never meets a card's.
         item(key = "banner") {
-            if (banner != null) {
-                CheckBanner(
-                    failure = banner,
-                    onTryAgain = onTryAgain,
-                    modifier = Modifier.padding(bottom = DewfallSpacing.md),
-                )
-            }
+            InboxBanner(banners = banners, modifier = Modifier.padding(bottom = DewfallSpacing.md))
         }
         items(items = groups, key = { it.channelId.value }) { group ->
             Card(
@@ -396,7 +398,8 @@ private fun ChannelRow(
 /**
  * An empty or failed state, as in the "Inbox, no channels yet" and "Inbox, all caught up" frames: a
  * glyph in a round badge, tinted [glyphTint], a title, a body, and an optional [action] below them.
- * It scrolls, so a large font or a small window never cuts it off.
+ * It fills [modifier]'s space and scrolls, so a large font or a small window never cuts it off,
+ * unless it sits in a column that scrolls, when [scrolls] is false.
  */
 @Composable
 private fun Message(
@@ -406,11 +409,18 @@ private fun Message(
     body: String,
     modifier: Modifier = Modifier,
     glyphTint: Color = MaterialTheme.colorScheme.onSurfaceVariant,
+    scrolls: Boolean = true,
     action: @Composable () -> Unit = {},
 ) {
+    val scroll = rememberScrollState()
+    val size =
+        if (scrolls) {
+            Modifier.fillMaxSize().verticalScroll(scroll)
+        } else {
+            Modifier.fillMaxWidth()
+        }
     Column(
-        modifier =
-            modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(DewfallSpacing.xl),
+        modifier = modifier.then(size).padding(DewfallSpacing.xl),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(DewfallSpacing.md),
     ) {
@@ -476,32 +486,29 @@ private fun NoChannels(
 }
 
 /**
- * "You're all caught up" for [channelCount] channels, under the [banner] of a check that stopped
- * early, if any, whose "Try again" calls [onTryAgain].
+ * "You're all caught up" for [channelCount] channels, under the banner of [banners], if any. The
+ * banner and the message scroll together, so a large font or a short window never cuts off the
+ * banner's buttons.
  */
 @Composable
 private fun CaughtUp(
     channelCount: Int,
-    banner: UploadsCheckFailure?,
-    onTryAgain: () -> Unit,
+    banners: InboxBanners,
     modifier: Modifier = Modifier,
 ) {
-    Column(modifier = modifier) {
-        if (banner != null) {
-            CheckBanner(
-                failure = banner,
-                onTryAgain = onTryAgain,
-                modifier =
-                    Modifier.padding(horizontal = DewfallSpacing.margin)
-                        .padding(top = DewfallSpacing.sm),
-            )
-        }
+    Column(modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+        InboxBanner(
+            banners = banners,
+            modifier =
+                Modifier.padding(horizontal = DewfallSpacing.margin)
+                    .padding(top = DewfallSpacing.sm),
+        )
         Message(
             glyph = DesignR.drawable.ic_done_all,
             glyphDescription = stringResource(R.string.inbox_caught_up_icon),
             title = stringResource(R.string.inbox_caught_up_title),
             body = pluralStringResource(R.plurals.inbox_caught_up_body, channelCount, channelCount),
-            modifier = Modifier.weight(1f),
+            scrolls = false,
         )
     }
 }

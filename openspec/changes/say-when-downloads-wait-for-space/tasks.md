@@ -15,8 +15,8 @@
 
 ## 3. The inbox's banner
 
-- [ ] 3.1 The Banner's optional second, tonal action in `:core:designsystem`. Verify with the storage banner's previews and screenshot tests in `:feature:inbox-ui` (3.2), since `:core:designsystem` has no screenshot test source set.
-- [ ] 3.2 InboxState's space wait, its intent and reducer, InboxViewModel's read with a caught failure, the storage banner's three kinds and plurals, the check's banner first, `onRaiseLimit` and `onManageDownloads` on the inbox's public composable, and `:app`'s wiring to the Settings and Downloads destinations. Verify with reducer and ViewModel tests, previews and screenshot tests of each kind with one and three videos, and an `:app` unit test in app/src/test's navigation tests, next to AppNavigationTest, that the two actions select their destinations.
+- [x] 3.1 The Banner's optional second, tonal action in `:core:designsystem`. Verify with the storage banner's previews and screenshot tests in `:feature:inbox-ui` (3.2), since `:core:designsystem` has no screenshot test source set.
+- [x] 3.2 InboxState's space wait, its intent and reducer, InboxViewModel's read with a caught failure, the storage banner's three kinds and plurals, the check's banner first, `onRaiseLimit` and `onManageDownloads` on the inbox's public composable, and `:app`'s wiring to the Settings and Downloads destinations. Verify with reducer and ViewModel tests, previews and screenshot tests of each kind with one and three videos, and an `:app` unit test in app/src/test's navigation tests, next to AppNavigationTest, that the two actions select their destinations.
 
 ## 4. The notification
 

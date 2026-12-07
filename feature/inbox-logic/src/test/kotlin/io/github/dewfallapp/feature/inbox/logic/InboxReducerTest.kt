@@ -1,6 +1,9 @@
 package io.github.dewfallapp.feature.inbox.logic
 
 import io.github.dewfallapp.core.model.ChannelId
+import io.github.dewfallapp.core.model.SpaceRoom
+import io.github.dewfallapp.core.model.SpaceWait
+import io.github.dewfallapp.core.model.StorageLimit
 import io.github.dewfallapp.core.model.Thumbnail
 import io.github.dewfallapp.core.model.UploadsCheck
 import io.github.dewfallapp.core.model.UploadsCheckFailure
@@ -219,5 +222,41 @@ class InboxReducerTest {
         val again = UploadsCheck(running = true, failure = UploadsCheckFailure.YOUTUBE_NOT_LOADING)
         assertNull(InboxState(content = videos, check = again).banner)
         assertNull(InboxState(content = videos, check = UploadsCheck()).banner)
+    }
+
+    private val wait = SpaceWait(videos = 3, SpaceRoom.AtLimit(StorageLimit.GB_10))
+
+    @Test
+    fun `a wait for space is copied in, and a later answer of none clears it`() {
+        val before = InboxState(content = videos, check = running)
+
+        val waiting = reduce(before, InboxIntent.SpaceWaitRead(wait))
+        assertEquals(before.copy(spaceWait = wait), waiting)
+
+        assertEquals(before, reduce(waiting, InboxIntent.SpaceWaitRead(null)))
+    }
+
+    @Test
+    fun `the storage banner shows the wait where a check is offered`() {
+        assertEquals(wait, InboxState(content = videos, spaceWait = wait).storageBanner)
+        assertEquals(
+            wait,
+            InboxState(content = InboxContent.CaughtUp(1), spaceWait = wait).storageBanner,
+        )
+        assertNull(InboxState(content = InboxContent.NoChannels, spaceWait = wait).storageBanner)
+        assertNull(InboxState(content = InboxContent.Unreadable, spaceWait = wait).storageBanner)
+        assertNull(InboxState(content = null, spaceWait = wait).storageBanner)
+        assertNull(InboxState(content = videos).storageBanner)
+    }
+
+    @Test
+    fun `the check's banner comes first, and the storage banner shows again once a check runs`() {
+        val failed = InboxState(content = videos, check = offline, spaceWait = wait)
+        assertNull(failed.storageBanner)
+
+        val again = reduce(failed, InboxIntent.CheckChanged(running))
+
+        assertNull(again.banner)
+        assertEquals(wait, again.storageBanner)
     }
 }

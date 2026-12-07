@@ -12,12 +12,17 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import io.github.dewfallapp.core.designsystem.R as DesignR
 import io.github.dewfallapp.core.designsystem.component.Banner
+import io.github.dewfallapp.core.model.SpaceRoom
+import io.github.dewfallapp.core.model.SpaceWait
 import io.github.dewfallapp.core.model.UploadsCheckFailure
+import io.github.dewfallapp.core.ui.fileSizeText
 
-// The inbox's parts for the check for new videos: the top bar's button and the banner.
+// The inbox's parts for the check for new videos, the top bar's button and the banner, and the
+// banner while the app's own downloads wait for space.
 
 /** How long the check button's glyph takes to turn once, as the design system's TopAppBar says. */
 private const val TURN_MILLIS = 1_600
@@ -91,6 +96,90 @@ internal fun CheckBanner(
                 modifier = modifier,
                 actionLabel = stringResource(R.string.inbox_try_again),
                 onAction = onTryAgain,
+            )
+        }
+    }
+}
+
+/**
+ * The banner while the app's own downloads wait for space, as the design system's Banner gives its
+ * storage-limit kind: pause_circle in the neutral color, the words for [spaceWait]'s room and
+ * count, then "Raise limit", which calls [onRaiseLimit], and "Manage downloads", which calls
+ * [onManageDownloads]. While the storage can't be checked, it offers only "Manage downloads", since
+ * a higher limit may not help. It has no close button: it goes when the wait ends.
+ */
+@Composable
+internal fun StorageBanner(
+    spaceWait: SpaceWait,
+    onRaiseLimit: () -> Unit,
+    onManageDownloads: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val videos = spaceWait.videos
+    val message =
+        when (val room = spaceWait.room) {
+            is SpaceRoom.AtLimit -> {
+                pluralStringResource(
+                    R.plurals.inbox_space_at_limit,
+                    videos,
+                    videos,
+                    fileSizeText(room.limit.bytes),
+                )
+            }
+            is SpaceRoom.BelowLimit -> {
+                pluralStringResource(
+                    R.plurals.inbox_space_near_limit,
+                    videos,
+                    videos,
+                    fileSizeText(room.limit.bytes),
+                )
+            }
+            SpaceRoom.Unreadable -> {
+                pluralStringResource(R.plurals.inbox_space_unreadable, videos, videos)
+            }
+        }
+    val raises = spaceWait.room !is SpaceRoom.Unreadable
+    Banner(
+        message = message,
+        glyph = painterResource(DesignR.drawable.ic_pause_circle),
+        glyphDescription = stringResource(R.string.inbox_space_icon),
+        glyphTint = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = modifier,
+        actionLabel = if (raises) stringResource(R.string.inbox_raise_limit) else null,
+        onAction = if (raises) onRaiseLimit else null,
+        secondActionLabel = stringResource(R.string.inbox_manage_downloads),
+        onSecondAction = onManageDownloads,
+    )
+}
+
+/**
+ * The inbox's one banner and its actions: the [check]'s banner of a check that stopped early, whose
+ * "Try again" calls [onTryAgain], or else the [storage] banner while the app's own downloads wait
+ * for space, whose buttons call [onRaiseLimit] and [onManageDownloads], or neither.
+ */
+internal class InboxBanners(
+    val check: UploadsCheckFailure?,
+    val storage: SpaceWait?,
+    val onTryAgain: () -> Unit,
+    val onRaiseLimit: () -> Unit,
+    val onManageDownloads: () -> Unit,
+)
+
+/** The check's banner of [banners] when it has one, else its storage banner, if any, or nothing. */
+@Composable
+internal fun InboxBanner(banners: InboxBanners, modifier: Modifier = Modifier) {
+    val check = banners.check
+    val storage = banners.storage
+    when {
+        check != null -> {
+            CheckBanner(failure = check, onTryAgain = banners.onTryAgain, modifier = modifier)
+        }
+        storage != null -> {
+            StorageBanner(
+                spaceWait = storage,
+                onRaiseLimit = banners.onRaiseLimit,
+                onManageDownloads = banners.onManageDownloads,
+                modifier = modifier,
             )
         }
     }

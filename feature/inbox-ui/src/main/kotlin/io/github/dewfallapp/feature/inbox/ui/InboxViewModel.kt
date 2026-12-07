@@ -53,7 +53,9 @@ private const val STOP_TIMEOUT_MS = 5_000L
  *
  * It reads every video's download status with the rest, as [InboxIntent.DownloadsChanged], and
  * starts or pauses a download for a row's taps. A read of the statuses that throws leaves the rows
- * without a control, and the inbox as it is. A write that throws leaves the row as it was.
+ * without a control, and the inbox as it is. A write that throws leaves the row as it was. It reads
+ * the app's own downloads' wait for space too, as [InboxIntent.SpaceWaitRead], and a read of it
+ * that throws shows no storage banner.
  *
  * It takes no dispatcher, because the repositories' Flows are main-safe. It has no Logger, as
  * PlayerViewModel has none, and logs nothing.
@@ -112,7 +114,11 @@ constructor(
                     .filter { shown -> shown && state.value.content == InboxContent.Unreadable }
             merge(command, returnAfterFailure)
                 .flatMapLatest { read ->
-                    if (read) merge(inbox(), check(), downloadStatuses()) else emptyFlow()
+                    if (read) {
+                        merge(inbox(), check(), downloadStatuses(), spaceWait())
+                    } else {
+                        emptyFlow()
+                    }
                 }
                 .collect(::dispatch)
         }
@@ -151,6 +157,15 @@ constructor(
     private fun downloadStatuses(): Flow<InboxIntent> =
         downloads.statuses().map<_, InboxIntent>(InboxIntent::DownloadsChanged).catch {
             emit(InboxIntent.DownloadsUnreadable)
+        }
+
+    /**
+     * The app's own downloads' wait for space. A read that throws shows no storage banner, and the
+     * inbox works as before.
+     */
+    private fun spaceWait(): Flow<InboxIntent> =
+        downloads.spaceWait().map<_, InboxIntent>(InboxIntent::SpaceWaitRead).catch {
+            emit(InboxIntent.SpaceWaitRead(null))
         }
 
     /** The check's state, which is a StateFlow, so it never throws and starts with its value. */

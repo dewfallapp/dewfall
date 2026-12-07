@@ -85,6 +85,19 @@ internal class AppNavigation(
         }
     }
 
+    /**
+     * Shows [destination]'s first screen, with the screens opened from it closed, as the inbox's
+     * storage banner does for "Raise limit" and "Manage downloads", so the screen that the button
+     * names shows even when another one was open on that destination.
+     */
+    fun showFirstScreen(destination: Destination) {
+        selected = destination
+        val stack = current
+        while (stack.size > 1) {
+            stack.removeAt(stack.lastIndex)
+        }
+    }
+
     fun openVideo(videoId: VideoId) = current.openVideo(videoId)
 
     fun openChannel(from: NavKey, channelId: ChannelId) = current.openChannel(from, channelId)
