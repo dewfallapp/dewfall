@@ -291,9 +291,10 @@ constructor(
     }
 
     /**
-     * What ends the download before the file at [index] of [plan]: a storage that can't hold the
-     * rest of its files, or, with a [budget], a file whose known rest the budget can't hold. Null
-     * when the file may start.
+     * What ends the download before the file at [index] of [plan]: with a [budget], a file that the
+     * budget can't let start, or a storage that can't hold the rest of its files. Null when the
+     * file may start. The budget comes first, because making room may make Android clear other
+     * apps' cache, which a download that the limit stops must not cause.
      */
     private suspend fun stepBeforeFile(
         item: QueuedDownload,
@@ -303,10 +304,14 @@ constructor(
         bytes: NewBytes,
     ): Step? =
         when {
+            budget != null &&
+                budget.left() < files.startNeeds(item.folder, plan[index], writer.rangeBytes) -> {
+                // As at a stop during a file, the row first records the bytes on the phone.
+                queue.setProgress(item.videoId, files.bytesOnDisk(item.folder, plan))
+                outcomes.waitForSpace(bytes.of(item))
+            }
             outOfSpace(item, plan.drop(index)) ->
                 outcomes.failed(item, DownloadFailure.NO_SPACE, keepBytes = true)
-            budget != null && budget.left() < files.knownRest(item.folder, plan[index]) ->
-                outcomes.waitForSpace(bytes.of(item))
             else -> null
         }
 
@@ -345,10 +350,24 @@ private fun DownloadFiles.needed(folder: String, plan: List<PlannedFile>): Long 
 
 /**
  * The bytes still to come of [file] for the download in [folder], or 0 when YouTube didn't give its
- * size, for the storage limit's checks, which a file of unknown size meets range by range instead.
+ * size. The budget reserves it for the later files, so a later file of unknown size reserves
+ * nothing, and meets the limit when it starts, through startNeeds, and range by range.
  */
 private fun DownloadFiles.knownRest(folder: String, file: PlannedFile): Long =
     file.format.bytes?.let { (it - bytesOf(folder, file)).coerceAtLeast(0) } ?: 0
+
+/**
+ * What [file] of the download in [folder] needs of the storage limit's budget to start: its known
+ * rest when YouTube gave its size, nothing when it is complete on the phone, as write skips it, and
+ * otherwise the writer's first range of [rangeBytes], which the writer stops before when the budget
+ * can't hold it.
+ */
+private fun DownloadFiles.startNeeds(folder: String, file: PlannedFile, rangeBytes: Long): Long =
+    when {
+        file.format.bytes != null -> knownRest(folder, file)
+        complete(folder, file.kind, file.format.mimeType).exists() -> 0
+        else -> rangeBytes
+    }
 
 /** The bytes of [plan]'s files on the phone, complete or not. */
 private fun DownloadFiles.bytesOnDisk(folder: String, plan: List<PlannedFile>): Long = plan.sumOf {

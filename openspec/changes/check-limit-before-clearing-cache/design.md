@@ -33,10 +33,12 @@ What the file needs to start:
 - A file whose size YouTube didn't give, and that isn't complete on the phone: the first range FormatWriter would ask for, its range size, about 10 MB, because FormatWriter throws BudgetReached before a range that the budget can't hold. Today the check compares 0 with the budget, so with less than a range left, `makeRoom` runs and the writer then stops before its first request, having written nothing. FormatWriter's `rangeBytes` becomes readable (`val` instead of `private val`), so the step and the writer use one number, and tests with a 100 KiB range keep working.
 - A file that is already complete on the phone: nothing, as `write` skips it.
 
+A wait at this step first records the bytes on the phone in the row, as the wait after BudgetReached does. Before this change, a file of unknown size with less than a range left reached the wait through BudgetReached, which records them; without the record here, a row that an earlier run left mid-range could lag its files by up to about a second of writing, and the Downloads card, which counts from the rows, would read slightly low.
+
 Alternatives considered:
 
 - **Keep the phone-full outcome first, without clearing anything.** Check `getAllocatableBytes` (which clears nothing) first, then the budget, then `allocateBytes`. This keeps today's NO_SPACE outcome when both hold, but splits FreeSpace into two calls and adds a third step. And it gives the worse outcome: an app's download that fails with NO_SPACE is never tried again by itself, while one that waits is tried each night, and fails with NO_SPACE only once the limit lets it start and the phone is still full. The user chose the limit, so the limit's words fit what they see ("New videos won't download overnight until there's room."). Rejected.
-- **Skip `makeRoom` for the app's downloads and use `usableBytes`.** That would never clear cache for them, even under the limit, which changes more than #318 asks, and Android's guide to querying free space advises `allocateBytes` before a large write. Rejected.
+- **Skip `makeRoom` for the app's downloads and use `usableBytes`.** That would never clear cache for them, even under the limit, which changes more than #318 asks, and Android's guide to querying free space recommends calling `allocateBytes` once `getAllocatableBytes` shows there is room. Rejected.
 
 - **Narrow the spec to files of known size**, and leave a file of unknown size checked range by range after room was asked. Simpler, but it leaves the cache clearing of #318 for every file of unknown size with less than a range left under the limit. Rejected.
 

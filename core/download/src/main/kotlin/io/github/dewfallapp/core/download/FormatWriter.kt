@@ -75,7 +75,11 @@ internal fun interface WriteProgress {
  */
 internal class FormatWriter(
     private val dispatcher: CoroutineDispatcher,
-    private val rangeBytes: Long = RANGE_BYTES,
+    /**
+     * The bytes each request asks for. VideoDownloader reads it to check, before a file whose size
+     * YouTube didn't give, that the storage limit's budget holds the first range.
+     */
+    val rangeBytes: Long = RANGE_BYTES,
     /**
      * Makes the file's bytes durable before the caller renames it complete. A file renamed without
      * it can be empty after a sudden power loss while the row says DOWNLOADED, as a hand check on
