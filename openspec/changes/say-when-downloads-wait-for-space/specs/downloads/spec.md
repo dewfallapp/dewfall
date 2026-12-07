@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: The app says when its own downloads wait for space
-When a download that the app started by itself stops to wait for space, as "The storage limit stops the app's own downloads" says, the app's own downloads SHALL wait for space until one of these happens: a download of the app's that met the limit writes new bytes; one of the app's own downloads finishes; the user chooses a higher storage limit in Settings; a download that holds bytes is cancelled or removed, by the user or by the app's cleanup, which frees room; or none of the app's own downloads is left to wait. Pausing, resuming or the failure of the download that met the limit frees no room, so the others SHALL still wait for space. The app's later tries of its downloads, the same night or on a later night, SHALL NOT end the wait or begin a new one while they find no room, and neither SHALL a lower limit or a cancel of a download with no bytes. While they wait for space, each download that the app queued by itself and that waits SHALL say "Waiting for space" with the `pause_circle` glyph instead of "Waiting to download", the inbox SHALL show its storage banner, as the inbox spec says, and the app SHALL post the notification that "A notification says when the app's own downloads wait for space" describes. A download that the user asked for SHALL never say "Waiting for space". The app SHALL keep on the phone only when the wait began and the download's bytes then, with that download, and SHALL NOT log them.
+When a download that the app started by itself stops to wait for space, as "The storage limit stops the app's own downloads" says, the app's own downloads SHALL wait for space until one of these happens: a download of the app's that met the limit writes new bytes; one of the app's own downloads finishes; the user chooses a higher storage limit in Settings; a download that holds bytes is cancelled or removed, by the user or by the app's cleanup, which frees room; or none of the app's own downloads is left to wait. Pausing, resuming, cancelling or the failure of the download that met the limit SHALL NOT end the wait for the others. The app's later tries of its downloads, the same night or on a later night, SHALL NOT end the wait or begin a new one while they find no room, and neither SHALL a lower limit or a cancel of a download with no bytes. While they wait for space, each download that the app queued by itself and that waits SHALL say "Waiting for space" with the `pause_circle` glyph instead of "Waiting to download", the inbox SHALL show its storage banner, as the inbox spec says, and the app SHALL post the notification that "A notification says when the app's own downloads wait for space" describes. A download that the user asked for SHALL never say "Waiting for space". The app SHALL keep on the phone only when the wait began, whether its notification was posted, and the bytes of the downloads that met the limit then, and SHALL NOT log them. A wait that ended SHALL stay ended: a video that the app queues later SHALL NOT bring it back.
 
 #### Scenario: At the limit overnight
 - **WHEN** the limit is 10 GB, downloads take 10.2 GB, and the app's overnight run meets the first of its 3 queued videos
@@ -26,6 +26,14 @@ When a download that the app started by itself stops to wait for space, as "The 
 #### Scenario: Removing a download
 - **WHEN** the app's downloads wait for space and the user removes a finished download
 - **THEN** they say "Waiting to download" again, and if the next overnight run still finds no room, they say "Waiting for space" again and the notification shows again
+
+#### Scenario: Cancelling the one that met the limit
+- **WHEN** 3 of the app's downloads say "Waiting for space", and the user cancels the first, which had no bytes yet
+- **THEN** the other 2 still say "Waiting for space", with the banner and the notification
+
+#### Scenario: A wait that ended stays ended
+- **WHEN** one of the app's downloads met the limit, the user paused it, so none of the app's downloads was left to wait, and the next night's check queues a new video
+- **THEN** the new video says "Waiting to download" until a try of it meets the limit, and then a new wait begins and its notification shows
 
 #### Scenario: Tries that find no room
 - **WHEN** one of the app's downloads waits for space at 01:00, and the app's tries at 01:15 and 01:45, and the next night's run, find no room either
@@ -80,6 +88,33 @@ With one video, the sentence SHALL be "1 new video is waiting for space." or "1 
 - **THEN** the lock screen shows "Downloads paused" with no limit and no count
 
 ## MODIFIED Requirements
+
+### Requirement: A notification shows while a download runs
+While a download runs in a job that Android gave a notification to, the app SHALL give it Dewfall's download notification, in its own notification channel named "Downloads", with the words "Downloading a video" and its progress. Android SHALL show it in the notification shade when the user allows Dewfall's notifications. The app SHALL NOT ask for that permission, so on Android 13 and later, where a new install starts without it, Android shows a download in the user-initiated job only in its Task Manager. A download that WorkManager starts while the app is in the background on Android 12 or 13, such as after a reboot, may run with no notification, because Android may refuse it a foreground service there. On Android 14 and later, a download that goes on by itself after the app's process ended may run in a backup job, because Android doesn't always start its user-initiated job again by itself, and Android doesn't list a backup job in its Task Manager, so without the permission it shows a backup job's download nowhere. While a backup job downloads, the app SHALL give it the same notification, which Android shows when the user allows Dewfall's notifications, SHALL NOT show it again during that run once the user swipes it away, and SHALL take it away when the run ends or the user-initiated job takes the download back. If the process ends during a backup run, its notification may stay until the next run replaces it or takes it away. A download that the app queued by itself runs in a background job that Android gives no notification, and the app SHALL give it none, as the background-sync spec says. This rule is about the download notification. The app's own downloads may still cause the separate "Downloads paused" notification that "A notification says when the app's own downloads wait for space" describes. Apart from that, the notification SHALL go when no download runs. It SHALL hold no video title, channel name or ID, and tapping it SHALL open the app.
+
+#### Scenario: While downloading, notifications allowed
+- **WHEN** the user allowed Dewfall's notifications, a video that the user asked for downloads, and the user pulls down the notification shade
+- **THEN** a notification says "Downloading a video" with a progress bar, and shows no title
+
+#### Scenario: While downloading, notifications not allowed
+- **WHEN** Dewfall's notifications aren't allowed on Android 14 or later, and a video downloads in the user-initiated job
+- **THEN** the download runs, the notification shade shows nothing for it, and Android's Task Manager lists Dewfall as running
+
+#### Scenario: Going on after the process ended
+- **WHEN** on Android 14 or later, the user allowed Dewfall's notifications, the app's process ended during a download, and the download went on by itself in a backup job without the app showing
+- **THEN** a notification says "Downloading a video" with a progress bar, and Android's Task Manager doesn't list the backup job
+
+#### Scenario: Swiping away the backup job's notification
+- **WHEN** a download goes on in a backup job on Android 14 or later, and the user swipes its notification away
+- **THEN** the notification doesn't come back while that run goes on
+
+#### Scenario: Nothing left to download
+- **WHEN** the last download finishes
+- **THEN** the download notification goes away
+
+#### Scenario: The app's own download
+- **WHEN** Dewfall's notifications are allowed, and the app downloads a video it queued by itself at night
+- **THEN** no download notification shows for it, though a "Downloads paused" notification shows if its downloads wait for space
 
 ### Requirement: Downloads run one at a time without any screen
 Downloads SHALL run in a background job that no screen owns, one video at a time: first the ones the user asked for, in the order the user asked for them, then the ones the app queued by itself, as the background-sync spec says. A download SHALL go on after the user leaves the screen it started from, leaves the app or turns the screen off. A download that the user asked for and that stopped because the app's process ended, the phone restarted or the connection dropped SHALL go on by itself from the bytes it already has, once the phone is connected again. A download that Android refused to schedule, such as one asked for just as the app left the screen, SHALL go on the next time the app shows. When the user stops Dewfall while a download that the user asked for runs, such as with the Stop button in Android's Task Manager or Force stop in its settings, every download that the user asked for and that was waiting or running SHALL count as paused, and SHALL go on only when the user taps its download control; on Android 10, which can't tell the app such a stop apart, it SHALL go on the next time the app shows. Such a stop SHALL NOT pause a download that the app queued by itself, as the background-sync spec says. Updating the app SHALL NOT pause a download, and on stock Android neither SHALL swiping Dewfall away from Android's recent apps; on a phone whose maker ends a running download's process on that swipe, the download SHALL count as paused, as after a Stop, unless the phone records that end exactly as stock Android records a swipe, which the app can't tell apart from stock Android, so the download SHALL go on as it does there. While no download can run, its video SHALL say "Waiting to download", or "Waiting for space" where "The app says when its own downloads wait for space" says so. A download that the app queued by itself goes on only as the background-sync spec says.
