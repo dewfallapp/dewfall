@@ -29,8 +29,22 @@ private fun SettingsDynamicScreenshot() = SettingsDynamicPreview()
 
 @PreviewTest
 @Preview(name = "Light")
+@Preview(
+    name = "Dark",
+    uiMode = Configuration.UI_MODE_NIGHT_YES or Configuration.UI_MODE_TYPE_NORMAL,
+)
 @Composable
 private fun SettingsNotReadYetScreenshot() = SettingsNotReadYetPreview()
+
+@PreviewTest
+@Preview(name = "DynamicLight", wallpaper = Wallpapers.BLUE_DOMINATED_EXAMPLE)
+@Preview(
+    name = "DynamicDark",
+    uiMode = Configuration.UI_MODE_NIGHT_YES or Configuration.UI_MODE_TYPE_NORMAL,
+    wallpaper = Wallpapers.BLUE_DOMINATED_EXAMPLE,
+)
+@Composable
+private fun SettingsNotReadYetDynamicScreenshot() = SettingsNotReadYetDynamicPreview()
 
 @PreviewTest
 @Preview(name = "Light")

@@ -4,11 +4,13 @@ import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.ListenableWorker
 import androidx.work.NetworkType
 import androidx.work.PeriodicWorkRequest
+import io.github.dewfallapp.core.data.cleanup.Cleanup
 import io.github.dewfallapp.core.data.subscriptions.CheckOutcome
 import io.github.dewfallapp.core.data.subscriptions.UploadsChecker
 import io.github.dewfallapp.core.logging.LogLevel
 import io.github.dewfallapp.core.logging.LogWriter
 import io.github.dewfallapp.core.logging.Logger
+import io.github.dewfallapp.core.model.CleanupRun
 import io.github.dewfallapp.core.model.UploadsCheck
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -16,6 +18,7 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.hours
+import kotlin.time.Instant
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
@@ -29,6 +32,37 @@ private class AnsweringChecker(private val answer: suspend () -> CheckOutcome) :
     override fun start() = error("Not used by the overnight work")
 
     override suspend fun runInBackground(): CheckOutcome = answer()
+}
+
+/** When the runs start. */
+private val START = Instant.parse("2026-12-07T23:00:00Z")
+
+/**
+ * Cleanup that records its calls in [events], which the other fakes can share, answers [startNight]
+ * with [night], and throws [startError] or [runError] when given.
+ */
+private class NoCleanup(
+    val events: MutableList<String> = mutableListOf(),
+    private val night: CleanupRun.Overnight? = CleanupRun.Overnight(START, night = true),
+    private val startError: Throwable? = null,
+    private val runError: Throwable? = null,
+) : Cleanup {
+    var ranWith: CleanupRun.Overnight? = null
+
+    override suspend fun startNight(runStart: Instant): CleanupRun.Overnight? {
+        events += "startNight $runStart"
+        startError?.let { throw it }
+        return night
+    }
+
+    override suspend fun runOvernight(night: CleanupRun.Overnight?): Int {
+        events += "cleanup"
+        ranWith = night
+        runError?.let { throw it }
+        return 0
+    }
+
+    override suspend fun runRightAway() = error("Not used by the overnight work")
 }
 
 private class Lines {
@@ -89,7 +123,14 @@ class OvernightWorkTest {
         val ended = FakeCheckEnded()
 
         val result =
-            overnightRun(AnsweringChecker { CheckOutcome.FINISHED }, downloads, ended, log.logger)
+            overnightRun(
+                AnsweringChecker { CheckOutcome.FINISHED },
+                downloads,
+                ended,
+                NoCleanup(),
+                START,
+                log.logger,
+            )
 
         assertEquals(ListenableWorker.Result.success(), result)
         assertEquals(listOf("queue", "run"), downloads.calls)
@@ -115,7 +156,7 @@ class OvernightWorkTest {
 
                 val checker = AnsweringChecker { outcome }
 
-                val result = overnightRun(checker, downloads, ended, log.logger)
+                val result = overnightRun(checker, downloads, ended, NoCleanup(), START, log.logger)
 
                 assertEquals(ListenableWorker.Result.success(), result, outcome.name)
                 assertEquals(listOf("queue", "run"), downloads.calls, outcome.name)
@@ -140,7 +181,14 @@ class OvernightWorkTest {
         val ended = FakeCheckEnded()
 
         val result =
-            overnightRun(AnsweringChecker { CheckOutcome.STOPPED }, downloads, ended, log.logger)
+            overnightRun(
+                AnsweringChecker { CheckOutcome.STOPPED },
+                downloads,
+                ended,
+                NoCleanup(),
+                START,
+                log.logger,
+            )
 
         assertEquals(ListenableWorker.Result.success(), result)
         assertEquals(listOf("run"), downloads.calls)
@@ -164,7 +212,9 @@ class OvernightWorkTest {
         val ended = FakeCheckEnded()
         val checker = AnsweringChecker { userCheck.await() }
 
-        val run = async { overnightRun(checker, downloads, ended, Lines().logger) }
+        val run = async {
+            overnightRun(checker, downloads, ended, NoCleanup(), START, Lines().logger)
+        }
         testScheduler.runCurrent()
         assertEquals(emptyList(), downloads.calls)
         userCheck.complete(CheckOutcome.FINISHED)
@@ -184,6 +234,8 @@ class OvernightWorkTest {
                 AnsweringChecker { error("No check in this run") },
                 downloads,
                 ended,
+                NoCleanup(),
+                START,
                 log.logger,
             )
 
@@ -204,6 +256,8 @@ class OvernightWorkTest {
                 AnsweringChecker { throw IllegalStateException("broken") },
                 downloads,
                 ended,
+                NoCleanup(),
+                START,
                 log.logger,
             )
 
@@ -220,7 +274,14 @@ class OvernightWorkTest {
         val ended = FakeCheckEnded()
 
         val result =
-            overnightRun(AnsweringChecker { CheckOutcome.FINISHED }, downloads, ended, log.logger)
+            overnightRun(
+                AnsweringChecker { CheckOutcome.FINISHED },
+                downloads,
+                ended,
+                NoCleanup(),
+                START,
+                log.logger,
+            )
 
         assertEquals(ListenableWorker.Result.success(), result)
         assertTrue(log.lines.any { it.startsWith("App downloads not queued") })
@@ -238,6 +299,8 @@ class OvernightWorkTest {
                 AnsweringChecker { CheckOutcome.FINISHED },
                 downloads,
                 FakeCheckEnded(),
+                NoCleanup(),
+                START,
                 log.logger,
             )
 
@@ -256,6 +319,8 @@ class OvernightWorkTest {
                 AnsweringChecker { throw CancellationException("stopped") },
                 downloads,
                 ended,
+                NoCleanup(),
+                START,
                 log.logger,
             )
         }
@@ -271,10 +336,129 @@ class OvernightWorkTest {
         val ended = FakeCheckEnded()
 
         assertFailsWith<CancellationException> {
-            overnightRun(AnsweringChecker { CheckOutcome.FINISHED }, downloads, ended, log.logger)
+            overnightRun(
+                AnsweringChecker { CheckOutcome.FINISHED },
+                downloads,
+                ended,
+                NoCleanup(),
+                START,
+                log.logger,
+            )
         }
         assertEquals(1, ended.marks)
         assertEquals("App downloads stopped", log.lines.last())
+    }
+
+    @Test
+    fun `the night starts first, then the check, cleanup, and the downloads`() = runTest {
+        val events = mutableListOf<String>()
+        val cleanup = NoCleanup(events)
+        val downloads = FakeAppDownloads(events = events)
+
+        overnightRun(
+            AnsweringChecker {
+                events += "check"
+                CheckOutcome.FINISHED
+            },
+            downloads,
+            FakeCheckEnded(),
+            cleanup,
+            START,
+            Lines().logger,
+        )
+
+        assertEquals(listOf("startNight $START", "check", "queue", "cleanup", "run"), events)
+        assertEquals(CleanupRun.Overnight(START, night = true), cleanup.ranWith)
+    }
+
+    @Test
+    fun `the night is recorded even when the check is stopped`() = runTest {
+        val cleanup = NoCleanup()
+
+        assertFailsWith<CancellationException> {
+            overnightRun(
+                AnsweringChecker { throw CancellationException("stopped") },
+                FakeAppDownloads(),
+                FakeCheckEnded(),
+                cleanup,
+                START,
+                Lines().logger,
+            )
+        }
+        assertEquals(listOf("startNight $START"), cleanup.events)
+    }
+
+    @Test
+    fun `a run after this period's check still cleans up before the downloads`() = runTest {
+        val events = mutableListOf<String>()
+
+        overnightRun(
+            AnsweringChecker { error("Not run") },
+            FakeAppDownloads(events = events),
+            FakeCheckEnded(recent = true),
+            NoCleanup(events),
+            START,
+            Lines().logger,
+        )
+
+        assertEquals(listOf("startNight $START", "cleanup", "run"), events)
+    }
+
+    @Test
+    fun `a cleanup that throws is logged, and the downloads still run`() = runTest {
+        val log = Lines()
+        val downloads = FakeAppDownloads()
+
+        val result =
+            overnightRun(
+                AnsweringChecker { CheckOutcome.FINISHED },
+                downloads,
+                FakeCheckEnded(recent = true),
+                NoCleanup(runError = IllegalStateException("disk I/O error")),
+                START,
+                log.logger,
+            )
+
+        assertEquals(ListenableWorker.Result.success(), result)
+        assertEquals(listOf("run"), downloads.calls)
+        assertTrue(log.lines.any { it.startsWith("Cleanup failed") })
+    }
+
+    @Test
+    fun `a night that can't be started cleans up nothing, and the downloads still run`() = runTest {
+        val log = Lines()
+        val cleanup = NoCleanup(startError = IllegalStateException("no space"))
+        val downloads = FakeAppDownloads()
+
+        overnightRun(
+            AnsweringChecker { CheckOutcome.FINISHED },
+            downloads,
+            FakeCheckEnded(recent = true),
+            cleanup,
+            START,
+            log.logger,
+        )
+
+        assertEquals(null, cleanup.ranWith)
+        assertEquals(listOf("run"), downloads.calls)
+        assertTrue(log.lines.first().startsWith("Cleanup night failed"))
+    }
+
+    @Test
+    fun `a stop during cleanup is thrown on, and the downloads don't run`() = runTest {
+        val downloads = FakeAppDownloads()
+
+        assertFailsWith<CancellationException> {
+            overnightRun(
+                AnsweringChecker { CheckOutcome.FINISHED },
+                downloads,
+                FakeCheckEnded(recent = true),
+                NoCleanup(runError = CancellationException("stopped")),
+                START,
+                Lines().logger,
+            )
+        }
+        assertEquals(emptyList(), downloads.calls)
     }
 
     @Test
@@ -294,17 +478,21 @@ private class FakeAppDownloads(
     private val outcome: RunOutcome = RunOutcome.DONE,
     private val queueError: Throwable? = null,
     private val runError: Throwable? = null,
+    /** Where the calls are also recorded, to compare their order with other fakes'. */
+    private val events: MutableList<String>? = null,
 ) : AppDownloads {
     val calls = mutableListOf<String>()
 
     override suspend fun queue(): Int {
         calls += "queue"
+        events?.add("queue")
         queueError?.let { throw it }
         return queued
     }
 
     override suspend fun run(): RunOutcome {
         calls += "run"
+        events?.add("run")
         runError?.let { throw it }
         return outcome
     }

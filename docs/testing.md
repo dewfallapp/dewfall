@@ -554,7 +554,7 @@ Record the sets again:
 
 ## Emulator tests
 
-Emulator tests are the [slow tests](#slow-tests). They run the app on an emulator or a phone, and live in app/src/androidTest/. Today there are twenty-six: SearchThenPlayTest (#46), TryAgainOfflineTest (#212), VideoScreenBackgroundTest (#211), FullscreenClearOfBarsTest (#218), ChannelSubscribeTest (#47), ResumeTest (#50), ChannelInitialTest (#213), SearchChannelTest (#222), ListEndAfterVideoTest (#241), InboxFromChannelTest (#49), ChannelsNavigationTest (#115), NavigationBarLargeFontTest (#115), TakeoutImportTest (#51), InboxCheckTest (#52), ImageLoaderTest (#176), DownloadTest (#54), DownloadButtonsTest (#54), WaitingChipTest (#268), DownloadsScreenTest (#55), PlayFromFilesTest (#56), DownloadThenPlayOfflineTest (#58), OnboardingTest (#66), SavedThumbnailTest (#256), ChannelPictureTest (#297), SettingsTest (#63) and BatterySettingTest (#296). Onboarding has ended in every test but OnboardingTest, through TestSettingsModule. So the app opens on the inbox, and every test that searches first taps the inbox's search button through `openSearchFromInbox` in OpenSearch.kt, which finds it by its content description, "Search YouTube". ChannelInitialTest and ChannelPictureTest are the ones that start no screen. ChannelInitialTest calls a function of the app in the app's process, on the device's own Android. The database's DAO tests run on an emulator too, from core/database/src/androidTest/, as [Database tests](#database-tests) explains.
+Emulator tests are the [slow tests](#slow-tests). They run the app on an emulator or a phone, and live in app/src/androidTest/. Today there are twenty-seven: SearchThenPlayTest (#46), TryAgainOfflineTest (#212), VideoScreenBackgroundTest (#211), FullscreenClearOfBarsTest (#218), ChannelSubscribeTest (#47), ResumeTest (#50), ChannelInitialTest (#213), SearchChannelTest (#222), ListEndAfterVideoTest (#241), InboxFromChannelTest (#49), ChannelsNavigationTest (#115), NavigationBarLargeFontTest (#115), TakeoutImportTest (#51), InboxCheckTest (#52), ImageLoaderTest (#176), DownloadTest (#54), DownloadButtonsTest (#54), WaitingChipTest (#268), DownloadsScreenTest (#55), PlayFromFilesTest (#56), DownloadThenPlayOfflineTest (#58), OnboardingTest (#66), SavedThumbnailTest (#256), ChannelPictureTest (#297), SettingsTest (#63), BatterySettingTest (#296) and RightAwayDownloadsTest (#64). Onboarding has ended in every test but OnboardingTest, through TestSettingsModule. So the app opens on the inbox, and every test that searches first taps the inbox's search button through `openSearchFromInbox` in OpenSearch.kt, which finds it by its content description, "Search YouTube". ChannelInitialTest and ChannelPictureTest are the ones that start no screen. ChannelInitialTest calls a function of the app in the app's process, on the device's own Android. The database's DAO tests run on an emulator too, from core/database/src/androidTest/, as [Database tests](#database-tests) explains.
 
 ### What search then play checks
 
@@ -696,11 +696,14 @@ The deletion of a running download's folder, the sweep and a remove that races a
 
 ### What settings checks
 
-SettingsTest is #63's test. It runs the real StorageLimitRepository on TestSettingsModule's store, which is new for each test, so every test starts at the default limit.
+SettingsTest is #63's test, and #64 added the Cleanup card to it. It runs the real StorageLimitRepository and CleanupSettingsRepository on TestSettingsModule's store, which is new for each test, so every test starts at the default limit and the default cleanup settings.
 
 - **Choosing a limit.** "Settings" in the navigation bar opens the Settings screen, whose "Storage limit" row says "10 GB". The row opens the dialog, "20 GB" closes it, the row says "20 GB", the repository holds it, and the Downloads card then says "/ 20 GB".
 - **Cancel.** The dialog marks "10 GB", its body can scroll, and "Cancel" closes it with the limit unchanged.
 - **The Wi-Fi row and back.** The Wi-Fi row has no click action, and the back gesture on Settings shows the inbox, with "Inbox" selected.
+- **Cleanup.** The Cleanup card marks "The next night". "After a week" and the switch to clear unwatched downloads are saved in the repository, and both are still set after the activity is made again.
+
+RightAwayDownloadsTest is #64's test. It writes a finished download of the test video with a file in its folder, marks it watched, and starts RightAwayCleanup, which the test application doesn't start. The download shows on the Downloads screen until "Right away" is chosen on the Settings screen, and then leaves it, and its folder goes. A video that the player holds is covered by RoomCleanupTest and RightAwayCleanupTest in `:core:data`, and by hand.
 
 The engine's side of the limit, which only the app's own downloads reach, runs in the JVM tests StorageLimitRunTest and FormatWriterTest, and the TalkBack reading and a save that fails are checked by hand, as [Checking Settings and the storage limit by hand](#checking-settings-and-the-storage-limit-by-hand) lists.
 
@@ -1063,6 +1066,18 @@ The Settings screen's reducer, ViewModel and screenshot tests, the storage limit
 - **TalkBack.** The Wi-Fi row reads as one item with no action; "Storage limit" as one item with its text and limit that can be activated; the dialog's choices as a radio group with the chosen one selected; the card as "Offline storage" and the space "of" the limit "used", with "Raise limit" its own control.
 - **Layout.** Light, dark, dynamic color, the largest font size, with the dialog open too, because the screenshot tests draw the dialog's body without its window and its scrim, and a tablet-sized window: everything shows and scrolls above the mini player and the navigation bar.
 - **The log.** `adb logcat` shows "Storage limit changed" once for each choice, and never a limit.
+
+## Checking cleanup by hand
+
+The cleanup rules' JVM tests in `:core:model`, the cleanup settings' repository, RoomCleanup and RightAwayCleanup tests in `:core:data`, OvernightWorkTest, the DAO tests of CleanupQueryTest, and the Settings screen's reducer, ViewModel and screenshot tests cover the rules, and SettingsTest and RightAwayDownloadsTest cover the Cleanup card and "Right away" on an emulator. A change to cleanup or the Cleanup card gets these checks too, on emulators with Android 10 (API 29) and the newest Android:
+
+- **The card.** Below "Overnight downloads", "Cleanup" with "Delete watched videos", its four choices with "The next night" marked, and the switch row, off, on a fresh install. Light, dark, dynamic color, the largest font size and a tablet-sized window: every word shows, and the content scrolls above the mini player and the navigation bar.
+- **Choosing and toggling.** "After a week" is marked once tapped; tapping the switch row, or the switch, turns it on. Close the app from the recent apps and open it again: both stay.
+- **TalkBack.** "Delete watched videos" reads as a heading; each choice as a radio button with its words and whether it is selected; the switch row as one item with its title, its text and its state, that can be toggled. Check the merged nodes with `adb shell uiautomator dump` or Android Studio's Layout Inspector too.
+- **"Right away".** With a finished download played past 90 percent in the mini player, choose "Right away": the download stays on the Downloads screen while the mini player shows it, and leaves once the mini player is closed.
+- **The overnight run.** With "The next night", a finished download marked watched more than 3 hours earlier, and the emulator's clock between 18:00 and 06:00, force the overnight work's job as [Checking the overnight downloads by hand](#checking-the-overnight-downloads-by-hand) says, after moving the clock past the work's next run as [Checking the overnight check by hand](#checking-the-overnight-check-by-hand) says. Also move the work's enqueue time back, `last_enqueue_time` in the WorkSpec table of WorkManager's database, no_backup/androidx.work.workdb, before each later forced run in the same night, because WorkManager runs it again only 12 hours after the last. The download goes, and `adb logcat` shows "Cleanup deleted downloads" with only a count. A second run by hand in the same night keeps a download that the first run kept. A kept download, and a watched video downloaded again, stay.
+- **The watch state.** Open a downloaded video, let it play a few seconds and close it: the video has a watch state, so cleanup's two-week rule counts from it.
+- **The log.** `adb logcat` shows "Cleanup setting changed" once for each change, and never a choice, a video or a time.
 
 ## Checking the battery step from Settings by hand
 

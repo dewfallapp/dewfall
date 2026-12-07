@@ -52,19 +52,20 @@ import io.github.dewfallapp.feature.settings.logic.SettingsState
 private val RowHeight = 56.dp
 
 /** The space above and below a row's words, as the frames have it. */
-private val RowPadding = 12.dp
+internal val RowPadding = 12.dp
 
 /** The space around the dialog's body, as Material's AlertDialog has it. */
 private val DialogPadding = 24.dp
 
 /** The smallest height of a choice in the dialog, Material's 48dp touch target and more. */
-private val ChoiceHeight = 48.dp
+internal val ChoiceHeight = 48.dp
 
 /**
  * The Settings screen, after the design's "Settings" frames: its top bar, then the "Overnight
- * downloads" section with its card, and the storage limit's dialog while [SettingsState.choosing].
- * It is stateless: it shows [state] and reports taps through [onIntent], and the "Battery setting"
- * row's tap, which opens another screen and changes no state, through [onOpenBatterySetting].
+ * downloads" section with its card, then the "Cleanup" section with its card, and the storage
+ * limit's dialog while [SettingsState.choosing]. It is stateless: it shows [state] and reports taps
+ * through [onIntent], and the "Battery setting" row's tap, which opens another screen and changes
+ * no state, through [onOpenBatterySetting].
  *
  * Its background fills the window behind the system bars. Its content sits in one centered column
  * at most ReadableWidth wide, inside the safe drawing area, so nothing is under the system bars,
@@ -99,6 +100,10 @@ internal fun SettingsScreen(
                         onClick = { onIntent(SettingsIntent.OpenLimit) },
                     )
                     BatteryRow(onClick = onOpenBatterySetting)
+                }
+                SectionTitle(R.string.settings_cleanup)
+                Card {
+                    CleanupCard(cleanup = state.cleanup, onIntent = onIntent)
                 }
             }
         }
@@ -228,7 +233,7 @@ private fun BatteryRow(onClick: () -> Unit) {
 
 /** A row of a card, with an optional [glyph] at its start that sits next to its own words. */
 @Composable
-private fun SettingRow(
+internal fun SettingRow(
     modifier: Modifier = Modifier,
     @DrawableRes glyph: Int? = null,
     content: @Composable RowScope.() -> Unit,
@@ -257,7 +262,7 @@ private fun SettingRow(
 
 /** A row's [title] and its [text] under it, which take the row's free width. */
 @Composable
-private fun RowScope.RowText(title: String, text: String) {
+internal fun RowScope.RowText(title: String, text: String) {
     Column(modifier = Modifier.weight(1f)) {
         Text(
             text = title,

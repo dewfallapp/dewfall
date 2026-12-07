@@ -5,13 +5,16 @@ import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
+import io.github.dewfallapp.core.data.cleanup.HeldVideo
 import kotlinx.coroutines.Dispatchers
 
-/** Provides [PlaybackDispatchers] and the [PlaybackConnection]. */
+/** Provides [PlaybackDispatchers], the [PlaybackConnection] and the [HeldVideo]. */
 @Module
 @InstallIn(SingletonComponent::class)
 internal interface PlaybackConnectionModule {
     @Binds fun bindConnection(connection: MediaControllerConnection): PlaybackConnection
+
+    @Binds fun bindHeldVideo(progress: WatchProgress): HeldVideo
 
     companion object {
         @Provides

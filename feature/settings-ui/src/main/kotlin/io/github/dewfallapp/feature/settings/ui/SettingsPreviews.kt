@@ -7,6 +7,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import io.github.dewfallapp.core.designsystem.theme.DewfallSpacing
 import io.github.dewfallapp.core.designsystem.theme.DewfallTheme
+import io.github.dewfallapp.core.model.CleanupSettings
 import io.github.dewfallapp.core.model.StorageLimit
 import io.github.dewfallapp.feature.settings.logic.SettingsState
 
@@ -15,26 +16,35 @@ import io.github.dewfallapp.feature.settings.logic.SettingsState
 // images don't depend on a wallpaper, except the dynamic color previews, whose wrappers name a
 // fixed one. See docs/testing.md#screenshot-tests.
 
+/** The whole Settings screen in [state]. */
 @Composable
-private fun Preview(state: SettingsState, dynamicColor: Boolean = false) {
+internal fun ScreenPreview(state: SettingsState, dynamicColor: Boolean = false) {
     DewfallTheme(dynamicColor = dynamicColor) {
         SettingsScreen(state = state, onIntent = {}, onOpenBatterySetting = {})
     }
 }
 
+/** Every setting read, with the defaults. */
+internal val READ = SettingsState(limit = StorageLimit.GB_10, cleanup = CleanupSettings.DEFAULT)
+
 @Composable
 internal fun SettingsPreview() {
-    Preview(SettingsState(limit = StorageLimit.GB_10))
+    ScreenPreview(READ)
 }
 
 @Composable
 internal fun SettingsDynamicPreview() {
-    Preview(SettingsState(limit = StorageLimit.GB_10), dynamicColor = true)
+    ScreenPreview(READ, dynamicColor = true)
 }
 
 @Composable
 internal fun SettingsNotReadYetPreview() {
-    Preview(SettingsState())
+    ScreenPreview(SettingsState())
+}
+
+@Composable
+internal fun SettingsNotReadYetDynamicPreview() {
+    ScreenPreview(SettingsState(), dynamicColor = true)
 }
 
 /** The storage limit's dialog, drawn without its window, as LimitDialogContent says. */

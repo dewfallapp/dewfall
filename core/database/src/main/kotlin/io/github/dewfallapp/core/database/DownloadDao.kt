@@ -16,7 +16,8 @@ import kotlinx.coroutines.flow.Flow
  *
  * No write may change a DOWNLOADED row, because its `updated_at` is when it finished, which the
  * Downloads screen orders by: [pause] and [requeue] name the states they change. A later write that
- * must change a DOWNLOADED row adds a `finished_at` column first.
+ * must change a DOWNLOADED row adds a `finished_at` column first. Cleanup only deletes them,
+ * through [CleanupDao.removeForCleanup].
  */
 @Dao
 abstract class DownloadDao {

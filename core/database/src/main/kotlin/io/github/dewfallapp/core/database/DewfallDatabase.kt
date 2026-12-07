@@ -44,6 +44,8 @@ abstract class DewfallDatabase : RoomDatabase() {
     abstract fun keptVideoDao(): KeptVideoDao
 
     abstract fun appDownloadDao(): AppDownloadDao
+
+    abstract fun cleanupDao(): CleanupDao
 }
 
 /**
