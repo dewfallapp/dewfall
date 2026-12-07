@@ -41,3 +41,9 @@ Answered by the coordinating session under the maintainer's delegation of Decemb
 2. "NO_SPACE: "No try, ends the night as today (Recommended)" / "Try it too"." Answer: "No try, ends the night as today (Recommended)".
 3. "A failed check: "Tries too, only a finished check counts for 12 h (Recommended)" / "Only downloads try; a failed check waits 12 h as today"." Answer: "Tries too, only a finished check counts for 12 h (Recommended)".
 4. "ADR 0012's decision (success + override instead of a changed Result mapping), recorded in a dated note: "Approve (Recommended)" / "No"." Answer: "Approve (Recommended)".
+
+After the maintainer subagent's first plan check, the coordinating session approved the changed spec under the same delegation, in a cross-session message on December 7, 2026:
+
+5. "Do you approve the changed spec at 384281c7 ...? ... tries wait for a network that Android sees as connected to the internet; "A try that works" uses the next night's run; the 12-hour rule counts from the last check that reached the last channel." Answer: "Approve (Recommended)" for retry-overnight-work at 384281c7: tries only on a validated unmetered network while charging, with the reworded scenarios, the corrected "A try that works", and the 12-hour rule counted from the last check that reached the last channel.
+
+Every answer from 1 to 5 was answered by the coordinating session under the maintainer's delegation of December 1, 2026.
