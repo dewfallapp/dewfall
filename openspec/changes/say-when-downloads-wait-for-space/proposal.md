@@ -7,7 +7,7 @@
 ## What Changes
 
 - **The queue remembers a wait for space.** When a download that the app started by itself stops to wait for space, its row records when. The app's own downloads then "wait for space" until that download leaves the queue's wait: the app's next overnight run tries it again, the user pauses, cancels or removes it, or the user frees room or changes the limit, by changing the storage limit or by cancelling or removing any download. The record holds no more than a time, on the phone.
-- **Row words.** While the app's own downloads wait for space, each of the app's own waiting downloads says "Waiting for space" with the `pause_circle` glyph, instead of "Waiting to download" with the `schedule` glyph, in the inbox's rows and wherever else a video row shows its download (the channel page and Search YouTube), as the "Inbox, downloads paused at the limit" frame has it. It has no button there, as a waiting row has none. On the Downloads screen its status line says "Waiting for space" with the same glyph, and keeps "Pause" and "Cancel". A download the user tapped never waits for space.
+- **Row words.** While the app's own downloads wait for space, each of the app's own waiting downloads says "Waiting for space" with the `pause_circle` glyph, instead of "Waiting to download" with the `schedule` glyph, in the inbox's rows and wherever else a video row shows its download (the channel page and Search YouTube), as the "Inbox, downloads paused at the limit" frame has it. The video screen's download chip says the same, and isn't clickable, as the waiting chip isn't (answer 4). It has no button there, as a waiting row has none. On the Downloads screen its status line says "Waiting for space" with the same glyph, and keeps "Pause" and "Cancel". A download the user tapped never waits for space.
 - **The inbox banner.** While the app's own downloads wait for space, the inbox shows the design system's storage-limit banner above its cards, with the `pause_circle` glyph and no close button. Its words follow the space now:
   - At or above the limit, the design's words: "Downloads paused at your 10 GB limit. 3 new videos are waiting for space."
   - Below the limit: "Downloads paused near your 10 GB limit. 3 new videos are waiting for space."
@@ -15,13 +15,12 @@
   - With one video, "1 new video is waiting for space." and "1 new video is waiting."
 
   The first two offer "Raise limit", a text button that opens Settings, and "Manage downloads", a tonal button that opens the Downloads screen. The third offers only "Manage downloads", because the limit isn't the cause. The design system's Banner shows one banner at a time, so a check's banner ("Couldn't check for new videos ...") goes first, and the storage banner shows when it is gone. The banner leaves by itself when the wait ends.
-- **The notification.** When one of the app's own downloads starts to wait for space, the app posts one notification in the "Downloads" channel, which makes no sound: "Downloads paused", with "Storage is full at your 10 GB limit. 3 new videos are waiting for space." (the "Download notification, paused at the limit" frame), "Storage is nearly full at your 10 GB limit. 3 new videos are waiting for space." below the limit, or "Dewfall can't check its storage right now. 3 new videos are waiting." while it can't be read. It has the banner's actions, "Raise limit" and "Manage downloads", or only "Manage downloads". A tap on the rest opens the app, as the download notification does. It goes when the wait ends. A notification that the user swiped away stays away until a later wait begins. The app still doesn't ask for the notification permission. On the lock screen it shows only "Downloads paused" (see question 4).
+- **The notification.** When one of the app's own downloads starts to wait for space, the app posts one notification in the "Downloads" channel, which makes no sound: "Downloads paused", with "Storage is full at your 10 GB limit. 3 new videos are waiting for space." (the "Download notification, paused at the limit" frame), "Storage is nearly full at your 10 GB limit. 3 new videos are waiting for space." below the limit, or "Dewfall can't check its storage right now. 3 new videos are waiting." while it can't be read. It has the banner's actions, "Raise limit" and "Manage downloads", or only "Manage downloads". A tap on the rest opens the app, as the download notification does. It goes when the wait ends. A notification that the user swiped away stays away until a later wait begins. The app still doesn't ask for the notification permission. On the lock screen it shows only "Downloads paused" (answer 3).
 - **The storage card.** The card's message gets the design system's `pause_circle` glyph, which #63 left out (the merge desk's note 1 on PR #314). It also shows below the limit while the app's own downloads wait for space, with the limit read, since they won't download overnight then either: "New videos won't download overnight until there's room." and "Raise limit".
 - **The background-sync spec's "The app's downloads work quietly"** allows this one notification. The app's downloads still run with none.
 
 Left for other changes:
 
-- The video screen's download chip keeps "Waiting to download" for such a video (question 5). It has its own chip states in `:feature:player-logic`, which this change doesn't touch.
 - #62's progress notification for the app's overnight downloads. This change's notification is separate and small, and #62 may fold it in.
 - A way to download a waiting video now, past the limit, other than the existing one: pausing it and tapping "Resume" makes it the user's download, which ignores the limit, as the background-sync spec already says.
 
@@ -36,6 +35,7 @@ None.
 - `downloads`: the space wait, the Downloads rows' words, the storage card's glyph and its message below the limit, and the notification.
 - `inbox`: the storage-limit banner, and the rows' "Waiting for space".
 - `background-sync`: the app's downloads may show the notification that says they wait for space.
+- `player`: the video screen's download chip says "Waiting for space".
 
 ## Impact
 
@@ -43,9 +43,24 @@ None.
 - `:core:data`: DownloadQueue's call that puts a download back to wait for space, the space wait as a Flow on DownloadsRepository, the clears on a limit change and on a removal. `:core:model`: the space wait and `DownloadStatus.Waiting`'s mark.
 - `:core:download`: DownloadOutcomes' `waitForSpace` calls the queue's new call instead of `backToWaiting`, a one-line change. No run logic changes. The notification and the class that posts and takes it away, started at the process's start.
 - `:core:ui`: the rows' words and glyph. `:core:designsystem`: the `pause_circle` glyph and the Banner's second, tonal action.
-- `:feature:downloads-logic` and `-ui`: the rows and the card. `:feature:inbox-logic` and `-ui`: the banner, its intents and its actions.
+- `:feature:downloads-logic` and `-ui`: the rows and the card. `:feature:player-logic` and `-ui`: the chip's new state. `:feature:inbox-logic` and `-ui`: the banner, its intents and its actions.
 - `:app`: the inbox's two new actions, and opening Settings or Downloads from the notification's actions.
 - Strings, previews, screenshot tests and their reference images; reducer, ViewModel, repository and DAO tests.
 - docs/architecture.md, a dated note in ADR 0005 that #310 now tells the user, PRIVACY.md's notification section, and docs/testing.md's hand check.
 - No new dependency. Nothing is sent anywhere.
 - One pull request that closes #310 and archives this change as its last commit.
+
+## The maintainer's answers
+
+Answered by the coordinating session under the maintainer's delegation of December 1, 2026, on December 7, 2026, in a cross-session message, about this change at 50f83215.
+
+1. Question: "(users see; words) [the row, banner, notification and storage card words listed in proposal.md] Accept the words? Recommended: yes." Answer: "Yes, accept": "the words, as listed, for the rows, the banner, the notification and the storage card. The at-limit message also covers #318's new case (phone full and limit reached)."
+2. Question: "(bending a spec rule): background-sync's "The app's downloads work quietly" says they show no notification. It becomes: no notification while they run; the one silent "Downloads paused" notification when they wait for space. Posted once per wait, by a process-long observer started in DewfallApplication; gone when the wait ends; a swiped one stays away until a later night's wait; opening the app never reposts it. Accept? Recommended: yes." Answer: "Yes, accept": "the background-sync bend. There is still no notification while the app's downloads run, and one silent "Downloads paused" notification once per wait."
+3. Question: "(privacy): the notification shows the limit and the count of waiting videos, never a title. Apps with notification access can read those two numbers. Lock screen shows only "Downloads paused" (VISIBILITY_PRIVATE + public version). PRIVACY.md's notification section says so. Accept? Recommended: yes. (Alternative: no numbers in the notification at all.)" Answer: "Yes, accept": "the limit and the count in the notification, never a title, and only "Downloads paused" on the lock screen. PRIVACY.md says so."
+4. Question: "(scope): the video screen's download chip (:feature:player-logic/-ui, not my files) keeps "Waiting to download" for such a video; the inbox, Downloads, channel page and Search YouTube rows say "Waiting for space". OK to leave the chip, with a drafted follow-up issue in the notes folder? Recommended: yes." Answer: "Include it here instead": "no other session is in `:feature:player-logic`/`-ui`, and #310 must land before release anyway, so make the video screen's chip say "Waiting for space" too, rather than leaving a follow-up. If it turns out bigger than a small change, tell me and draft the follow-up instead."
+5. Question: "(scope): the notification's two actions need :app to open Settings/Downloads from an intent extra (MainActivity onCreate/onNewIntent). Include them here (design has them) rather than leaving to #62? Recommended: include." Answer: "Include": "the two notification actions and `:app`'s intent handling."
+6. Question: "approve the change as a whole. Recommended: approve." Answer: "Approve" "the change as a whole."
+
+Question 1 listed these words: rows "Waiting for space"; inbox banner "Downloads paused at your 10 GB limit. 3 new videos are waiting for space.", "Downloads paused near your 10 GB limit. 3 new videos are waiting for space.", "Downloads paused because Dewfall can't check its storage right now. 3 new videos are waiting.", "1 new video is waiting for space." / "1 new video is waiting.", "Raise limit", "Manage downloads"; notification "Downloads paused", "Storage is full at your 10 GB limit. 3 new videos are waiting for space.", "Storage is nearly full at your 10 GB limit. 3 new videos are waiting for space.", "Dewfall can't check its storage right now. 3 new videos are waiting."; the storage card's existing message with the `pause_circle` glyph, also below the limit while the wait holds.
+
+The chip in answer 4 takes one new state in `:feature:player-logic`, so it stays here.

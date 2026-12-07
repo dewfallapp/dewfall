@@ -11,6 +11,8 @@
 - [ ] 2.1 Add the `pause_circle` glyph to `:core:designsystem`, copied from Material Symbols Rounded at the commit of the other glyphs, with the same header. Add "Waiting for space" and its glyph to `DownloadStatusWords` in `:core:ui`. Verify with a new preview of the waiting-for-space row and its screenshot tests in `:core:ui` or the inbox, in light, dark, large font and dynamic color.
 - [ ] 2.2 The Downloads screen: the status line's words and glyph for a waiting-for-space row, the space wait in DownloadsState through a new intent, and the card's message for `BELOW_LIMIT` with the `pause_circle` glyph. Verify with reducer and ViewModel tests in `:feature:downloads-logic` and `-ui`, and updated previews and screenshot tests, looking at every changed reference image.
 
+- [ ] 2.3 The video screen's chip: `DownloadChip.WaitingForSpace`, `chipOf`, and DownloadChipView's static chip with the glyph. Verify with `chipOf` and reducer tests in `:feature:player-logic`, and a preview and screenshot tests in `:feature:player-ui`.
+
 ## 3. The inbox's banner
 
 - [ ] 3.1 The Banner's optional second, tonal action in `:core:designsystem`. Verify with a preview and its screenshot test.

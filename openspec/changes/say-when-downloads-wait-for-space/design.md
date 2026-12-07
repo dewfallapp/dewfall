@@ -19,7 +19,6 @@
 
 **Non-Goals:**
 
-- The video screen's chip (proposal, "Left for other changes").
 - #62's progress notification.
 - A new way to download a waiting video now.
 
@@ -29,10 +28,10 @@
 
 `downloads` gets a nullable column, `space_wait_at` (an Instant, as `updated_at` is). DownloadQueue gets `waitForSpace(videoId, tries)`, which does what `backToWaiting` does and also sets `space_wait_at` to now, in one UPDATE. `DownloadOutcomes.waitForSpace` calls it instead of `backToWaiting`. That is the only line that changes in `:core:download`'s run code.
 
-Three writes clear every row's `space_wait_at`:
+Three writes clear every row's `space_wait_at`, through one DAO query, `clearSpaceWaits()`, which takes no parameters:
 
 - `AppDownloadDao.claimNextForApp`, in its transaction, when it claims a row: the app's run tries again.
-- `DownloadDao.remove`, in its transaction: a cancel or a removal frees room. #64's cleanup gets the same clear if it removes through this call; otherwise its pull request adds it.
+- `DownloadDao.remove`, in its transaction, when it removed a row: a cancel or a removal frees room. #64's `removeForCleanup` calls the same `clearSpaceWaits()` in its transaction when it deleted a row, as agreed with #64's session on December 7, 2026: whichever pull request merges second adds that call.
 - A limit chosen in Settings: `StorageLimitRepository.set` clears them after a write that succeeded.
 
 The app's own downloads **wait for space** while some row with `space_wait_at` set is WAITING and `by_app`. So a pause, a cancel or a removal of that row ends the wait without its own write, and so does the row becoming the user's on Resume, which sets `by_app` to false.
@@ -51,6 +50,12 @@ The app's own downloads **wait for space** while some row with `space_wait_at` s
 ### The rows
 
 `DownloadStatusWords` in `:core:ui` shows the `pause_circle` glyph and "Waiting for space" for `Waiting(forSpace = true)`. The inbox, the channel page and Search YouTube get it from there. The Downloads screen's status line gets the same words, with the glyph before them, as the failed row has its error glyph. Its buttons stay "Pause" and "Cancel".
+
+### The video screen's chip
+
+`:feature:player-logic`'s DownloadChip gets `WaitingForSpace`, a data object next to `Waiting`, which `chipOf` gives for `Waiting(forSpace = true)`. DownloadChipView draws it as the waiting chip, a static chip, with "Waiting for space" and the `pause_circle` glyph.
+
+- **Why a new object, not a field on `Waiting`:** `Waiting` is a data object that nine places name, and a chip with no other data reads more plainly as its own state.
 
 ### The inbox's banner
 
