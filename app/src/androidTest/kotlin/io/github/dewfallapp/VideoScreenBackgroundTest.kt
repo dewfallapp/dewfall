@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.graphics.Color
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.test.ComposeUiTestConfig
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasContentDescription
@@ -28,6 +29,7 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import kotlin.time.Duration
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import org.junit.Rule
@@ -55,7 +57,13 @@ class VideoScreenBackgroundTest {
     // UnconfinedTestDispatcher is still marked experimental.
     @OptIn(ExperimentalCoroutinesApi::class)
     @get:Rule(order = 1)
-    val compose = createAndroidComposeRule<MainActivity>(UnconfinedTestDispatcher())
+    val compose =
+        createAndroidComposeRule<MainActivity>(
+            ComposeUiTestConfig(
+                effectContext = UnconfinedTestDispatcher(),
+                testTimeout = Duration.INFINITE,
+            ),
+        )
 
     @Inject lateinit var playback: PlaybackConnection
 

@@ -2,6 +2,7 @@ package io.github.dewfallapp
 
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.test.ComposeUiTestConfig
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
@@ -30,6 +31,7 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertTrue
+import kotlin.time.Duration
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import org.junit.Rule
@@ -73,7 +75,13 @@ class ListEndAfterVideoTest {
     // UnconfinedTestDispatcher is still marked experimental.
     @OptIn(ExperimentalCoroutinesApi::class)
     @get:Rule(order = 1)
-    val compose = createAndroidComposeRule<MainActivity>(UnconfinedTestDispatcher())
+    val compose =
+        createAndroidComposeRule<MainActivity>(
+            ComposeUiTestConfig(
+                effectContext = UnconfinedTestDispatcher(),
+                testTimeout = Duration.INFINITE,
+            ),
+        )
 
     @Inject lateinit var playback: PlaybackConnection
 

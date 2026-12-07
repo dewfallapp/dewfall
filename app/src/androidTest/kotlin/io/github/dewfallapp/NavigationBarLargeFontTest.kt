@@ -143,7 +143,12 @@ class NavigationBarLargeFontTest {
         val input = layout.layoutInput
         val text = input.text.text
         val measurer =
-            TextMeasurer(createFontFamilyResolver(context), input.density, input.layoutDirection)
+            TextMeasurer(
+                createFontFamilyResolver(context),
+                input.defaultLocaleList,
+                input.density,
+                input.layoutDirection,
+            )
         for (line in 0 until layout.lineCount - 1) {
             val end = layout.getLineEnd(line)
             if (end !in 1 until text.length || !text[end - 1].isLetter() || !text[end].isLetter()) {

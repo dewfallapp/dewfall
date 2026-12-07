@@ -3,6 +3,7 @@ package io.github.dewfallapp
 import android.app.job.JobScheduler
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.ComposeUiTestConfig
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -36,6 +37,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 import kotlin.test.fail
+import kotlin.time.Duration
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -77,7 +79,13 @@ class PlayFromFilesTest {
     // UnconfinedTestDispatcher is still marked experimental.
     @OptIn(ExperimentalCoroutinesApi::class)
     @get:Rule(order = 1)
-    val compose = createAndroidComposeRule<MainActivity>(UnconfinedTestDispatcher())
+    val compose =
+        createAndroidComposeRule<MainActivity>(
+            ComposeUiTestConfig(
+                effectContext = UnconfinedTestDispatcher(),
+                testTimeout = Duration.INFINITE,
+            ),
+        )
 
     @Inject lateinit var downloads: DownloadsRepository
 
