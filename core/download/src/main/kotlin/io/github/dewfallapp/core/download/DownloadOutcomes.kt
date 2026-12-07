@@ -46,11 +46,12 @@ constructor(
     /**
      * A download the app started by itself whose next file, or next range, could take the space
      * past the storage limit: it keeps its bytes and its tries, waits, and the run ends, as the
-     * downloads spec's "The storage limit stops the app's own downloads" says.
+     * downloads spec's "The storage limit stops the app's own downloads" says. The queue records
+     * the wait for space, which the rows, the inbox and a notification tell the user about.
      */
     suspend fun waitForSpace(item: QueuedDownload): Step {
         log.info("Download waits for space")
-        queue.backToWaiting(item.videoId, item.youtubeTries)
+        queue.waitForSpace(item.videoId, item.youtubeTries)
         return Step.WAIT_FOR_SPACE
     }
 

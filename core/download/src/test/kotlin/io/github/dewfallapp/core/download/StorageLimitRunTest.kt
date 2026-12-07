@@ -64,6 +64,8 @@ internal class StorageLimitRunTest : RunnerFixture() {
             assertEquals(QueueState.WAITING, queue.row(SECOND).state)
             assertEquals(1, linkCalls)
             assertTrue("Download waits for space" in lines)
+            // The queue records the wait for space, which the screens and the notice read.
+            assertEquals(listOf(FIRST), queue.spaceWaits)
         }
 
     @Test
@@ -131,6 +133,7 @@ internal class StorageLimitRunTest : RunnerFixture() {
         assertEquals(QueueState.WAITING, queue.row(FIRST).state)
         assertEquals(RANGE, videoPart().length())
         assertTrue("Download waits for space" in lines)
+        assertEquals(listOf(FIRST), queue.spaceWaits)
     }
 
     @Test
