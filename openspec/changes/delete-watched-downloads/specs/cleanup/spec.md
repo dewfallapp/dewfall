@@ -182,7 +182,7 @@ Cleanup SHALL NOT delete the download of a kept video, under any rule. It SHALL 
 - **THEN** every overnight run keeps its download
 
 #### Scenario: Clearing the mark
-- **WHEN** a watched video's download was kept past its night, and the user clears its Keep mark
+- **WHEN** "Delete watched videos" is "The next night" or "Right away", a watched video's download was kept past its night, and the user clears its Keep mark
 - **THEN** the next overnight run deletes it, or at once under "Right away" once the player doesn't hold it
 
 ### Requirement: Cleanup never deletes the video in the player
