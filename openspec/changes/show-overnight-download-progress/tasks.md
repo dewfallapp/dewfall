@@ -1,0 +1,25 @@
+# Tasks
+
+## 1. The count
+
+- [ ] 1.1 Add `AppDownloadDao.countAppQueued()`: the count of rows with `by_app = 1` and a state of WAITING or DOWNLOADING. Verify with DAO tests in `core/database/src/androidTest`'s AppDownloadsQueryTest: no rows is 0; the app's WAITING and DOWNLOADING rows count; the user's rows, and the app's PAUSED, FAILED and DOWNLOADED rows, don't; and run `:core:database:connectedDebugAndroidTest` on Android 10 on emulator-5556, once the coordinating session gives the slot.
+- [ ] 1.2 Add `AppDownloadQueue.countForApp()` and RoomDownloadQueue's implementation, and the same in `:core:download`'s FakeQueue. Verify with `./gradlew :core:data:testDebugUnitTest` that it reaches the DAO.
+
+## 2. The runner's report
+
+- [ ] 2.1 Add `AppRunReport` (`RunReport` plus `next(place, of)` and `paused()`), make `runForApp` take one, keep the claimed IDs for the call in memory, call `next` after each claim with the place and total that design.md's decision 2 gives, and call `paused()` under NonCancellable when each turn ends, however it ends. Verify with `./gradlew :core:download:testDebugUnitTest`, in AppRunTest over the fake queue: three rows give 1 of 3, 2 of 3 and 3 of 3; a row that leaves the inbox during the run lowers the total at the next claim; a turn that gives way to a user's run calls `paused()`, and the next turn claims the same row again as the same place, not a new one; `paused()` runs at DONE, WAITING (for space and for the network), NO_ROOM, YOUTUBE and at a cancel; a run with no row calls `paused()` once and `next` never; progress reaches the report.
+
+## 3. The notice and its notification
+
+- [ ] 3.1 Add `ProgressShade` and `OvernightProgress`, with its factory and an injected `TimeSource`, as design.md's decision 3 says. Verify with JVM unit tests over a fake shade and a `TestTimeSource`: reports less than a second apart post once, and the next report after the second has passed posts the latest percent; a swipe check less than a second after a post doesn't count as a swipe; no post before the first progress; the first progress posts "Video 1 of 3" with its percent; the same percent posts nothing; a new percent updates; `next` after a post updates at once with no percent; a notification that no longer shows sets the swipe and nothing posts again in the run, across a `paused()` and a later turn; `paused()` takes it away, and the next turn's progress posts again when it wasn't swiped; a swipe found at `paused()` counts; a new run from the factory posts again after a swipe in the last one; a post, a check or a cancel that throws is logged and not thrown.
+- [ ] 3.2 Add `AndroidProgressShade` and `LeftoverProgress`, the strings ("Downloading new videos", "Video %1$d of %2$d, %3$d%%", "Video %1$d of %2$d", with translator comments that they never name a video), ID 2003, the shared "Downloads" channel, `VISIBILITY_PRIVATE` with a public version holding only the title, not ongoing, `setOnlyAlertOnce`, `CATEGORY_PROGRESS`, and the content intent from `AppScreens.downloads`; bind the shade in Hilt; pass a new `OvernightProgress` from `QueueAppDownloads.run()`, with no other change to `OvernightWork.kt`; call `LeftoverProgress.clear()` first in `DewfallApplication.onCreate`. Verify with the build, OvernightWorkTest still passing, and the hand check in 4.2.
+
+## 4. Docs and checks
+
+- [ ] 4.1 Update docs/architecture.md (the notice, the report, the leftover at start, ID 2003), ADR 0012 with a dated note quoting the coordinating session's answer, ADR 0010 with a dated note that Q4 settles its "Phase 7's onboarding decides whether to ask" (the app never asks), PRIVACY.md's "The download notification" section, AGENTS.md's "User data stays on the device" with a third exception and openspec/config.yaml's copy of it, quoting the answers of December 8, 2026, and docs/testing.md's hand check of the overnight run with what the progress notification should show. Verify by reading them against the specs.
+- [ ] 4.2 Hand check on emulator-5556 on Android 10 and Android 17, once the coordinating session gives the slot: allow notifications, queue three app rows and run the overnight work as docs/testing.md says, then check the text and bar as the videos go, a tap that opens the Downloads screen, a tapped download during the run (the progress notification goes and comes back), a swipe (it stays away for the run), the run's end, unplugging during the run, the lock screen with the default setting and with sensitive content hidden, a process killed during the run then the app opened (the leftover goes), and with notifications not allowed on Android 17 (nothing shows, the videos download). Record it in the pull request.
+- [ ] 4.3 Run `./gradlew spotlessCheck detekt lint test testDebugScreenshotTestDefaultTestSuite assembleDebug`, `python3 scripts/scan_screenshot_tests.py` and `python3 scripts/pre_push_gate.py`, and the reviewer subagent. Verify all pass, the gate ends with PASS, and the reviewer says Ready.
+
+## Workflow follow-up
+
+- Archive the change with /opsx:archive as the pull request's last commit, then run the reviewer again.
