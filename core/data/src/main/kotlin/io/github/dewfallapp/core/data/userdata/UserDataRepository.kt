@@ -31,7 +31,11 @@ enum class ExportResult {
     /** The file holds the export. */
     EXPORTED,
 
-    /** The file couldn't be written, or the data couldn't be read, and nothing changed. */
+    /**
+     * The file couldn't be written, or the data couldn't be read. The phone's data didn't change,
+     * but the picked file may be left empty or partly written, because the export replaces what it
+     * held as it writes.
+     */
     FAILED,
 }
 

@@ -256,8 +256,10 @@ constructor(
 
     /**
      * Writes [settings] in one edit of the store. Whether the limit is now higher than before, or
-     * null when the write failed.
+     * null when the write failed. A store error must not escape, so this catches anything but
+     * cancellation, as [merged] does.
      */
+    @Suppress("TooGenericExceptionCaught")
     private suspend fun writeSettings(settings: ExportedSettings): Boolean? =
         try {
             var raised = false
@@ -270,7 +272,9 @@ constructor(
                 it[CLEAR_UNWATCHED] = settings.clearUnwatched
             }
             raised
-        } catch (error: IOException) {
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
             log.warn("Import couldn't save the settings", error = error)
             null
         }

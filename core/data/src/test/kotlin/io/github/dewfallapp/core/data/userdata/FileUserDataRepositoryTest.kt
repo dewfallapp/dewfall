@@ -235,17 +235,20 @@ private class FakeCreator(private val create: () -> OutputStream? = { ByteArrayO
 }
 
 /**
- * A store in memory, whose writes run on the test's dispatcher, unlike a real file's, and fail when
- * [failWrites] is true, which a real file can't do on demand.
+ * A store in memory, whose writes run on the test's dispatcher, unlike a real file's, and throw
+ * [failure] when [failWrites] is true, which a real file can't do on demand.
  */
-private class MemoryStore(private val failWrites: Boolean = false) : DataStore<Preferences> {
+private class MemoryStore(
+    private val failWrites: Boolean = false,
+    private val failure: Exception = IOException("full disk"),
+) : DataStore<Preferences> {
     private val state = MutableStateFlow(emptyPreferences())
     override val data: Flow<Preferences> = state
 
     override suspend fun updateData(
         transform: suspend (t: Preferences) -> Preferences,
     ): Preferences {
-        if (failWrites) throw IOException("full disk")
+        if (failWrites) throw failure
         return transform(state.value).also { state.value = it }
     }
 }
@@ -756,6 +759,21 @@ class FileUserDataRepositoryTest {
 
         assertEquals(emptyList(), dao.merged)
         assertEquals(emptyList(), downloadDao.calls)
+        assertEquals(listOf("Dewfall.UserData Import couldn't save the settings"), lines)
+    }
+
+    @Test
+    fun `an import whose settings write throws another exception changes nothing`() = runTest {
+        val dao = FakeUserDataDao()
+        val store = MemoryStore(failWrites = true, failure = IllegalStateException("broken"))
+        val repository = repository(dao = dao, store = store)
+
+        assertEquals(
+            ImportResult.FAILED,
+            repository.import(FilePendingImport(fileData(FILE_SETTINGS))),
+        )
+
+        assertEquals(emptyList(), dao.merged)
         assertEquals(listOf("Dewfall.UserData Import couldn't save the settings"), lines)
     }
 
