@@ -142,6 +142,18 @@ class ExportFileTest {
     }
 
     @Test
+    fun `a number in quotes reads as the number`() {
+        // One of the two slips that ADR 0014 accepts: kotlinx.serialization reads "250000" as
+        // 250000, so a hand-edited file with a quoted number still imports. This pins that.
+        val text =
+            write(fullData())
+                .replace(""""positionMs":250000""", """"positionMs":"250000"""")
+                .replace(""""storageLimitGb":20""", """"storageLimitGb":"20"""")
+
+        assertEquals(readBack(fullData()), assertIs<ExportRead.Read>(read(text)).data)
+    }
+
+    @Test
     fun `a channel ID that isn't one isn't readable`() {
         val text = write(fullData()).replace(CHANNEL_A, "not-a-channel")
 

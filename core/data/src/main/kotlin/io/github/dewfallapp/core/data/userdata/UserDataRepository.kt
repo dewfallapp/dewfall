@@ -69,8 +69,8 @@ enum class ImportResult {
     IMPORTED,
 
     /**
-     * The database took none of the file's rows, or took them all but the settings couldn't be
-     * saved. Importing again finishes the job.
+     * The settings couldn't be saved and nothing changed, or the file's settings were saved but the
+     * database took none of its rows. Importing again finishes the job.
      */
     FAILED,
 }
