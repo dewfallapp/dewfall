@@ -173,6 +173,11 @@ internal class FakeQueue : DownloadQueue, AppDownloadQueue, DownloadFolders {
         return queued.size
     }
 
+    override suspend fun countForApp(): Int =
+        rows.value.count {
+            it.byApp && (it.state == QueueState.WAITING || it.state == QueueState.DOWNLOADING)
+        }
+
     override suspend fun removeLeftInbox(): Int {
         val gone =
             rows.value.filter {

@@ -123,6 +123,8 @@ constructor(
 
     override suspend fun failure(videoId: VideoId): DownloadFailure? =
         appDao.failureOf(videoId.value)
+
+    override suspend fun countForApp(): Int = appDao.countAppQueued()
 }
 
 /**

@@ -253,6 +253,24 @@ class AppDownloadsQueryTest {
     }
 
     @Test
+    fun theCountHoldsOnlyTheAppsWaitingAndRunningRows() = runTest {
+        assertEquals(0, app.countAppQueued())
+        app.insertAppRows(
+            listOf(
+                waiting(videoId(1)).copy(byApp = true),
+                waiting(videoId(2)).copy(byApp = true, state = DownloadState.DOWNLOADING),
+                waiting(videoId(3)).copy(byApp = true, state = DownloadState.PAUSED),
+                waiting(videoId(4)).copy(byApp = true, state = DownloadState.FAILED),
+                waiting(videoId(5)).copy(byApp = true, state = DownloadState.DOWNLOADED),
+                waiting(videoId(6)),
+                waiting(videoId(7)).copy(state = DownloadState.DOWNLOADING),
+            ),
+        )
+
+        assertEquals(2, app.countAppQueued())
+    }
+
+    @Test
     fun theFailureOfAFailedRowIsRead() = runTest {
         downloads.request(waiting(videoId(1)))
         queue.claimNext(MONDAY)

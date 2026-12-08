@@ -134,6 +134,9 @@ interface AppDownloadQueue {
 
     /** Why the video's download failed, or null when it isn't FAILED. */
     suspend fun failure(videoId: VideoId): DownloadFailure?
+
+    /** How many of the app's own downloads wait or run, the one the run just claimed included. */
+    suspend fun countForApp(): Int
 }
 
 /** Whether any download of the user's waits or runs. */

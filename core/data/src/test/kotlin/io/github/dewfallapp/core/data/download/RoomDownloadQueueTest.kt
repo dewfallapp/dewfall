@@ -171,6 +171,11 @@ private class FakeAppDownloadDao(
 
     override suspend fun failureOf(videoId: String) = failure
 
+    override suspend fun countAppQueued(): Int {
+        calls += "countAppQueued"
+        return 4
+    }
+
     override suspend fun resetUserDownloading(now: Instant): Int {
         calls += "resetUser $now"
         return 1
@@ -369,7 +374,8 @@ class RoomDownloadQueueTest {
         assertTrue(queue.claimNextForApp()!!.byApp)
         assertEquals(2, queue.removeLeftInbox())
         assertEquals(DownloadFailure.NO_SPACE, queue.failure(VideoId("aaaaaaaaaaa")))
-        assertEquals(listOf("removeLeftInbox VIDEO"), dao.calls)
+        assertEquals(4, queue.countForApp())
+        assertEquals(listOf("removeLeftInbox VIDEO", "countAppQueued"), dao.calls)
     }
 
     @Test
