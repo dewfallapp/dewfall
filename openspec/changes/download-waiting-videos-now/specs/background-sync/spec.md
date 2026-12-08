@@ -35,4 +35,4 @@ The rows keep their own words rather than the design's "Missed last night", beca
 
 #### Scenario: The app's run starts it first
 - **WHEN** the app's own run starts one of its waiting downloads just before the user taps "Download now" on its row
-- **THEN** the download stays the app's: it may stop for a moment, while the row says "Waiting to download" with its button, and then goes on from its bytes as the app's, with its progress ring
+- **THEN** the download stays the app's: it may stop for a moment, while the row says "Waiting to download" with its button, and then goes on from its bytes as the app's, with its progress ring; if the app's run then stops, such as when the phone is unplugged, the row says "Waiting to download" with its "Download now" button again, so the user can tap it again

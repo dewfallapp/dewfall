@@ -33,7 +33,6 @@ Tapping the row anywhere else SHALL still open the video. The row's text SHALL r
 - **WHEN** the app's own downloads wait for space
 - **THEN** each of the app's waiting downloads shows the `pause_circle` glyph and "Waiting for space" at the end of its meta line, with the download button, and a waiting download that the user asked for still says "Waiting to download", with no button
 
-
 #### Scenario: A video the night missed
 - **WHEN** a download that the app queued by itself still waits in the morning, and the user taps its row's download button
 - **THEN** the video doesn't open, the button goes, and the video downloads on any connection, after any download that the user asked for earlier, and the row then shows the check mark
