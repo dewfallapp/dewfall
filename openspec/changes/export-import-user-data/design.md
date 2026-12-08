@@ -115,7 +115,7 @@ The file holds channel names, video IDs, times and settings, in plain text. Thro
 
 ## Migration Plan
 
-No migration: the database schema doesn't change, and version 1 is the format's first version. Every change to the format raises its version. A reader for an older version may be dropped only while no public release wrote that version; from the first public release on, every version a release wrote keeps its reader, as ADR 0014 will say, matching the database's rule and the spec's "every older version that a public release of Dewfall wrote".
+No migration: the database schema doesn't change, and version 1 is the format's first version. Every change to the format raises its version. A reader for an older version may be dropped only while no public release wrote that version. A public release is AGENTS.md's: the first GitHub release, a pre-release included, published from a version tag; nightly APKs and tags made only to test the release workflow don't count, so files from nightly builds are promised no reader. ADR 0014 says so; from the first public release on, every version a release wrote keeps its reader, as ADR 0014 will say, matching the database's rule and the spec's "every older version that a public release of Dewfall wrote".
 
 ## The pull requests
 

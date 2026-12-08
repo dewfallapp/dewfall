@@ -67,3 +67,27 @@ The maintainer plan check of December 8, 2026 found these, which the approved co
 - The player spec's "Video details stay private" said a video's ID goes nowhere but YouTube, and listed the only copies kept outside the screen. The export writes video IDs to a file, so the change now modifies that requirement too, and lists `player` under Modified Capabilities.
 - "The file says what it is and its version" now reads every older version "that a public release of Dewfall wrote", so the format can still change before the first release without keeping a reader for each draft, as the database's version 1 does.
 - "A file that can't be read changes nothing" adds a list of more than 500,000 entries, which caps the objects a file of tiny entries could make.
+
+## Answers after approval
+
+9. Asked on December 8, 2026, after the first maintainer plan check, about this change at 09e5857f, in a cross-session message. Answered by the coordinating session under the maintainer's delegation of December 1, 2026, the same day, in a cross-session message.
+
+   Question:
+
+   > #68: the maintainer plan check (Fix first) changed the spec of export-import-user-data; approve the three changes at 09e5857f? Recommended: approve all.
+   >
+   > (a) New MODIFIED delta of the player spec's "Video details stay private", which said a video's ID goes nowhere but YouTube. It gains: "...and the ID, which an export the user starts SHALL write to the file the user picks, as the data-export spec says." and "Besides these copies, an export the user starts SHALL write the video's ID, with its watch state, its Keep mark and whether it had a download, to the file the user picks, and nothing else of the video.", plus scenario "An export": WHEN the user watched a video and exports, THEN the file holds the video's ID and its watch state, and none of its title, channel name, description, links or files.
+   >
+   > (b) Versions: "The app SHALL read a file of its own version and of every older version that a public release of Dewfall wrote" (was "every older version"), so the format may change before the first release without keeping a reader for each draft, like the database's version 1. Every format change still raises the version. This narrows answer 2's "App reads its own and every older version".
+   >
+   > (c) "A file that can't be read changes nothing" adds "has a list of more than 500,000 entries", so a 32 MiB file of tiny IDs (~2.4 million strings) can't exhaust the heap; same "Couldn't read this file..." message. 500,000 is 5x a heavy user's watch states.
+   >
+   > Other plan-check items were design/tasks only (no duplicate-key claim, @UserDataDispatcher, Espresso-Intents for the pickers, hand-check step). The onboarding follow-up draft is in the notes folder: 68-followup-issue-onboarding-import.md.
+
+   Answer:
+
+   > #68: I approve all three changes, (a), (b) and (c), which approves the revised OpenSpec change export-import-user-data as a whole at 09e5857f. It was answered by the coordinating session under the maintainer's delegation of December 1, 2026, on December 8, 2026, by cross-session message. (b) narrows answer 2, and I accept that.
+   >
+   > For (b), use AGENTS.md's definition of "public release": the first GitHub release, a pre-release included, published from a version tag. Nightly APKs and test-only tags don't count. Say it in the spec or ADR 0014, so files from nightly builds aren't promised a reader.
+
+The onboarding follow-up of answer 6 is filed as [#334](https://github.com/dewfallapp/dewfall/issues/334), milestone "After release".
