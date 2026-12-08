@@ -14,6 +14,8 @@ dependencies {
     implementation(project(":core:logging"))
     // The Takeout import reads the picked file with the plain Kotlin/JVM reader.
     implementation(project(":core:takeout"))
+    // The export and import write and read the file with the plain Kotlin/JVM writer and reader.
+    implementation(project(":core:exportfile"))
     implementation(project(":core:youtube"))
     implementation(libs.androidx.core.ktx)
     // The settings store, which remembers whether onboarding ended. See ADR 0013.

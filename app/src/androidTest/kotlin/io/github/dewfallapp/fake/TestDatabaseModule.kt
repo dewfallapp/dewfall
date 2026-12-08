@@ -17,6 +17,7 @@ import io.github.dewfallapp.core.database.DownloadDao
 import io.github.dewfallapp.core.database.DownloadFolderDao
 import io.github.dewfallapp.core.database.DownloadQueueDao
 import io.github.dewfallapp.core.database.KeptVideoDao
+import io.github.dewfallapp.core.database.UserDataDao
 import io.github.dewfallapp.core.database.VideoDao
 import io.github.dewfallapp.core.database.WatchStateDao
 import javax.inject.Singleton
@@ -65,6 +66,9 @@ object TestDatabaseModule {
 
     @Provides
     fun provideAppDownloadDao(database: DewfallDatabase): AppDownloadDao = database.appDownloadDao()
+
+    @Provides
+    fun provideUserDataDao(database: DewfallDatabase): UserDataDao = database.userDataDao()
 
     @Provides fun provideClock(): Clock = Clock.System
 
