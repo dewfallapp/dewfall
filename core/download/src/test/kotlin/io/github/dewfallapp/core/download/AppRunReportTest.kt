@@ -12,13 +12,13 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TestTimeSource
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
@@ -179,36 +179,42 @@ internal class AppRunReportTest : RunnerFixture() {
         appRow(FIRST, published = 2)
         appRow(SECOND, published = 1)
         waiting(THIRD)
-        val writing = CompletableDeferred<Unit>()
-        val release = CountDownLatch(1)
-        routed = media(1, video = holdFirstRange(writing, release))
         val atUsersRun = mutableListOf<String>()
 
-        try {
-            withContext(Dispatchers.Default) {
-                withTimeout(LIMIT) {
-                    val app = async { runApp() }
-                    writing.await()
-                    // The app's attempt holds its first range when the user's run asks for the
-                    // lock. The user's run reads the events once it holds the lock, while the app's
-                    // run waits for it: after it ends, the app's run can claim again at once.
-                    val user = async {
-                        runner().run(
-                            begin = { atUsersRun += synchronized(events) { events.toList() } },
-                        ) {}
-                    }
-                    runState.userRunsWaiting.first { it == 0 }
-                    user.await()
-                    release.countDown()
-                    assertEquals(AppRunOutcome.DONE, app.await())
-                }
-            }
-        } finally {
-            release.countDown()
-        }
+        runAppGivingWay { atUsersRun += synchronized(events) { events.toList() } }
 
         assertEquals(listOf("next 1/2", "paused"), atUsersRun)
         assertEquals(listOf("next 1/2", "paused", "next 1/2", "next 2/2", "paused"), events)
+    }
+
+    @Test
+    fun `a claimed video that the user downloads now counts as one of the run's ended videos`() =
+        runTest {
+            appRow(FIRST, published = 3)
+            appRow(SECOND, published = 2)
+            appRow(THIRD, published = 1)
+
+            // "Download now" on the video that the run claimed and gave back.
+            runAppGivingWay { queue.downloadNow(FIRST) }
+
+            assertEquals(
+                listOf("next 1/3", "paused", "next 2/3", "next 3/3", "paused"),
+                events,
+            )
+            assertFalse(queue.row(FIRST).byApp)
+        }
+
+    @Test
+    fun `a waiting video that the user downloads now lowers the total`() = runTest {
+        appRow(FIRST, published = 3)
+        appRow(SECOND, published = 2)
+        appRow(THIRD, published = 1)
+
+        // "Download now" on a video that the run hasn't claimed yet.
+        runAppGivingWay { queue.downloadNow(THIRD) }
+
+        assertEquals(listOf("next 1/3", "paused", "next 1/2", "next 2/2", "paused"), events)
+        assertFalse(queue.row(THIRD).byApp)
     }
 
     @Test
@@ -232,6 +238,31 @@ internal class AppRunReportTest : RunnerFixture() {
             listOf("post 1/1", "cancel", "post 1/1", "cancel"),
             shade.calls.map { it.substringBeforeLast(' ') },
         )
+    }
+
+    /**
+     * Runs the app's downloads, which end DONE, while a run of the user's takes the run lock from
+     * the app's first attempt as it holds its first range. [atUsersRun] runs once the user's run
+     * holds the lock, while the app's run waits for it: after the user's run ends, the app's run
+     * can claim again at once.
+     */
+    private suspend fun runAppGivingWay(atUsersRun: suspend () -> Unit) {
+        val writing = CompletableDeferred<Unit>()
+        val release = CountDownLatch(1)
+        routed = media(1, video = holdFirstRange(writing, release))
+        try {
+            withContext(Dispatchers.Default) {
+                withTimeout(LIMIT) {
+                    val app = async { runApp() }
+                    writing.await()
+                    runner().run(begin = atUsersRun) {}
+                    release.countDown()
+                    assertEquals(AppRunOutcome.DONE, app.await())
+                }
+            }
+        } finally {
+            release.countDown()
+        }
     }
 
     /** The video's media holds its first range until [release] counts down, after [writing]. */

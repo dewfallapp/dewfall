@@ -549,8 +549,8 @@ private val NO_APP_REPORT =
 /**
  * The videos that one run of the app's downloads claimed, in memory only, for the places that its
  * report hears. A video that went back to waiting when the run gave way, and that a later turn
- * claims again, keeps its place. A video that the run claimed and that then left the queue, as the
- * user's pause or its removal does, counts as one of the run's ended videos.
+ * claims again, keeps its place. A video that the run claimed and that then left the app's queue,
+ * paused, removed or made the user's by "Download now", counts as one of the run's ended videos.
  */
 private class RunPlaces {
     private val claimed = mutableSetOf<VideoId>()

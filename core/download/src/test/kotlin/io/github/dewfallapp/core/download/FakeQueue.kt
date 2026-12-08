@@ -110,6 +110,11 @@ internal class FakeQueue : DownloadQueue, AppDownloadQueue, DownloadFolders {
         }
     }
 
+    /** Makes one of the app's waiting downloads the user's, as "Download now" does. */
+    fun downloadNow(videoId: VideoId) {
+        update(videoId, QueueState.WAITING) { if (it.byApp) it.copy(byApp = false) else it }
+    }
+
     private fun update(videoId: VideoId, vararg from: QueueState, change: (FakeRow) -> FakeRow) =
         rows.value
             .any { it.videoId == videoId && it.state in from }
