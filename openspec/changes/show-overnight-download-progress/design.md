@@ -35,7 +35,7 @@ The run posts the notification through NotificationManager with its own ID, 2003
 
 ### 2. The runner tells the notice which video of how many, and when a turn ends
 
-`runForApp` takes an `AppRunReport` instead of a `RunReport`: `RunReport.progress` plus `next(place, of)`, called after each claim, and `paused()`, called when a turn ends, however it ends, under NonCancellable. The runner keeps, for one `runForApp` call and in memory only, the IDs of the videos it claimed. After a claim of video V:
+`runForApp` takes an `AppRunReport` instead of a `RunReport`: `RunReport.progress` plus `next(place, of)`, called after each claim, and `paused()`, called when a turn ends, however it ends, under NonCancellable. The count and `next` run with the claim, under NonCancellable, so a stop can't leave the claimed row DOWNLOADING before `downloadOne`, which puts a cancelled row back. The runner keeps, for one `runForApp` call and in memory only, the IDs of the videos it claimed. After a claim of video V:
 
 - `before` = the claimed IDs other than V, so a video that went back to waiting when the turn gave way, and that the next turn claims again, isn't counted twice.
 - `place` = `before.size + 1`.
@@ -78,7 +78,7 @@ The notice talks to Android through a `ProgressShade` seam (post, is shown, canc
 
 ### 6. Docs and the privacy exception
 
-The count and the percent are new data in a notification, which the coordinating session accepted as a third exception to the user-data rule on December 8, 2026. AGENTS.md's user-data rule and openspec/config.yaml's context gain it, worded like the second. PRIVACY.md's "The download notification" section replaces "show no notification while they run" with what the notification shows and the lock-screen behavior, in the same true words as "Downloads paused": by default Android may show the whole notification on the lock screen; with sensitive content hidden, only "Downloading new videos"; a setting may hide silent notifications there; apps that read notifications can read it. ADR 0012 gets a dated note: the worker stays a plain job, the run posts a plain notification, ID 2003. ADR 0010 gets a dated note too: its line that Phase 7's onboarding decides whether to ask for the notification permission is settled by Q4, and the app never asks. docs/architecture.md's downloads section describes the notice.
+The count and the percent are new data in a notification, which the coordinating session accepted as a third exception to the user-data rule on December 8, 2026. AGENTS.md's user-data rule and openspec/config.yaml's context gain it, worded like the second. PRIVACY.md's "The download notification" section replaces "show no notification while they run" with what the notification shows and the lock-screen behavior, in the same true words as "Downloads paused": by default Android may show the whole notification on the lock screen; with sensitive content hidden, only "Downloading new videos"; a setting may hide silent notifications there; apps that read notifications can read it. ADR 0012 gets a dated note: the worker stays a plain job, the run posts a plain notification, ID 2003. ADR 0010 gets a dated note too: its line that Phase 7's onboarding decides whether to ask for the notification permission is settled by the coordinating session's permission answer of December 8, 2026, and the app never asks. docs/architecture.md's downloads section describes the notice.
 
 ## Risks / Trade-offs
 
