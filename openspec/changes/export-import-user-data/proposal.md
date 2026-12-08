@@ -16,13 +16,13 @@ Dewfall has no account, and its data stays on the phone: Android's backups and p
   When the file is written, the screen says "Data exported.". When it can't be, the screen says so, and nothing on the phone changes.
 - **Left out of the file**: downloaded videos and their thumbnails, the channels' saved pictures, the saved details of videos (titles, lengths, thumbnail links), the download queue, whether onboarding ended, and the wait for space. A check for new videos fills the details and pictures again on the new phone. Downloaded files are large and belong to that phone.
 - **Import.** Tapping "Import data" opens the file picker. Dewfall reads the file the user picks and, before it changes anything, asks "Import data?" with what the file holds, such as "42 channels, 310 videos you watched or started and 5 kept videos", and says what importing does. Importing adds what the file holds to what the phone has and removes nothing (question 3):
-  - a channel the phone doesn't subscribe to is subscribed, with the file's time of subscribing, so the inbox shows the same videos once a check saves them;
+  - a channel the phone doesn't subscribe to is subscribed, with the file's time of subscribing, so the inbox shows that channel's videos since then once a check saves them, though older videos the user had started may not come back, because a check saves only each channel's latest uploads;
   - for a video in both, the watch state that changed last wins;
   - a kept video stays kept, with the earlier of the two times;
   - the list of videos that had a download gains the file's;
   - the file's settings replace the phone's.
   Then the screen says "Data imported.". A file that isn't a Dewfall export, is damaged or is too large changes nothing, and the screen says it can't read the file. A file from a newer version of Dewfall changes nothing, and the screen says to update the app.
-- **A file format with a version of its own** from the start, number 1, apart from the database's version. A later Dewfall reads every older version and refuses a newer one. Because later versions must keep reading these files, the format gets ADR 0014 (question 5).
+- **A file format with a version of its own** from the start, number 1, apart from the database's version. A later Dewfall reads every older version that a public release wrote, and refuses a newer one. Because later versions must keep reading these files, the format gets ADR 0014 (question 5).
 - **Privacy.** The file goes only where the user picks, through Android's file picker, which may be a folder on the phone or a cloud drive app the user chooses. Dewfall sends it nowhere else and reads it only when the user picks it. The file isn't encrypted: whoever has it can read the user's channels and history. PRIVACY.md says so, and its line about the list of videos that had a download, which waited for this task, now says the export carries it.
 
 ## Capabilities
@@ -35,6 +35,7 @@ Dewfall has no account, and its data stays on the phone: Android's backups and p
 
 - `settings`: the Settings screen shows the "Your data" card, and the screen's privacy requirement allows the export file.
 - `subscriptions`: "What Dewfall keeps stays on the phone" allows the export file the user picks as the one place, besides YouTube, that subscriptions and watch state go.
+- `player`: "Video details stay private" allows the export file the user picks to hold a video's ID with its watch state, Keep mark and whether it had a download.
 - `background-sync`: "The app never queues a video that had a download" allows the export to carry the list, and says an import adds to it.
 
 ## Impact
@@ -58,3 +59,11 @@ Answered by the coordinating session under the maintainer's delegation of Decemb
 6. Question: "Onboarding: the "Bring your channels" step offers only Takeout (as its frames show), so a new-phone user finds Dewfall import only in Settings. File a follow-up issue (After release or Phase 9 onboarding polish) to offer "Import Dewfall data" in onboarding? Recommended: yes, I draft it in the notes folder." Answer: "Yes. Draft the onboarding follow-up in the notes folder with milestone "After release", and I'll file it."
 7. Question: "(Privacy) The file is plain text, not encrypted; via the system picker it may go to a cloud drive app the user picks. PRIVACY.md says what it holds, that it isn't encrypted, and that Dewfall reads a file only when the user picks it; its download_history line changes to say the export carries the list. Accept? Recommended: yes." Answer: "Yes, accept that the file is plain and unencrypted, with PRIVACY.md saying so."
 8. Question: "Approve the change as a whole, in 2 PRs: PR1 data layer (new plain JVM module :core:exportfile, UserDataDao snapshot+merge, UserDataRepository, ADR 0014, architecture/AGENTS module list), "Part of #68", no user-visible change; PR2 Settings card, dialog, snackbars, PRIVACY.md, hand check, archive, closes #68. Recommended: approve." Answer: "Approve. This approves the OpenSpec change export-import-user-data as a whole at 4cec33a9, in 2 PRs: PR1 says "Part of #68", and PR2 closes #68 and archives the change."
+
+## Changes since approval
+
+The maintainer plan check of December 8, 2026 found these, which the approved commit 4cec33a9 doesn't have:
+
+- The player spec's "Video details stay private" said a video's ID goes nowhere but YouTube, and listed the only copies kept outside the screen. The export writes video IDs to a file, so the change now modifies that requirement too, and lists `player` under Modified Capabilities.
+- "The file says what it is and its version" now reads every older version "that a public release of Dewfall wrote", so the format can still change before the first release without keeping a reader for each draft, as the database's version 1 does.
+- "A file that can't be read changes nothing" adds a list of more than 500,000 entries, which caps the objects a file of tiny entries could make.

@@ -52,13 +52,15 @@ Alternative: put it in `:core:data`. Rejected, because the codec is pure logic w
 - UTF-8 JSON, not zipped. A heavy user's file is small: 2,000 channels and 100,000 watch states come to about 12 MB, which JSON's text also keeps readable for a user who wants to look. A .zip adds a second format to keep reading for no gain at this size.
 - Times are ISO-8601 instants in UTC, as kotlin.time.Instant writes them. Settings use names of their own (`next_night`, `right_away`, `after_a_week`, `never`) and the limit's whole gigabytes, mapped by a table, so renaming a Kotlin enum never changes the format.
 - `format` and `version` are read first, with unknown keys allowed, so a newer file is told apart from a damaged one. The body of a version the app knows is then read strictly: an unknown key, a missing key, a wrong type, an ID that isn't a ChannelId or VideoId, a negative position, a limit or a cleanup name that isn't one of the choices, or a video or channel listed twice makes the file NotReadable. Every change to the format, even an added key, raises the version, so strictness costs nothing and catches files that only look like an export.
-- A later version keeps a reader for every older version and maps it to its own UserData. ADR 0014 records this, since it can't be undone once a file is on a user's phone.
+- A later version keeps a reader for every older version that a public release wrote, and maps it to its own UserData. ADR 0014 records this, since it can't be undone once a file is on a user's phone.
 
 Alternative: protobuf, or a copy of the database file. Rejected: protobuf adds a dependency and hides the content from the user, and the database file carries the schema, which changes freely before the first release, and every table, the ones that belong to the phone included.
 
-### Limits
+### Limits and the two reads
 
-The reader counts the bytes it reads and stops at 32 MiB with NotReadable, as the Takeout reader stops at its limits. It decodes from the stream, so it never holds the file's text and its objects at once. 32 MiB is more than twice the heavy user above.
+The reader reads the picked stream into a byte array, counting the bytes, and stops at 32 MiB with NotReadable, as the Takeout reader stops at its limits. 32 MiB is more than twice the heavy user above. It then decodes the array twice through `decodeFromStream` over a ByteArrayInputStream, never through a JsonElement tree and never into a String copy: first a header class with only `format` and `version`, with `ignoreUnknownKeys`, which skips the rest without building objects; then, for a version it knows, the body, strictly.
+
+Small entries could still make many objects: 32 MiB of `hadDownload` IDs alone is about 2.4 million strings. So each list is decoded through a serializer that counts and stops at 500,000 entries with NotReadable. 500,000 is five times the heavy user's watch states, and at that count the objects take some tens of MB, so a phone's heap holds them. A JVM test reads a valid file just under 32 MiB, and one with a list one entry over the cap.
 
 ### Reading the database at one moment: UserDataDao
 
@@ -84,8 +86,9 @@ After the database merge, the repository writes the three settings in one `edit`
 ### The repository: UserDataRepository in `:core:data`
 
 - `export(file: String): ExportResult` reads the rows and the settings' current values, opens the picked URI through a new DocumentCreator, `ContentResolver.openOutputStream(uri, "wt")`, so a file that held more is cut to the new length, and writes. `Exported` or `Failed`.
-- `read(file: String): ImportRead` opens the file through DocumentOpener, reads it on the IO dispatcher, and returns `Ready(PendingImport)` with the counts for the dialog, `Newer` or `NotReadable`. PendingImport holds the UserData internally, so features never see `:core:exportfile`.
+- `read(file: String): ImportRead` opens the file through DocumentOpener, reads it on `@UserDataDispatcher`, and returns `Ready(PendingImport)` with the counts for the dialog, `Newer` or `NotReadable`. PendingImport holds the UserData internally, so features never see `:core:exportfile`.
 - `import(pending: PendingImport): ImportResult` merges and writes the settings. `Imported` or `Failed`.
+- The file work, reading the picked file and writing the export, runs on an injected dispatcher, `@UserDataDispatcher`, Dispatchers.IO, which tests replace, as `@TakeoutReadDispatcher` does for the Takeout import.
 - Each runs in the `@ApplicationScope` scope, as the repositories' writes do, and the caller awaits it, so leaving Settings doesn't cancel it. `read` runs in the caller's scope, since reading changes nothing.
 - It logs one line per export and import with the counts of each kind, and one per failure with the exception's class name, never the URI, a name, an ID or a setting's value (ADR 0007).
 
@@ -105,13 +108,14 @@ The file holds channel names, video IDs, times and settings, in plain text. Thro
 
 - [The database and the settings can't change in one transaction] → The import is idempotent, and a failure says to try again.
 - [A document provider that refuses mode "wt"] → Android's own providers support it. A provider that throws gives Failed and the message, and nothing on the phone changes. The hand check exports to the phone's Downloads folder and to an existing file.
-- [A file edited by hand with a duplicate or unknown key] → NotReadable, with the message that asks for a file Dewfall exported. Strictness is the price of telling damaged files apart.
+- [A file edited by hand with an unknown key, or with a channel or video listed twice] → NotReadable, with the message that asks for a file Dewfall exported. Strictness is the price of telling damaged files apart. A JSON key repeated inside one object isn't caught: kotlinx.serialization has no option to fail on it ([issue #1990](https://github.com/Kotlin/kotlinx.serialization/issues/1990), open on December 8, 2026), and its last value counts. Such a file can only come from a hand edit, and the rest of the checks still hold.
 - [An imported watch state for a video the phone never saved] → It is kept, as a watch state for any ID is today, and shows once a check saves the video.
+- [A phone with more than 500,000 rows of one kind would write a file that no phone imports] → At 55 new watch states a day, that takes 25 years. The export test notes the cap, and a later version raises it with the format's version if users come near it.
 - [A big import takes a while on a slow phone] → One transaction of about 100,000 short statements runs in a few seconds. The rows stay disabled meanwhile, and the work finishes even if the user leaves.
 
 ## Migration Plan
 
-No migration: the database schema doesn't change, and version 1 is the format's first version. From the first public release on, a change to the format raises its version and keeps the older reader, as ADR 0014 says.
+No migration: the database schema doesn't change, and version 1 is the format's first version. Every change to the format raises its version. A reader for an older version may be dropped only while no public release wrote that version; from the first public release on, every version a release wrote keeps its reader, as ADR 0014 will say, matching the database's rule and the spec's "every older version that a public release of Dewfall wrote".
 
 ## The pull requests
 

@@ -50,7 +50,7 @@ The file SHALL NOT hold downloaded videos, their files or thumbnails, the channe
 - **THEN** the video is in the file's list of videos that had a download, and the file holds nothing of the download itself
 
 ### Requirement: The file says what it is and its version
-The file SHALL be UTF-8 JSON that names itself as a Dewfall export and gives its format's version, a whole number that starts at 1 and is apart from the database's version. The app SHALL read a file of its own version and of every older version, and SHALL refuse a file of a newer version.
+The file SHALL be UTF-8 JSON that names itself as a Dewfall export and gives its format's version, a whole number that starts at 1 and is apart from the database's version. The app SHALL read a file of its own version and of every older version that a public release of Dewfall wrote, and SHALL refuse a file of a newer version.
 
 #### Scenario: A file from this version
 - **WHEN** the user imports a file that this version of Dewfall exported
@@ -129,7 +129,7 @@ After an import, the app SHALL treat the imported subscriptions, watch states, K
 - **THEN** the app doesn't download it by itself
 
 ### Requirement: A file that can't be read changes nothing
-When the picked file can't be opened or read, is larger than 32 MiB, isn't a Dewfall export, or holds anything the app can't use, such as an ID that isn't a channel's or a video's, the app SHALL change nothing and the screen SHALL say "Couldn't read this file. Pick a file that Dewfall exported.".
+When the picked file can't be opened or read, is larger than 32 MiB, has a list of more than 500,000 entries, isn't a Dewfall export, or holds anything the app can't use, such as an ID that isn't a channel's or a video's, the app SHALL change nothing and the screen SHALL say "Couldn't read this file. Pick a file that Dewfall exported.".
 
 #### Scenario: Another app's file
 - **WHEN** the user picks a photo or another app's JSON file
