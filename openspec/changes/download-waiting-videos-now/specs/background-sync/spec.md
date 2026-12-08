@@ -26,7 +26,7 @@ The rows keep their own words rather than the design's "Missed last night", beca
 - **THEN** that video downloads past the limit, its row no longer says "Waiting for space", and the inbox's banner says "2 new videos are waiting for space."
 
 #### Scenario: The last one waiting for space
-- **WHEN** one of the app's downloads waits for space, no other of the app's waits, and the user taps "Download now" on it
+- **WHEN** one of the app's downloads waits for space, no other of the app's downloads waits or runs, and the user taps "Download now" on it
 - **THEN** it downloads past the limit, and the inbox's banner and the "Downloads paused" notification go
 
 #### Scenario: Streaming instead
