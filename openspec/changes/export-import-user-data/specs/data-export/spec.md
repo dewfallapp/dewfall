@@ -57,7 +57,7 @@ The file SHALL be UTF-8 JSON that names itself as a Dewfall export and gives its
 - **THEN** the app reads it
 
 #### Scenario: A file from a newer version
-- **WHEN** the user imports a file whose version is higher than this app's
+- **WHEN** the user imports a file whose version is higher than this app's, no larger than 32 MiB and nested no more than 16 deep
 - **THEN** nothing on the phone changes, and the screen says "This file is from a newer version of Dewfall. Update Dewfall to import it."
 
 ### Requirement: The import reads the file before it changes anything
@@ -148,7 +148,7 @@ After an import, the app SHALL treat the imported subscriptions, watch states, K
 - **THEN** the app doesn't download it by itself
 
 ### Requirement: A file that can't be read changes nothing
-When the picked file can't be opened or read, is larger than 32 MiB, has a list of more than 500,000 entries, nests arrays or objects more than 16 deep, isn't a Dewfall export, or holds anything the app can't use, such as an ID that isn't a channel's or a video's, the app SHALL change nothing and the screen SHALL say "Couldn't read this file. Pick a file that Dewfall exported.".
+When the picked file can't be opened or read, is larger than 32 MiB, is of a version the app reads and has a list of more than 500,000 entries, nests arrays or objects more than 16 deep, isn't a Dewfall export, or holds anything the app can't use, such as an ID that isn't a channel's or a video's, the app SHALL change nothing and the screen SHALL say "Couldn't read this file. Pick a file that Dewfall exported.". The size and depth limits come before the version is read, so a file of a newer version larger than 32 MiB or nested more than 16 deep gets this message too. A file of a newer version within those limits gets the newer-version message, whatever its lists hold.
 
 #### Scenario: Another app's file
 - **WHEN** the user picks a photo or another app's JSON file

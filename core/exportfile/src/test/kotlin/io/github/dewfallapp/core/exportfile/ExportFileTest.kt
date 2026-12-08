@@ -311,6 +311,16 @@ class ExportFileTest {
     }
 
     @Test
+    fun `a newer file with a list over the most entries is told apart`() {
+        // The header read skips the lists, so only a version the app reads has its lists counted.
+        val text =
+            fileOfIds(count = ExportFormat.MAX_ENTRIES + 1)
+                .replace(""""version":1""", """"version":2""")
+
+        assertEquals(ExportRead.Newer(2), read(text))
+    }
+
+    @Test
     fun `a newer file nested to the most depth is told apart, and one level more isn't readable`() {
         // The object of the file itself is the first level.
         fun nested(depth: Int) =
@@ -321,6 +331,19 @@ class ExportFileTest {
 
         assertEquals(ExportRead.Newer(2), read(nested(depth = ExportFormat.MAX_DEPTH)))
         assertEquals(ExportRead.NotReadable, read(nested(depth = ExportFormat.MAX_DEPTH + 1)))
+    }
+
+    @Test
+    fun `a newer file over the byte limit isn't readable`() {
+        val start = """{"format":"dewfall-export","version":2,"x":""""
+        val text = StringBuilder(ExportFormat.MAX_BYTES.toInt() + start.length + 2)
+        text.append(start)
+        while (text.length <= ExportFormat.MAX_BYTES) {
+            text.append('a')
+        }
+        text.append("\"}")
+
+        assertEquals(ExportRead.NotReadable, read(text.toString()))
     }
 
     @Test

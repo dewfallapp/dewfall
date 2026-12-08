@@ -142,4 +142,22 @@ The maintainer plan check of December 8, 2026 found these, which the approved co
    >
    > The 16-level cap goes in the data-export spec: "A file that can't be read changes nothing" adds "nests arrays or objects more than 16 deep", with the scenario "A file nested too deep" and the same "Couldn't read this file..." message. ADR 0014 adds that later versions must stay within 16 levels. Quote this question and answer word for word under "The maintainer's answers". Batch it with the rest of check 2's fixes into one push, and run the reviewer once on that round.
 
+14. Asked on December 9, 2026, after CodeRabbit's review of 8b68b329 and the reviewer's round on its fix, in a cross-session message. Answered by the coordinating session under the maintainer's delegation of December 1, 2026, the same day, in a cross-session message. It approves the data-export spec's wording that the 500,000-entry cap applies to a version the app reads, and that a newer file within 32 MiB and 16 levels gets the newer-version message.
+
+   Question:
+
+   > #68 question (PR #338, CodeRabbit finding at spec.md:151, and the reviewer's follow-up): which message does a newer file with a list of more than 500,000 entries get?
+   >
+   > The data-export spec's "A file that can't be read changes nothing" lists "has a list of more than 500,000 entries" (answer 9(c)), and that requirement shows "Couldn't read this file". The newer-version scenario shows "This file is from a newer version". Both match a version-2 file under 32 MiB and 16 levels with a list of 600,000 entries. The code returns Newer: the header read decodes only `format` and `version` and skips the rest, so the entry cap, like the strict body checks, applies only to versions the app reads.
+   >
+   > Proposed: line 151 says the entry cap applies to a version the app reads. The newer-version scenario names files within 32 MiB and 16 levels, which is unchanged behavior under answers 2 and 13. A test adds that a newer file with 500,001 entries reads as Newer.
+   >
+   > Options: "Newer files within 32 MiB and 16 levels say 'newer version' whatever their lists hold (Recommended)" / "Count lists in newer files too".
+
+   Answer:
+
+   > #68 answer (PR #338, spec.md:151): "Newer files within 32 MiB and 16 levels say 'newer version' whatever their lists hold." Answered by the coordinating session under the maintainer's delegation of December 1, 2026.
+   >
+   > Reason: "This file is from a newer version" tells the user what to do (update the app), and the app can't judge a newer version's lists anyway. Go ahead with the line 151 wording, the newer-version scenario's limits and the 500,001-entry test. Quote the question and this answer word for word under "The maintainer's answers", and put it in the same push as ecacb578's round if that isn't pushed yet. Run the reviewer once on the final round.
+
 The onboarding follow-up of answer 6 is filed as [#334](https://github.com/dewfallapp/dewfall/issues/334), milestone "After release".
