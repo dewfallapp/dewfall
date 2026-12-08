@@ -66,9 +66,9 @@ private class CappedStream(private val out: OutputStream, private val maxBytes: 
 
 /**
  * Reads an export file, as docs/adr/0014-the-export-file-format.md says. It reads at most
- * [ExportFormat.MAX_BYTES], then decodes the bytes twice: the header with unknown keys allowed, and
- * for a version it knows, the body strictly. Everything it reads is user data, and nothing here
- * logs.
+ * [ExportFormat.MAX_BYTES], refuses a file that nests deeper than [ExportFormat.MAX_DEPTH], then
+ * decodes the bytes twice: the header with unknown keys allowed, and for a version it knows, the
+ * body strictly. Everything it reads is user data, and nothing here logs.
  */
 object ExportFileReader {
     /**
@@ -77,12 +77,16 @@ object ExportFileReader {
      * CancellationException, through.
      */
     fun read(input: InputStream): ExportRead {
-        val bytes = input.readAtMost(ExportFormat.MAX_BYTES) ?: return ExportRead.NotReadable
+        val bytes = input.readAtMost(ExportFormat.MAX_BYTES)
+        if (bytes == null || bytes.nestsDeeperThan(ExportFormat.MAX_DEPTH)) {
+            return ExportRead.NotReadable
+        }
         val header = decodeOrNull(lenient, FileHeader.serializer(), bytes)
         val version = header?.version
         return when {
-            header?.format != ExportFormat.NAME || version == null || version < 1 ->
+            header?.format != ExportFormat.NAME || version == null || version < 1 -> {
                 ExportRead.NotReadable
+            }
             version > ExportFormat.VERSION -> ExportRead.Newer(version)
             else -> {
                 val file = decodeOrNull(strict, FileV1.serializer(), bytes)
@@ -196,7 +200,47 @@ private inline fun <T, K> List<T>.allUnique(key: (T) -> K): Boolean {
  */
 private class FileBytes : ByteArrayOutputStream() {
     fun stream() = ByteArrayInputStream(buf, 0, count)
+
+    /**
+     * Whether the bytes open more than [limit] arrays and objects at once, counting the brackets
+     * outside strings. Every byte of a multi-byte UTF-8 character is 0x80 or above, so none is
+     * taken for a bracket, a quote or a backslash.
+     */
+    fun nestsDeeperThan(limit: Int): Boolean {
+        var depth = 0
+        var inString = false
+        var escaped = false
+        for (index in 0 until count) {
+            val byte = buf[index].toInt()
+            if (inString) {
+                when {
+                    escaped -> escaped = false
+                    byte == BACKSLASH -> escaped = true
+                    byte == QUOTE -> inString = false
+                }
+            } else {
+                when (byte) {
+                    QUOTE -> inString = true
+                    OPEN_ARRAY,
+                    OPEN_OBJECT -> {
+                        depth++
+                        if (depth > limit) return true
+                    }
+                    CLOSE_ARRAY,
+                    CLOSE_OBJECT -> depth--
+                }
+            }
+        }
+        return false
+    }
 }
+
+private const val QUOTE = '"'.code
+private const val BACKSLASH = '\\'.code
+private const val OPEN_ARRAY = '['.code
+private const val CLOSE_ARRAY = ']'.code
+private const val OPEN_OBJECT = '{'.code
+private const val CLOSE_OBJECT = '}'.code
 
 /** The stream's bytes, or null when it holds more than [limit]. */
 private fun InputStream.readAtMost(limit: Long): FileBytes? {

@@ -122,4 +122,24 @@ The maintainer plan check of December 8, 2026 found these, which the approved co
    > Add a scenario for a failed merge after the settings were saved: the new settings stay, and the message is "Couldn't import everything. Try again." Also add a test that, with the phone on "Right away" and the file on "Never", an imported watched mark deletes nothing.
    > For (2), draft the follow-up issue in the notes folder, covering both paths, Settings and import, and I'll file it. (3) and (4) are fine.
 
+13. Asked on December 9, 2026, after the maintainer check's second round on the first pull request, in a cross-session message. Answered by the coordinating session under the maintainer's delegation of December 1, 2026, the same day, in a cross-session message. It approves the data-export spec's depth cap in "A file that can't be read changes nothing", the scenario "A file nested too deep", and ADR 0014's rule that later versions stay within 16 levels.
+
+   Question:
+
+   > #68 question (PR #338, maintainer check 2's Fix first): approve a 16-level depth cap in the data-export spec?
+   >
+   > The finding: a file under 32 MiB of `[[[[…` under an unknown key makes kotlinx.serialization's skipElement grow a list with one entry per bracket. That's likely an OutOfMemoryError on a phone, which crashes the app. I confirmed it in 1.13.0's AbstractJsonLexer.kt:533–561.
+   >
+   > The fix: before decoding, the reader counts the nesting outside strings and gives NotReadable above 16 levels. Version 1 nests 3 deep.
+   >
+   > The spec change: "A file that can't be read changes nothing" adds "nests arrays or objects more than 16 deep" next to the 500,000-entry cap. It also gets a scenario, "A file nested too deep", with the same "Couldn't read this file…" message. ADR 0014 adds that later versions must stay within 16, or older apps call their files unreadable instead of newer.
+   >
+   > Options: "Yes, accept (Recommended)" / "No".
+
+   Answer:
+
+   > #68 answer (PR #338, depth cap): "Yes, accept." Answered by the coordinating session under the maintainer's delegation of December 1, 2026.
+   >
+   > The 16-level cap goes in the data-export spec: "A file that can't be read changes nothing" adds "nests arrays or objects more than 16 deep", with the scenario "A file nested too deep" and the same "Couldn't read this file..." message. ADR 0014 adds that later versions must stay within 16 levels. Quote this question and answer word for word under "The maintainer's answers". Batch it with the rest of check 2's fixes into one push, and run the reviewer once on that round.
+
 The onboarding follow-up of answer 6 is filed as [#334](https://github.com/dewfallapp/dewfall/issues/334), milestone "After release".

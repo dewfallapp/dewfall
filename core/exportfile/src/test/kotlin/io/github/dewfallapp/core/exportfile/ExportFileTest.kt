@@ -310,6 +310,45 @@ class ExportFileTest {
         assertEquals(ExportRead.NotReadable, read(fileOfIds(count = most + 1)))
     }
 
+    @Test
+    fun `a newer file nested to the most depth is told apart, and one level more isn't readable`() {
+        // The object of the file itself is the first level.
+        fun nested(depth: Int) =
+            """{"format":"dewfall-export","version":2,"x":""" +
+                "[".repeat(depth - 1) +
+                "]".repeat(depth - 1) +
+                "}"
+
+        assertEquals(ExportRead.Newer(2), read(nested(depth = ExportFormat.MAX_DEPTH)))
+        assertEquals(ExportRead.NotReadable, read(nested(depth = ExportFormat.MAX_DEPTH + 1)))
+    }
+
+    @Test
+    fun `a file of open brackets up to the byte limit under an unknown key isn't readable`() {
+        // Skipping this key's value would grow a stack of one entry for each bracket. A test JVM's
+        // heap may hold that stack, so this only shows that such a file is refused; the test of 16
+        // and 17 levels is the one that fails without the cap.
+        val start = """{"format":"dewfall-export","version":2,"x":"""
+        val text = StringBuilder(ExportFormat.MAX_BYTES.toInt())
+        text.append(start)
+        while (text.length < ExportFormat.MAX_BYTES) {
+            text.append('[')
+        }
+
+        assertEquals(ExportRead.NotReadable, read(text.toString()))
+    }
+
+    @Test
+    fun `brackets, quotes and backslashes inside strings don't count toward the depth`() {
+        val name = "a\\\"" + "[{".repeat(ExportFormat.MAX_DEPTH)
+        val data =
+            fullData().let { full ->
+                full.copy(subscriptions = full.subscriptions.map { it.copy(name = name) })
+            }
+
+        assertEquals(data, readBack(data))
+    }
+
     // The stream
 
     @Test

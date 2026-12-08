@@ -148,7 +148,7 @@ After an import, the app SHALL treat the imported subscriptions, watch states, K
 - **THEN** the app doesn't download it by itself
 
 ### Requirement: A file that can't be read changes nothing
-When the picked file can't be opened or read, is larger than 32 MiB, has a list of more than 500,000 entries, isn't a Dewfall export, or holds anything the app can't use, such as an ID that isn't a channel's or a video's, the app SHALL change nothing and the screen SHALL say "Couldn't read this file. Pick a file that Dewfall exported.".
+When the picked file can't be opened or read, is larger than 32 MiB, has a list of more than 500,000 entries, nests arrays or objects more than 16 deep, isn't a Dewfall export, or holds anything the app can't use, such as an ID that isn't a channel's or a video's, the app SHALL change nothing and the screen SHALL say "Couldn't read this file. Pick a file that Dewfall exported.".
 
 #### Scenario: Another app's file
 - **WHEN** the user picks a photo or another app's JSON file
@@ -161,6 +161,10 @@ When the picked file can't be opened or read, is larger than 32 MiB, has a list 
 #### Scenario: A file that is too large
 - **WHEN** the user picks a file larger than 32 MiB
 - **THEN** the app stops reading it, nothing changes, and the screen says "Couldn't read this file. Pick a file that Dewfall exported."
+
+#### Scenario: A file nested too deep
+- **WHEN** the user picks a file that nests arrays or objects more than 16 deep, such as one of millions of `[`
+- **THEN** nothing changes, and the screen says "Couldn't read this file. Pick a file that Dewfall exported."
 
 ### Requirement: A failed write is told
 When the export file can't be written, the screen SHALL say "Couldn't save the file. Try again.", and the phone's data SHALL stay as it was. When the import can't save the file's settings or data, the screen SHALL say "Couldn't import everything. Try again.". The import SHALL save the settings before the data, the database SHALL take all of the file's rows or none, and importing the same file again SHALL be safe.

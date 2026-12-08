@@ -56,8 +56,9 @@ sealed interface ExportRead {
     data class Newer(val version: Int) : ExportRead
 
     /**
-     * Not a Dewfall export, damaged, over [ExportFormat.MAX_BYTES] or a list over
-     * [ExportFormat.MAX_ENTRIES], or holding something the app can't use.
+     * Not a Dewfall export, damaged, over [ExportFormat.MAX_BYTES], a list over
+     * [ExportFormat.MAX_ENTRIES], nested deeper than [ExportFormat.MAX_DEPTH], or holding something
+     * the app can't use.
      */
     data object NotReadable : ExportRead
 }

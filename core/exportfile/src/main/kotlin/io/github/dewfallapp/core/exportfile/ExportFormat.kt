@@ -19,6 +19,15 @@ object ExportFormat {
 
     /** The most entries of any one list in a file that the reader takes. */
     const val MAX_ENTRIES: Int = 500_000
+
+    /**
+     * The deepest that a file may nest arrays and objects, counted outside strings. Version 1
+     * reaches 3. The cap bounds the stack that kotlinx.serialization grows, one entry for each open
+     * bracket, when it skips the value of a key that the header read doesn't know, so a file of
+     * nested brackets can't fill the phone's memory. A later version must stay within it, or older
+     * apps call its files unreadable instead of newer.
+     */
+    const val MAX_DEPTH: Int = 16
 }
 
 /**
