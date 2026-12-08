@@ -2,7 +2,7 @@
 
 ## 1. The count
 
-- [ ] 1.1 Add `AppDownloadDao.countAppQueued()`: the count of rows with `by_app = 1` and a state of WAITING or DOWNLOADING. Verify with DAO tests in `core/database/src/androidTest`'s AppDownloadsQueryTest: no rows is 0; the app's WAITING and DOWNLOADING rows count; the user's rows, and the app's PAUSED, FAILED and DOWNLOADED rows, don't; and run `:core:database:connectedDebugAndroidTest` on Android 10 on emulator-5556, once the coordinating session gives the slot.
+- [x] 1.1 Add `AppDownloadDao.countAppQueued()`: the count of rows with `by_app = 1` and a state of WAITING or DOWNLOADING. Verify with DAO tests in `core/database/src/androidTest`'s AppDownloadsQueryTest: no rows is 0; the app's WAITING and DOWNLOADING rows count; the user's rows, and the app's PAUSED, FAILED and DOWNLOADED rows, don't; and run `:core:database:connectedDebugAndroidTest` on Android 10 on emulator-5556, once the coordinating session gives the slot.
 - [x] 1.2 Add `AppDownloadQueue.countForApp()` and RoomDownloadQueue's implementation, and the same in `:core:download`'s FakeQueue. Verify with `./gradlew :core:data:testDebugUnitTest` that it reaches the DAO.
 
 ## 2. The runner's report
@@ -17,8 +17,8 @@
 ## 4. Docs and checks
 
 - [x] 4.1 Update docs/architecture.md (the notice, the report, the leftover at start, ID 2003), ADR 0012 with a dated note quoting the coordinating session's answer, ADR 0010 with a dated note that Q4 settles its "Phase 7's onboarding decides whether to ask" (the app never asks), PRIVACY.md's "The download notification" section, AGENTS.md's "User data stays on the device" with a third exception and openspec/config.yaml's copy of it, quoting the answers of December 8, 2026, and docs/testing.md's hand check of the overnight run with what the progress notification should show. Verify by reading them against the specs.
-- [ ] 4.2 Hand check on emulator-5556 on Android 10 and Android 17, once the coordinating session gives the slot: allow notifications, queue three app rows and run the overnight work as docs/testing.md says, then check the text and bar as the videos go, a tap that opens the Downloads screen, a tapped download during the run (the progress notification goes and comes back), a swipe (it stays away for the run), the run's end, unplugging during the run, the lock screen with the default setting and with sensitive content hidden, a process killed during the run then the app opened (the leftover goes), and with notifications not allowed on Android 17 (nothing shows, the videos download). Record it in the pull request.
-- [ ] 4.3 Run `./gradlew spotlessCheck detekt lint test testDebugScreenshotTestDefaultTestSuite assembleDebug`, `python3 scripts/scan_screenshot_tests.py` and `python3 scripts/pre_push_gate.py`, and the reviewer subagent. Verify all pass, the gate ends with PASS, and the reviewer says Ready.
+- [x] 4.2 Hand check on emulator-5556 on Android 10 and Android 17, once the coordinating session gives the slot: allow notifications, queue three app rows and run the overnight work as docs/testing.md says, then check the text and bar as the videos go, a tap that opens the Downloads screen, a tapped download during the run (the progress notification goes and comes back), a swipe (it stays away for the run), the run's end, unplugging during the run, the lock screen with the default setting and with sensitive content hidden, a process killed during the run then the app opened (the leftover goes), and with notifications not allowed on Android 17 (nothing shows, the videos download). Record it in the pull request.
+- [x] 4.3 Run `./gradlew spotlessCheck detekt lint test testDebugScreenshotTestDefaultTestSuite assembleDebug`, `python3 scripts/scan_screenshot_tests.py` and `python3 scripts/pre_push_gate.py`, and the reviewer subagent. Verify all pass, the gate ends with PASS, and the reviewer says Ready.
 
 ## Workflow follow-up
 
