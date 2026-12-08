@@ -39,7 +39,7 @@ A screen reader SHALL read the chip's words, and the glyph or ring SHALL add not
 
 #### Scenario: A video the night missed
 - **WHEN** a download that the app queued by itself still waits in the morning, and the user opens the video from the inbox and taps "Waiting to download"
-- **THEN** the video downloads at once on any connection, after any download that the user asked for earlier, and the chip says "Downloading" with its percentage, or "Waiting to download" until its turn, and then no longer reacts to a tap
+- **THEN** the video downloads at once on any connection, after any download that the user asked for earlier, and the chip says "Downloading" with its percentage, or "Waiting to download" until its turn, which a tap no longer changes
 
 #### Scenario: The user's own waiting download
 - **WHEN** the user opens a video whose download the user asked for and that waits for its turn
