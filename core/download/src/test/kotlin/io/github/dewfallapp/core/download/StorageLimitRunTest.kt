@@ -95,8 +95,7 @@ internal class StorageLimitRunTest : RunnerFixture() {
         room = whole
         waiting(FIRST, byApp = true)
 
-        runner().runForApp { progress ->
-            reports += progress
+        runApp { progress ->
             if (progress.downloadedBytes >= videoBytes) room = videoBytes
         }
 
@@ -112,8 +111,7 @@ internal class StorageLimitRunTest : RunnerFixture() {
             room = whole
             waiting(FIRST, byApp = true)
 
-            runner().runForApp { progress ->
-                reports += progress
+            runApp { progress ->
                 if (progress.downloadedBytes >= RANGE) room = 0
             }
 
@@ -179,8 +177,7 @@ internal class StorageLimitRunTest : RunnerFixture() {
         routed = media(1, video = media)
         room = whole
         waiting(FIRST, byApp = true)
-        runner().runForApp { progress ->
-            reports += progress
+        runApp { progress ->
             if (progress.downloadedBytes >= RANGE) room = 0
         }
         assertEquals(RANGE, videoPart().length())
@@ -245,8 +242,7 @@ internal class StorageLimitRunTest : RunnerFixture() {
             room = whole
             waiting(FIRST, thumbnails = THUMBNAILS, byApp = true)
 
-            runner().runForApp { progress ->
-                reports += progress
+            runApp { progress ->
                 // The user lowers the limit to the files alone as the last range ends.
                 if (progress.downloadedBytes >= videoBytes + audioBytes) {
                     room = videoBytes + audioBytes
@@ -265,8 +261,7 @@ internal class StorageLimitRunTest : RunnerFixture() {
         room = whole
         waiting(FIRST, thumbnails = THUMBNAILS, byApp = true)
 
-        runner().runForApp { progress ->
-            reports += progress
+        runApp { progress ->
             if (progress.downloadedBytes >= videoBytes + audioBytes) unreadable = true
         }
 

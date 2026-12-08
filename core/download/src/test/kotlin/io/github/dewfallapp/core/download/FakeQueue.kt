@@ -63,6 +63,12 @@ internal class FakeQueue : DownloadQueue, AppDownloadQueue, DownloadFolders {
      */
     var afterClaim: (suspend () -> Unit)? = null
 
+    /**
+     * Runs in [countForApp] before it counts. A caller that a stop cancelled then gets the
+     * cancellation, as the Room query's await throws it.
+     */
+    var whileCounting: (suspend () -> Unit)? = null
+
     /** Runs at the start of [finish], before its write, as a remove that comes just then. */
     var beforeFinish: (() -> Unit)? = null
 
@@ -173,10 +179,15 @@ internal class FakeQueue : DownloadQueue, AppDownloadQueue, DownloadFolders {
         return queued.size
     }
 
-    override suspend fun countForApp(): Int =
-        rows.value.count {
+    override suspend fun countForApp(): Int {
+        whileCounting?.let {
+            it()
+            currentCoroutineContext().ensureActive()
+        }
+        return rows.value.count {
             it.byApp && (it.state == QueueState.WAITING || it.state == QueueState.DOWNLOADING)
         }
+    }
 
     override suspend fun removeLeftInbox(): Int {
         val gone =

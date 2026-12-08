@@ -10,6 +10,7 @@ import io.github.dewfallapp.core.logging.LogField
 import io.github.dewfallapp.core.logging.Logger
 import io.github.dewfallapp.core.model.DownloadFailure
 import io.github.dewfallapp.core.model.DownloadProgress
+import io.github.dewfallapp.core.model.VideoId
 import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -64,6 +65,24 @@ enum class AppRunOutcome {
 /** Hears how far the running download is, at most once a second, for the notification. */
 fun interface RunReport {
     suspend fun progress(progress: DownloadProgress)
+}
+
+/**
+ * Hears the app's own run for its progress notification: which of how many videos runs, how far it
+ * is, and the end of each of the run's turns. See the downloads spec's "A notification shows the
+ * progress of the app's own downloads".
+ */
+interface AppRunReport : RunReport {
+    /**
+     * The run claimed the video at [place] of [of]: [of] counts the videos the run claimed before,
+     * which have ended, and the app's downloads that wait or run now, this one included.
+     */
+    suspend fun next(place: Int, of: Int)
+
+    /**
+     * A turn of the run ended, however it ended, so no download of the app's runs until the next.
+     */
+    suspend fun paused()
 }
 
 /** What a run does after one download. */
@@ -196,22 +215,24 @@ internal constructor(
      * that fails for want of room, since every later one would fail too, at one that waits after
      * YouTube blocked or broke it, which both end the night, and at one that waits for space under
      * the storage limit, for the network or after a failure on the phone, which asks the overnight
-     * work for a try. [report] hears its progress, which nothing shows until #62. See the
-     * background-sync spec.
+     * work for a try. [report] hears which video of how many runs after each claim, its progress,
+     * and the end of each turn, as [AppRunReport] says. See the background-sync spec and the
+     * downloads spec's "A notification shows the progress of the app's own downloads".
      */
-    suspend fun runForApp(report: RunReport = NO_REPORT): AppRunOutcome =
+    suspend fun runForApp(report: AppRunReport = NO_APP_REPORT): AppRunOutcome =
         withContext(dispatcher) {
             stopCheck.await()
+            val places = RunPlaces()
             var outcome: AppRunOutcome? = null
             while (outcome == null) {
                 runState.userRunsWaiting.first { it == 0 }
-                outcome = runState.runLock.withLock { appTurn(report) }
+                outcome = runState.runLock.withLock { appTurn(report, places) }
             }
             outcome
         }
 
     /** One turn of the app's run under the run lock, or null when it yielded to the user. */
-    private suspend fun appTurn(report: RunReport): AppRunOutcome? {
+    private suspend fun appTurn(report: AppRunReport, places: RunPlaces): AppRunOutcome? {
         runState.mutex.withLock { runState.appRunActive = true }
         var outcome: AppRunOutcome? = null
         var yielded = false
@@ -222,11 +243,12 @@ internal constructor(
             withContext(NonCancellable) { queue.resetDownloading() }
             deleteUnownedFolders()
             log.info("App downloads run started")
-            outcome = appQueue(report)
+            outcome = appQueue(report, places)
             yielded = outcome == null
         } finally {
             withContext(NonCancellable) {
                 runState.mutex.withLock { runState.appRunActive = false }
+                report.paused()
             }
             log.info(
                 "App downloads run ended",
@@ -243,12 +265,12 @@ internal constructor(
      * NO_ROOM when one failed with NO_SPACE, YOUTUBE when one waits after YouTube blocked or broke
      * it, or null when a run of the user's came.
      */
-    private suspend fun appQueue(report: RunReport): AppRunOutcome? {
+    private suspend fun appQueue(report: AppRunReport, places: RunPlaces): AppRunOutcome? {
         val yieldWhen = runState.userRunsWaiting.filter { it > 0 }.map {}
         var outcome: AppStep = AppStep.NEXT
         while (outcome == AppStep.NEXT) {
             val userWaits = runState.userRunsWaiting.value > 0
-            outcome = if (userWaits) AppStep.YIELD else appDownload(report, yieldWhen)
+            outcome = if (userWaits) AppStep.YIELD else appDownload(report, places, yieldWhen)
         }
         return when (outcome) {
             AppStep.NEXT,
@@ -260,14 +282,29 @@ internal constructor(
         }
     }
 
-    /** Removes the app's rows that left the inbox, then claims and downloads the next one. */
-    private suspend fun appDownload(report: RunReport, yieldWhen: Flow<Unit>): AppStep {
+    /**
+     * Removes the app's rows that left the inbox, then claims the next one, tells [report] its
+     * place in the run, and downloads it.
+     */
+    private suspend fun appDownload(
+        report: AppRunReport,
+        places: RunPlaces,
+        yieldWhen: Flow<Unit>,
+    ): AppStep {
         val removed = withContext(NonCancellable) { appQueue.removeLeftInbox() }
         if (removed > 0) {
             log.info("App downloads removed", LogField.count("removed", removed))
             deleteUnownedFolders()
         }
-        val next = withContext(NonCancellable) { appQueue.claimNextForApp() } ?: return AppStep.DONE
+        // The count and the report run with the claim, under NonCancellable, so a stop between them
+        // can't leave the claimed row DOWNLOADING before downloadOne, which puts it back.
+        val next =
+            withContext(NonCancellable) {
+                appQueue.claimNextForApp()?.also {
+                    val before = places.claim(it.videoId)
+                    report.next(before + 1, before + appQueue.countForApp())
+                }
+            } ?: return AppStep.DONE
         return when (downloadOne(next, report, { false }, RunMarks(), yieldWhen)) {
             // A full phone would fail every later row too, so the night ends at it.
             Step.NEXT ->
@@ -499,8 +536,31 @@ private enum class AppStep {
     YIELD,
 }
 
-/** The app's own run reports no progress by default: it shows no notification until #62. */
-private val NO_REPORT = RunReport {}
+/** The app's own run reports nothing by default, as in the runner's tests that don't look. */
+private val NO_APP_REPORT =
+    object : AppRunReport {
+        override suspend fun progress(progress: DownloadProgress) = Unit
+
+        override suspend fun next(place: Int, of: Int) = Unit
+
+        override suspend fun paused() = Unit
+    }
+
+/**
+ * The videos that one run of the app's downloads claimed, in memory only, for the places that its
+ * report hears. A video that went back to waiting when the run gave way, and that a later turn
+ * claims again, keeps its place. A video that the run claimed and that then left the queue, as the
+ * user's pause or its removal does, counts as one of the run's ended videos.
+ */
+private class RunPlaces {
+    private val claimed = mutableSetOf<VideoId>()
+
+    /** Records the claim of [videoId], and returns how many videos the run claimed before it. */
+    fun claim(videoId: VideoId): Int {
+        claimed += videoId
+        return claimed.size - 1
+    }
+}
 
 /** What a run did, which its cleanup reads. */
 private class RunMarks {
