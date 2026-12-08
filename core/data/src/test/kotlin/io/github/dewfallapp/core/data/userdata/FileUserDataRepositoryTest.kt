@@ -8,7 +8,9 @@ import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.mutablePreferencesOf
 import io.github.dewfallapp.core.data.cleanup.CLEAR_UNWATCHED
 import io.github.dewfallapp.core.data.cleanup.CleanupLock
+import io.github.dewfallapp.core.data.cleanup.CleanupSettingsWrites
 import io.github.dewfallapp.core.data.cleanup.DELETE_WATCHED
+import io.github.dewfallapp.core.data.cleanup.DataStoreCleanupSettingsRepository
 import io.github.dewfallapp.core.data.cleanup.FakeCleanupSettings
 import io.github.dewfallapp.core.data.database.FixedClock
 import io.github.dewfallapp.core.data.download.FakeDownloadDao
@@ -288,6 +290,7 @@ class FileUserDataRepositoryTest {
         opener: DocumentOpener = FakeOpener { null },
         creator: DocumentCreator = FakeCreator(),
         cleanupLock: CleanupLock = CleanupLock(),
+        settingsWrites: CleanupSettingsWrites = CleanupSettingsWrites(),
     ) =
         FileUserDataRepository(
             dao = dao,
@@ -295,6 +298,7 @@ class FileUserDataRepositoryTest {
             limits = limits,
             cleanup = cleanup,
             cleanupLock = cleanupLock,
+            settingsWrites = settingsWrites,
             store = store,
             opener = opener,
             creator = creator,
@@ -682,6 +686,35 @@ class FileUserDataRepositoryTest {
         assertEquals(ImportResult.IMPORTED, import.await())
         run.await()
         assertEquals(listOf("merge started", "merge ended", "cleanup"), events)
+    }
+
+    @Test
+    fun `a cleanup choice made before an import is saved before the file's settings`() = runTest {
+        // A choice still waiting to be saved when the import wrote, such as Right away, would land
+        // over the file's settings and steer cleanup of the imported marks. The shared lock lets
+        // it in first.
+        val writes = CleanupSettingsWrites()
+        val store = fileStore(backgroundScope)
+        val settings = DataStoreCleanupSettingsRepository(store, this, logger, writes)
+        val repository = repository(store = store, settingsWrites = writes)
+        val earlier = CompletableDeferred<Unit>()
+        // An earlier write, still saving, which the choice below waits for.
+        val held = async { writes.withLock { earlier.await() } }
+        runCurrent()
+
+        val choice = async { settings.setWatched(WatchedCleanup.RIGHT_AWAY) }
+        runCurrent()
+        val import = async { repository.import(FilePendingImport(fileData(FILE_SETTINGS))) }
+        runCurrent()
+        earlier.complete(Unit)
+        held.await()
+        choice.await()
+
+        assertEquals(ImportResult.IMPORTED, import.await())
+        assertEquals("after_a_week", store.data.first()[DELETE_WATCHED])
+        // The choice was saved, not dropped, and before the import.
+        val saves = listOf("Cleanup setting changed", "Import merged")
+        assertEquals(saves, lines.mapNotNull { line -> saves.firstOrNull { it in line } })
     }
 
     @Test

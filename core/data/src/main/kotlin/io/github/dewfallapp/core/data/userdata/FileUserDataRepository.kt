@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.edit
 import io.github.dewfallapp.core.data.cleanup.CLEAR_UNWATCHED
 import io.github.dewfallapp.core.data.cleanup.CleanupLock
 import io.github.dewfallapp.core.data.cleanup.CleanupSettingsRepository
+import io.github.dewfallapp.core.data.cleanup.CleanupSettingsWrites
 import io.github.dewfallapp.core.data.cleanup.DELETE_WATCHED
 import io.github.dewfallapp.core.data.cleanup.WATCHED_NAMES
 import io.github.dewfallapp.core.data.database.ApplicationScope
@@ -67,6 +68,7 @@ constructor(
     private val limits: StorageLimitRepository,
     private val cleanup: CleanupSettingsRepository,
     private val cleanupLock: CleanupLock,
+    private val settingsWrites: CleanupSettingsWrites,
     @SettingsStore private val store: DataStore<Preferences>,
     private val opener: DocumentOpener,
     private val creator: DocumentCreator,
@@ -212,12 +214,14 @@ constructor(
      * Writes [data]'s settings, then merges its rows into the database, both under [CleanupLock]. A
      * cleanup run that read the phone's old settings ends before the lock is taken, and a later run
      * reads the file's settings, so cleanup of the imported watched marks always follows the file's
-     * choice. A failed settings write changes nothing. A failed merge after it keeps the new
-     * settings, and importing again finishes the job, because the merge is idempotent.
+     * choice. The settings write also waits for [CleanupSettingsWrites], so a cleanup choice that
+     * the user made before the import is saved first, not over the file's. A failed settings write
+     * changes nothing. A failed merge after it keeps the new settings, and importing again finishes
+     * the job, because the merge is idempotent.
      */
     private suspend fun importNow(data: UserData): ImportResult {
         val imported = cleanupLock.withLock {
-            val raised = writeSettings(data.settings)
+            val raised = settingsWrites.withLock { writeSettings(data.settings) }
             if (raised == true) endSpaceWait()
             raised != null && merged(data)
         }
