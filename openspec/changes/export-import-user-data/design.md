@@ -18,7 +18,7 @@
 **Non-Goals:**
 
 - Moving downloaded files, thumbnails or channel pictures.
-- Importing a Dewfall file from onboarding. The "Bring your channels" step offers only Takeout, as its frames show. Answer 6 asks for a follow-up issue, milestone "After release".
+- Importing a Dewfall file from onboarding. The "Bring your channels" step offers only Takeout, as its frames show. Answer 6 asks for a follow-up issue, milestone "After release", which is [#334](https://github.com/dewfallapp/dewfall/issues/334).
 - Encrypting the file.
 - Starting a check after an import. The Takeout import doesn't either: the next check, the user's pull to refresh or the overnight one, saves the channels' videos.
 
