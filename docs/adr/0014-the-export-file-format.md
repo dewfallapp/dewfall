@@ -34,7 +34,7 @@ The export file is UTF-8 JSON, one object, not zipped:
 - `format` and `version` are read first, with unknown keys allowed, so a file from a newer version is told apart from a damaged one. A version the app knows is then read strictly: an unknown or missing key, a wrong type, an ID that isn't a ChannelId or VideoId, a negative position, a setting that isn't one of the choices, or a channel or video listed twice makes the file unreadable.
 - Every change to the format, an added key included, raises `version`.
 - Times are ISO-8601 instants in UTC. Settings use names of their own, `next_night`, `right_away`, `after_a_week` and `never`, and the limit's whole gigabytes, mapped by a table, so renaming a Kotlin enum never changes the file.
-- The reader stops at 32 MiB, and at 500,000 entries in one list, so a wrong file can't fill the phone's memory.
+- The reader stops at 32 MiB, and at 500,000 entries in one list, so a wrong file can't fill the phone's memory. The writer stops at the same 32 MiB and fails the export, so Dewfall never ends an export with a file it can't read.
 - A later version keeps a reader for every older version that a public release wrote, and maps it to its own data. A public release is any GitHub release, a pre-release included, published from a version tag, as AGENTS.md counts the first one for the database. Nightly APKs and tags made only to test the release workflow don't count, so files from nightly builds are promised no reader, and a version that only they wrote may be dropped.
 
 The writer and the reader live in the plain Kotlin/JVM module `:core:exportfile`, as AGENTS.md asks of code that needs nothing from Android.

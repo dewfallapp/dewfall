@@ -3,6 +3,7 @@ package io.github.dewfallapp.core.exportfile
 import io.github.dewfallapp.core.model.VideoId
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
+import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
 import kotlin.time.Instant
@@ -21,13 +22,45 @@ import kotlinx.serialization.json.encodeToStream
 object ExportFileWriter {
     /**
      * Writes [data], exported at [exportedAt], to [out] as UTF-8 JSON, and leaves flushing and
-     * closing [out] to the caller. It throws IOException when the stream fails.
+     * closing [out] to the caller. It throws IOException when the stream fails, or when the file
+     * would be larger than [ExportFormat.MAX_BYTES], which the reader refuses, so an export never
+     * ends with a file that Dewfall can't read. Some bytes may already be written then.
      */
+    fun write(data: UserData, exportedAt: Instant, out: OutputStream) {
+        write(data, exportedAt, out, ExportFormat.MAX_BYTES)
+    }
+
+    /** [write] with a size limit of [maxBytes], which tests make small. */
     // encodeToStream is still marked experimental. It writes straight to the stream, with no copy
     // of the whole text in memory.
     @OptIn(ExperimentalSerializationApi::class)
-    fun write(data: UserData, exportedAt: Instant, out: OutputStream) {
-        strict.encodeToStream(FileV1.serializer(), data.toFile(exportedAt), out)
+    internal fun write(data: UserData, exportedAt: Instant, out: OutputStream, maxBytes: Long) {
+        strict.encodeToStream(
+            FileV1.serializer(),
+            data.toFile(exportedAt),
+            CappedStream(out, maxBytes),
+        )
+    }
+}
+
+/** Passes bytes on to [out], and throws IOException before the total would pass [maxBytes]. */
+private class CappedStream(private val out: OutputStream, private val maxBytes: Long) :
+    OutputStream() {
+    private var written = 0L
+
+    override fun write(b: Int) {
+        count(1)
+        out.write(b)
+    }
+
+    override fun write(b: ByteArray, off: Int, len: Int) {
+        count(len)
+        out.write(b, off, len)
+    }
+
+    private fun count(bytes: Int) {
+        if (written + bytes > maxBytes) throw IOException("Export file over the size limit")
+        written += bytes
     }
 }
 

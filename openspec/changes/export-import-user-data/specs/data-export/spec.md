@@ -169,6 +169,10 @@ When the export file can't be written, the screen SHALL say "Couldn't save the f
 - **WHEN** the user exports to a cloud drive app that fails to take the file
 - **THEN** the screen says "Couldn't save the file. Try again."
 
+#### Scenario: An export too large to read back
+- **WHEN** the phone's data would make a file larger than 32 MiB
+- **THEN** the export stops before it passes 32 MiB, and the screen says "Couldn't save the file. Try again."
+
 #### Scenario: The phone's storage is full
 - **WHEN** the user imports and the phone can't save the rows
 - **THEN** no row of the file is added, and the screen says "Couldn't import everything. Try again."

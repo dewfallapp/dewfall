@@ -269,6 +269,28 @@ class ExportFileTest {
     }
 
     @Test
+    fun `a file of exactly the byte limit is written`() {
+        val size = write(fullData()).toByteArray().size.toLong()
+        val out = ByteArrayOutputStream()
+
+        ExportFileWriter.write(fullData(), EXPORTED_AT, out, maxBytes = size)
+
+        assertEquals(write(fullData()), out.toString(Charsets.UTF_8))
+    }
+
+    @Test
+    fun `a file over the byte limit isn't written past it`() {
+        val size = write(fullData()).toByteArray().size.toLong()
+        val out = ByteArrayOutputStream()
+
+        assertFailsWith<IOException> {
+            ExportFileWriter.write(fullData(), EXPORTED_AT, out, maxBytes = size - 1)
+        }
+
+        assertTrue(out.size() < size, "It wrote ${out.size()} bytes")
+    }
+
+    @Test
     fun `a list of the most entries reads, and one entry more isn't readable`() {
         val most = ExportFormat.MAX_ENTRIES
 
