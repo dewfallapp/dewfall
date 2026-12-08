@@ -81,7 +81,7 @@ Alternative: replace the phone's data with the file's. Rejected (question 3): it
 
 ### The settings: one DataStore edit
 
-After the database merge, the repository writes the three settings in one `edit` of the settings store, so they change together. The keys stay owned by their repositories in `:core:data`. The import's repository is in the same module and uses those keys, so no other module learns them. The two stores can't share a transaction: when the settings write fails after the merge, the result is Failed, the screen says "Couldn't import everything. Try again.", and importing again finishes the job, because the merge is idempotent.
+After the database merge, the repository writes the three settings in one `edit` of the settings store, so they change together. The keys stay owned by their repositories in `:core:data`. The import's repository is in the same module and uses those keys, so no other module learns them. This bends ADR 0013's "each setting gets its key in the repository that owns it", so ADR 0013 gets a dated note. The two stores can't share a transaction: when the settings write fails after the merge, the result is Failed, the screen says "Couldn't import everything. Try again.", and importing again finishes the job, because the merge is idempotent.
 
 ### The repository: UserDataRepository in `:core:data`
 
@@ -115,7 +115,7 @@ The file holds channel names, video IDs, times and settings, in plain text. Thro
 
 ## Migration Plan
 
-No migration: the database schema doesn't change, and version 1 is the format's first version. Every change to the format raises its version. A reader for an older version may be dropped only while no public release wrote that version. A public release is AGENTS.md's: the first GitHub release, a pre-release included, published from a version tag; nightly APKs and tags made only to test the release workflow don't count, so files from nightly builds are promised no reader. ADR 0014 says so; from the first public release on, every version a release wrote keeps its reader, as ADR 0014 will say, matching the database's rule and the spec's "every older version that a public release of Dewfall wrote".
+No migration: the database schema doesn't change, and version 1 is the format's first version. Every change to the format raises its version. A reader for an older version may be dropped only while no public release wrote that version. A public release, as AGENTS.md counts the first one, is any GitHub release, a pre-release included, published from a version tag; nightly APKs and tags made only to test the release workflow don't count, so files from nightly builds are promised no reader; from the first public release on, every version a release wrote keeps its reader, as ADR 0014 says, matching the database's rule and the spec's "every older version that a public release of Dewfall wrote".
 
 ## The pull requests
 
