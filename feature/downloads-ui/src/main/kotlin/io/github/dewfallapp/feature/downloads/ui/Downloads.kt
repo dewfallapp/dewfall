@@ -9,6 +9,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.dewfallapp.core.model.VideoId
+import io.github.dewfallapp.core.ui.HandleEffects
 import io.github.dewfallapp.feature.downloads.logic.DownloadsEffect
 
 /**

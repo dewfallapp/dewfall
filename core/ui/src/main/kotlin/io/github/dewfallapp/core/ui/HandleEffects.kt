@@ -1,4 +1,4 @@
-package io.github.dewfallapp.feature.downloads.ui
+package io.github.dewfallapp.core.ui
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -16,12 +16,12 @@ import io.github.dewfallapp.core.mvi.PendingEffect
  * [onEffectFinish]. It is keyed by the effect's id, so a recomposition doesn't handle the same
  * effect twice. A stop, such as the app going to the background, cancels a [handle] that hasn't
  * returned, such as a message that still shows, and the next start runs it again, so an effect is
- * never reported handled while the screen didn't show it. The Downloads screen is the first screen
- * with effects; this moves to a shared module when a second one needs it. Its lambda is named in
- * the present tense, as the Compose rules that config/detekt/detekt.yml lists ask.
+ * never reported handled while the screen didn't show it. Every screen with effects uses it. Its
+ * lambda is named in the present tense, as the Compose rules that config/detekt/detekt.yml lists
+ * ask.
  */
 @Composable
-internal fun <E : MviEffect> HandleEffects(
+fun <E : MviEffect> HandleEffects(
     pendingEffects: List<PendingEffect<E>>,
     onEffectFinish: (id: Long) -> Unit,
     handle: suspend (E) -> Unit,

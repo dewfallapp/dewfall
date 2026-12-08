@@ -1,4 +1,4 @@
-package io.github.dewfallapp.feature.downloads.ui
+package io.github.dewfallapp.core.ui
 
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
