@@ -127,6 +127,25 @@ class QueueSchedulerTest {
         assertEquals(1, launcher.launches)
     }
 
+    /**
+     * A tap on "Download now" just after the app's run claimed the row: the write matches nothing,
+     * and the start that follows schedules no run, so the app's run goes on with its row (#67).
+     */
+    @Test
+    fun `while the app's run downloads its row and none of the user's waits, none is scheduled`() =
+        runTest {
+            val app = VideoId("bbbbbbbbbbb")
+            queue.add(FakeRow(app, "g", state = QueueState.DOWNLOADING, byApp = true))
+            runState.appRunActive = true
+
+            scheduler(backgroundScope).startNow()
+
+            assertEquals(0, launcher.launches)
+            assertEquals(RunPhase.IDLE, runState.phase)
+            assertEquals(QueueState.DOWNLOADING, queue.row(app).state)
+            assertTrue(queue.row(app).byApp)
+        }
+
     @Test
     fun `with no app's run active, a start resets the app's rows too, and schedules none`() =
         runTest {

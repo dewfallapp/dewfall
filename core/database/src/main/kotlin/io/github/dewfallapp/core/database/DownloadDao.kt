@@ -55,22 +55,31 @@ abstract class DownloadDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     abstract suspend fun insertHistory(history: DownloadHistoryEntity): Long
 
+    /**
+     * Puts the video's paused or failed download, or a waiting one that the app queued, at the end
+     * of the user's queue as the user's, with its folder, formats and bytes, no failure and no
+     * YouTube tries. A running or finished one, and a waiting one of the user's, match nothing.
+     */
     @Query(
         "UPDATE downloads SET state = 'WAITING', failure = NULL, youtube_tries = 0, " +
             "requested_at = :now, updated_at = :now, by_app = 0 " +
-            "WHERE video_id = :videoId AND state IN ('PAUSED', 'FAILED')",
+            "WHERE video_id = :videoId AND (state IN ('PAUSED', 'FAILED') " +
+            "OR (state = 'WAITING' AND by_app = 1))",
     )
     abstract suspend fun requeue(videoId: String, now: Instant): Int
 
     /**
      * Queues [download], whose state is WAITING, unless the video has a download already. A paused
-     * or failed one goes back to the end of the queue, with its files and formats. A waiting,
-     * running or finished one stays as it is. A paused or failed one that the app queued becomes
-     * the user's. Returns whether the video now waits because of this call. The repository starts a
-     * run either way, so a queue that Android refused to schedule starts too. It records the video
-     * in `download_history`, so the app never queues it by itself. A wait for space that stopped
-     * holding ends first, because a row that becomes the user's no longer counts in the wait, so
-     * its new bytes would no longer keep the wait ended.
+     * or failed one goes back to the end of the queue, with its files and formats. A paused or
+     * failed one that the app queued becomes the user's, and so does a waiting one that the app
+     * queued, which is how the inbox's and the video screen's "Download now" works. A running or
+     * finished one, and a waiting one of the user's, stay as they are, so a tap that comes after
+     * the app's run claimed its row leaves it the app's. Returns whether the video now waits
+     * because of this call. The repository starts a run either way, so a queue that Android refused
+     * to schedule starts too. It records the video in `download_history`, so the app never queues
+     * it by itself. A wait for space that stopped holding ends first, because a row that becomes
+     * the user's no longer counts in the wait, so its new bytes would no longer keep the wait
+     * ended.
      */
     @Transaction
     open suspend fun request(download: DownloadEntity): Boolean {

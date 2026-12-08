@@ -264,7 +264,8 @@ internal fun DownloadEntity.toStatus(
 ): DownloadStatus {
     val progress = DownloadProgress(downloadedBytes, totalBytes())
     return when (state) {
-        DownloadState.WAITING -> DownloadStatus.Waiting(progress, forSpace = waitHolds && byApp)
+        DownloadState.WAITING ->
+            DownloadStatus.Waiting(progress, forSpace = waitHolds && byApp, byApp = byApp)
         DownloadState.DOWNLOADING -> DownloadStatus.Downloading(progress)
         DownloadState.PAUSED -> DownloadStatus.Paused(progress)
         // A FAILED row always has its failure. YOUTUBE is the reason that changes the least.

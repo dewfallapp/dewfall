@@ -588,32 +588,32 @@ class RoomDownloadsRepositoryTest {
     }
 
     @Test
-    fun `the app's waiting rows wait for space while the wait holds, the user's never`() = runTest {
-        val app = row(videoId = "aaaaaaaaaaa").copy(byApp = true)
-        val users = row(videoId = "bbbbbbbbbbb")
-        val running = row(videoId = "ccccccccccc", DownloadState.DOWNLOADING).copy(byApp = true)
-        val rows = listOf(app, users, running)
-        val waiting = DownloadStatus.Waiting(DownloadProgress(0, null))
-        val downloading = DownloadStatus.Downloading(DownloadProgress(0, null))
+    fun `the app's waiting rows are marked and wait for space while it holds, the user's never`() =
+        runTest {
+            val app = row(videoId = "aaaaaaaaaaa").copy(byApp = true)
+            val users = row(videoId = "bbbbbbbbbbb")
+            val running = row(videoId = "ccccccccccc", DownloadState.DOWNLOADING).copy(byApp = true)
+            val rows = listOf(app, users, running)
+            val waiting = DownloadStatus.Waiting(DownloadProgress(0, null))
+            val downloading = DownloadStatus.Downloading(DownloadProgress(0, null))
 
-        for (holds in listOf(true, false)) {
-            val dao = FakeDownloadDao(rows, spaceWait = flowOf(holding().copy(holds = holds)))
-            val repository = repository(dao, backgroundScope)
+            for (holds in listOf(true, false)) {
+                val dao = FakeDownloadDao(rows, spaceWait = flowOf(holding().copy(holds = holds)))
+                val repository = repository(dao, backgroundScope)
 
-            val statuses = repository.statuses().first()
-            assertEquals(waiting.copy(forSpace = holds), statuses[VideoId("aaaaaaaaaaa")])
-            assertEquals(waiting, statuses[VideoId("bbbbbbbbbbb")])
-            assertEquals(downloading, statuses[VideoId("ccccccccccc")])
-            assertEquals(
-                listOf(waiting.copy(forSpace = holds), waiting, downloading),
-                repository.downloads().first().map { it.status },
-            )
-            assertEquals(
-                waiting.copy(forSpace = holds),
-                repository.status(VideoId("aaaaaaaaaaa")).first(),
-            )
+                val apps = waiting.copy(forSpace = holds, byApp = true)
+                val statuses = repository.statuses().first()
+                assertEquals(apps, statuses[VideoId("aaaaaaaaaaa")])
+                assertEquals(waiting, statuses[VideoId("bbbbbbbbbbb")])
+                assertEquals(downloading, statuses[VideoId("ccccccccccc")])
+                assertEquals(
+                    listOf(apps, waiting, downloading),
+                    repository.downloads().first().map { it.status },
+                )
+                assertEquals(apps, repository.status(VideoId("aaaaaaaaaaa")).first())
+                assertEquals(waiting, repository.status(VideoId("bbbbbbbbbbb")).first())
+            }
         }
-    }
 
     @Test
     fun `the rows wait for space with no bytes recorded on any row, as the wait says`() = runTest {
@@ -623,7 +623,7 @@ class RoomDownloadsRepositoryTest {
         val dao = FakeDownloadDao(listOf(app), spaceWait = flowOf(holding(1)))
 
         assertEquals(
-            DownloadStatus.Waiting(DownloadProgress(0, null), forSpace = true),
+            DownloadStatus.Waiting(DownloadProgress(0, null), forSpace = true, byApp = true),
             repository(dao, backgroundScope).status(VideoId(app.videoId)).first(),
         )
     }

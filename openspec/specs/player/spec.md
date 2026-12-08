@@ -911,8 +911,8 @@ Once the details show, YouTube's or the ones saved with the video's download, an
 Once the details show, YouTube's or the ones saved with the video's download, unless the video is live or waiting to start, the video screen SHALL show a download chip in the chip row under the publish line, before the watched chip, following the video's download as the downloads spec describes:
 
 - Not downloaded: "Download", with the `download` glyph. A tap starts the download.
-- Waiting: "Waiting to download", with the `schedule` glyph. The chip isn't clickable, and a screen reader announces no action, as the inbox's waiting row has no control, after the design system's Queued state.
-- Waiting for space: a download that the app queued by itself and that waits while the app's own downloads wait for space, as the downloads spec says: "Waiting for space", with the `pause_circle` glyph. The chip isn't clickable, and a screen reader announces no action.
+- Waiting: "Waiting to download", with the `schedule` glyph, after the design system's Queued state. For a download that the user asked for, the chip isn't clickable, and a screen reader announces no action, as the inbox's row of such a download has no control. For a download that the app queued by itself, the chip is clickable, and a screen reader hears its words and the action "Download now". A tap makes it the user's download, as the background-sync spec's "A download of the app's that the user touches becomes the user's" says.
+- Waiting for space: a download that the app queued by itself and that waits while the app's own downloads wait for space, as the downloads spec says: "Waiting for space", with the `pause_circle` glyph. The chip is clickable, as for the app's waiting download, with the action "Download now".
 - Downloading: "Downloading, 42%", with a small progress ring, or "Downloading" while the size is unknown. A tap pauses it.
 - Paused: "Paused, 42%", with the `download` glyph. A tap goes on.
 - Failed: "Download failed", or "Not enough space on this phone", with the `error` glyph in the error color. A tap tries again.
@@ -942,7 +942,15 @@ A screen reader SHALL read the chip's words, and the glyph or ring SHALL add not
 
 #### Scenario: Waiting for space
 - **WHEN** the app's own downloads wait for space, and the user opens one of the app's waiting videos
-- **THEN** the chip says "Waiting for space" with the `pause_circle` glyph, and a tap on it does nothing
+- **THEN** the chip says "Waiting for space" with the `pause_circle` glyph, and a tap on it makes the download the user's, which runs past the limit
+
+#### Scenario: A video the night missed
+- **WHEN** a download that the app queued by itself still waits in the morning, and the user opens the video from the inbox and taps "Waiting to download"
+- **THEN** the video downloads at once on any connection, after any download that the user asked for earlier, and the chip says "Downloading" with its percentage, or "Waiting to download" until its turn, which a tap no longer changes
+
+#### Scenario: The user's own waiting download
+- **WHEN** the user opens a video whose download the user asked for and that waits for its turn
+- **THEN** the chip says "Waiting to download", and a tap on it does nothing
 
 ### Requirement: A downloaded video plays from the phone
 A video's files match its download when the download recorded the MIME type of each of them, and each is a regular file in the app's download storage, not empty, at the size recorded for it if any, and all together at the recorded total. When playback of a video starts, its download is done and its files match it, the player SHALL play those files instead of streaming. It SHALL ask for no stream links and fetch no bytes, so it plays without a connection. The rest of playback SHALL work as it does for a stream.

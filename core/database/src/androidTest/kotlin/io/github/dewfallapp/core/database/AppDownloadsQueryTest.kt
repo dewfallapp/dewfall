@@ -179,18 +179,77 @@ class AppDownloadsQueryTest {
     }
 
     @Test
-    fun askingForAnAppsWaitingRowChangesNothing() = runTest {
+    fun askingForAnAppsWaitingRowMakesItTheUsers() = runTest {
         channels.subscribe(channel(subscribedAt = MONDAY))
         videos.saveChannelUploads(
             details(),
             listed(TUESDAY, video(videoId(1), publishedAt = TUESDAY)),
         )
         queueForApp(TUESDAY)
+        // A night's run chose its formats, wrote part of it and tried YouTube twice, then put it
+        // back, so the request has a row with something to keep and something to clear.
+        assertEquals(videoId(1), app.claimNextForApp(TUESDAY)?.videoId)
+        assertEquals(
+            1,
+            queue.setFormats(
+                videoId(1),
+                22,
+                "video/mp4",
+                900,
+                140,
+                "audio/mp4",
+                100,
+                "en",
+                TUESDAY,
+            ),
+        )
+        assertEquals(1, queue.setProgress(videoId(1), 400, TUESDAY))
+        assertEquals(1, queue.backToWaiting(videoId(1), 2, TUESDAY))
+        val before = requireNotNull(downloads.row(videoId(1)))
+        assertEquals(DownloadState.WAITING, before.state)
+        assertTrue(before.byApp)
+        assertEquals(2, before.youtubeTries)
+        assertEquals(400L, before.downloadedBytes)
+        assertEquals(22, before.videoItag)
+        assertEquals(140, before.audioItag)
 
-        assertEquals(false, downloads.request(waiting(videoId(1), WEDNESDAY)))
+        assertTrue(downloads.request(waiting(videoId(1), WEDNESDAY)))
 
-        assertEquals(true, downloads.row(videoId(1))?.byApp)
-        assertNull(queue.claimNext(WEDNESDAY))
+        val after = requireNotNull(downloads.row(videoId(1)))
+        assertEquals(DownloadState.WAITING, after.state)
+        assertFalse(after.byApp)
+        assertEquals(WEDNESDAY, after.requestedAt)
+        assertEquals(0, after.youtubeTries)
+        assertEquals(
+            before.copy(
+                byApp = false,
+                requestedAt = WEDNESDAY,
+                updatedAt = WEDNESDAY,
+                youtubeTries = 0,
+            ),
+            after,
+        )
+        assertEquals(videoId(1), queue.claimNext(WEDNESDAY)?.videoId)
+    }
+
+    @Test
+    fun askingForAUsersWaitingRowOrAnAppsRunningRowChangesNothing() = runTest {
+        channels.subscribe(channel(subscribedAt = MONDAY))
+        videos.saveChannelUploads(
+            details(),
+            listed(TUESDAY, video(videoId(1), publishedAt = TUESDAY)),
+        )
+        queueForApp(TUESDAY)
+        assertEquals(videoId(1), app.claimNextForApp(TUESDAY)?.videoId)
+        downloads.request(waiting(videoId(2), MONDAY))
+        val running = downloads.row(videoId(1))
+        val users = downloads.row(videoId(2))
+
+        assertFalse(downloads.request(waiting(videoId(1), WEDNESDAY)))
+        assertFalse(downloads.request(waiting(videoId(2), WEDNESDAY)))
+
+        assertEquals(running, downloads.row(videoId(1)))
+        assertEquals(users, downloads.row(videoId(2)))
     }
 
     @Test

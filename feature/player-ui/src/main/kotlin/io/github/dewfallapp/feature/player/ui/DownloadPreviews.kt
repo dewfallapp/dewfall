@@ -19,7 +19,8 @@ import io.github.dewfallapp.feature.player.logic.DownloadChip
 private val everyChip =
     listOf(
         DownloadChip.NotDownloaded,
-        DownloadChip.Waiting,
+        DownloadChip.Waiting(downloadNow = false),
+        DownloadChip.Waiting(downloadNow = true),
         DownloadChip.WaitingForSpace,
         DownloadChip.Downloading(percent = 42),
         DownloadChip.Downloading(percent = null),

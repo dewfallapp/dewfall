@@ -77,8 +77,9 @@ data class DownloadEntity(
     /**
      * Whether the app queued it by itself, after its overnight check, rather than the user. Only
      * the overnight work runs such a row, and the user's runs never claim it, so it downloads only
-     * while the phone charges on an unmetered network. Going on with it after a pause, or trying it
-     * again after a failure, makes it the user's. See the background-sync spec.
+     * while the phone charges on an unmetered network. Going on with it after a pause, trying it
+     * again after a failure, or "Download now" while it waits, makes it the user's. See the
+     * background-sync spec.
      */
     @ColumnInfo(name = "by_app", defaultValue = "0") val byApp: Boolean = false,
     /**

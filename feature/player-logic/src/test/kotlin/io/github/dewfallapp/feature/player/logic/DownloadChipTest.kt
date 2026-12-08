@@ -27,10 +27,17 @@ class DownloadChipTest {
         val unknown = DownloadProgress(downloadedBytes = 50, totalBytes = null)
 
         assertEquals(DownloadChip.NotDownloaded, chipOf(DownloadStatus.NotDownloaded))
-        assertEquals(DownloadChip.Waiting, chipOf(DownloadStatus.Waiting(half)))
+        assertEquals(
+            DownloadChip.Waiting(downloadNow = false),
+            chipOf(DownloadStatus.Waiting(half)),
+        )
+        assertEquals(
+            DownloadChip.Waiting(downloadNow = true),
+            chipOf(DownloadStatus.Waiting(half, byApp = true)),
+        )
         assertEquals(
             DownloadChip.WaitingForSpace,
-            chipOf(DownloadStatus.Waiting(half, forSpace = true)),
+            chipOf(DownloadStatus.Waiting(half, forSpace = true, byApp = true)),
         )
         assertEquals(DownloadChip.Downloading(50), chipOf(DownloadStatus.Downloading(half)))
         assertEquals(DownloadChip.Downloading(null), chipOf(DownloadStatus.Downloading(unknown)))

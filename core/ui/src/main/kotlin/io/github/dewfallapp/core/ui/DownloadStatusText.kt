@@ -8,6 +8,12 @@ import io.github.dewfallapp.core.model.DownloadStatus
 /** "Download". */
 @Composable fun downloadText(): String = stringResource(R.string.core_ui_download)
 
+/**
+ * "Download now": what a screen reader says for the button, or the chip's action, that downloads a
+ * video that the app queued by itself and that waits, right away as the user's download.
+ */
+@Composable fun downloadNowText(): String = stringResource(R.string.core_ui_download_now)
+
 /** "Waiting to download". */
 @Composable fun downloadWaitingText(): String = stringResource(R.string.core_ui_download_waiting)
 
