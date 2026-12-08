@@ -81,7 +81,7 @@ Alternative: replace the phone's data with the file's. Rejected (question 3): it
 
 ### The settings: one DataStore edit
 
-After the database merge, the repository writes the three settings in one `edit` of the settings store, so they change together. The keys stay owned by their repositories in `:core:data`. The import's repository is in the same module and uses those keys, so no other module learns them. This bends ADR 0013's "each setting gets its key in the repository that owns it", so ADR 0013 gets a dated note. The two stores can't share a transaction: when the settings write fails after the merge, the result is Failed, the screen says "Couldn't import everything. Try again.", and importing again finishes the job, because the merge is idempotent.
+After the database merge, the repository writes the three settings in one `edit` of the settings store, so they change together. The keys stay owned by their repositories in `:core:data`. The import's repository is in the same module and uses those keys, so no other module learns them. This bends ADR 0013's "each setting gets its key in the repository that owns it", so ADR 0013 gets a dated note. When the file's limit is higher than the one the phone held, the repository then ends the wait for space through DownloadDao's `endSpaceWait`, as StorageLimitRepository's `set` does for a higher limit chosen in Settings, so the waiting downloads try again; a lower or equal limit leaves the wait (answer 10). The two stores can't share a transaction: when the settings write fails after the merge, the result is Failed, the screen says "Couldn't import everything. Try again.", and importing again finishes the job, because the merge is idempotent.
 
 ### The repository: UserDataRepository in `:core:data`
 

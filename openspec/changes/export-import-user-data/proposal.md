@@ -90,4 +90,14 @@ The maintainer plan check of December 8, 2026 found these, which the approved co
    >
    > For (b), use AGENTS.md's definition of "public release": the first GitHub release, a pre-release included, published from a version tag. Nightly APKs and test-only tags don't count. Say it in the spec or ADR 0014, so files from nightly builds aren't promised a reader.
 
+10. Asked on December 8, 2026, after the reviewer's first round on the first pull request, in a cross-session message. Answered by the coordinating session under the maintainer's delegation of December 1, 2026, the same day, in a cross-session message. It approves the data-export spec's two scenarios on the wait for space, "A higher limit ends the wait for space" and "A lower or equal limit leaves the wait", and the requirement that holds them, "A higher limit from a file ends the wait for space".
+
+   Question:
+
+   > #68 question (reviewer found it isn't in the approved change): when an imported file's storage limit is higher than the phone's, the import ends the wait for space, as a higher limit chosen in Settings does. That clears the "Downloads paused" notification and the banners, so the waiting downloads try again with the new limit. Accept it? I'd add one line to design.md's "The settings: one DataStore edit" and keep ADR 0013's note from implying the earlier approval covered it. Options: "Yes, accept (Recommended)" / "No, leave the wait as it is".
+
+   Answer:
+
+   > #68: "Yes, accept (Recommended)". It was answered by the coordinating session under the maintainer's delegation of December 1, 2026, on December 8, 2026, by cross-session message. Users see this, so also put it in the data-export spec as a scenario, not only in design.md. For example: WHEN the app's downloads wait for space at a 10 GB limit and the user imports a file whose limit is 20 GB, THEN the wait ends, "Downloads paused" and the banners go, and the waiting downloads try again. That spec addition is approved with this answer. A lower or equal limit leaves the wait as it is. Add a test for the raise case, and keep ADR 0013's note honest about when this was approved.
+
 The onboarding follow-up of answer 6 is filed as [#334](https://github.com/dewfallapp/dewfall/issues/334), milestone "After release".

@@ -98,6 +98,17 @@ Importing SHALL add what the file holds to the phone's data and SHALL remove not
 - **WHEN** the phone's limit is 10 GB and the file's is 50 GB
 - **THEN** after the import Settings shows 50 GB
 
+### Requirement: A higher limit from a file ends the wait for space
+When the file's storage limit is higher than the phone's, the import SHALL end the wait for space, as a higher limit chosen in Settings does. A lower or equal limit SHALL leave the wait as it is.
+
+#### Scenario: A higher limit ends the wait for space
+- **WHEN** the app's downloads wait for space at a 10 GB limit and the user imports a file whose limit is 20 GB
+- **THEN** the wait ends, "Downloads paused" and the banners go, and the waiting downloads try again
+
+#### Scenario: A lower or equal limit leaves the wait
+- **WHEN** the app's downloads wait for space at a 20 GB limit and the user imports a file whose limit is 20 GB or 10 GB
+- **THEN** the wait goes on as it was
+
 ### Requirement: The import merges what both hold
 For a video with a watch state on the phone and in the file, the import SHALL keep the one whose last change is later, and the phone's on a tie. For a video kept on both, it SHALL keep the earlier time of keeping. The list of videos that had a download SHALL gain the file's.
 
