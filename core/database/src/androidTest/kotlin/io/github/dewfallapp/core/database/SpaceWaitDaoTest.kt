@@ -123,6 +123,34 @@ class SpaceWaitDaoTest {
     }
 
     @Test
+    fun aWaitingRowThatTheUserTakesLeavesTheOthersWaiting() = runTest {
+        queueForApp(1, 2, 3)
+        meetLimit(3, bytes = 100)
+
+        assertTrue(downloads.request(waiting(videoId(2), WEDNESDAY)))
+
+        assertFalse(downloads.row(videoId(2))!!.byApp)
+        assertEquals(SpaceWaitRow(exists = true, holds = true, notified = false, 2), wait())
+        // Its new bytes, as the user's, take room rather than show that room came back.
+        queue.claimNext(WEDNESDAY)
+        queue.setProgress(videoId(2), 500, WEDNESDAY)
+        assertTrue(wait().holds)
+    }
+
+    @Test
+    fun theLastWaitingRowThatTheUserTakesStopsTheWait() = runTest {
+        queueForApp(1)
+        meetLimit(1, bytes = 100)
+        assertTrue(wait().holds)
+
+        assertTrue(downloads.request(waiting(videoId(1), WEDNESDAY)))
+
+        assertEquals(SpaceWaitRow(exists = true, holds = false, notified = false, 0), wait())
+        downloads.endSpaceWaitIfOver()
+        assertEquals(SpaceWaitRow(exists = false, holds = false, notified = false, 0), wait())
+    }
+
+    @Test
     fun whatHappensToTheRowThatMetTheLimitLeavesTheOthersWaiting() = runTest {
         queueForApp(1, 2)
         meetLimit(2)

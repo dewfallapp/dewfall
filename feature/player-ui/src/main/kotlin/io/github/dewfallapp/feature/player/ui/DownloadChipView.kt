@@ -19,12 +19,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.github.dewfallapp.core.designsystem.R as DesignR
 import io.github.dewfallapp.core.designsystem.theme.DewfallSpacing
 import io.github.dewfallapp.core.ui.downloadFailedText
+import io.github.dewfallapp.core.ui.downloadNowText
 import io.github.dewfallapp.core.ui.downloadPausedText
 import io.github.dewfallapp.core.ui.downloadText
 import io.github.dewfallapp.core.ui.downloadWaitingForSpaceText
@@ -49,8 +51,10 @@ private const val PERCENT_WHOLE = 100f
  * The video screen's download chip for [chip], after the player spec's "The video screen downloads
  * the video" and the design system's Chip component. "Download", "Paused" and a failure are assist
  * chips that call [onDownload], and "Downloading" one that calls [onPause]. "Waiting to download"
- * and the selected "Downloaded" aren't clickable, so a screen reader announces no action. A screen
- * reader reads the chip's words, and the glyph or ring adds nothing.
+ * of a download that the app queued by itself, and "Waiting for space", are assist chips that call
+ * [onDownload] too, which a screen reader announces as "Download now". "Waiting to download" of the
+ * user's own download and the selected "Downloaded" aren't clickable, so a screen reader announces
+ * no action. A screen reader reads the chip's words, and the glyph or ring adds nothing.
  */
 @Composable
 internal fun DownloadChipView(
@@ -89,20 +93,22 @@ internal fun DownloadChipView(
             )
         }
         is DownloadChip.Downloading -> DownloadingChip(chip.percent, onPause, modifier)
-        DownloadChip.Waiting -> {
-            StaticChip(
-                label = downloadWaitingText(),
-                glyph = DesignR.drawable.ic_schedule,
-                selected = false,
-                modifier = modifier,
+        is DownloadChip.Waiting -> {
+            WaitingChip(
+                downloadWaitingText(),
+                DesignR.drawable.ic_schedule,
+                chip.downloadNow,
+                onDownload,
+                modifier,
             )
         }
         DownloadChip.WaitingForSpace -> {
-            StaticChip(
-                label = downloadWaitingForSpaceText(),
-                glyph = DesignR.drawable.ic_pause_circle,
-                selected = false,
-                modifier = modifier,
+            WaitingChip(
+                downloadWaitingForSpaceText(),
+                DesignR.drawable.ic_pause_circle,
+                downloadNow = true,
+                onDownload,
+                modifier,
             )
         }
         DownloadChip.Downloaded -> {
@@ -113,6 +119,25 @@ internal fun DownloadChipView(
                 modifier = modifier,
             )
         }
+    }
+}
+
+/**
+ * A waiting download's chip: clickable, with "Download now" as its action, when [downloadNow], else
+ * static.
+ */
+@Composable
+private fun WaitingChip(
+    label: String,
+    glyph: Int,
+    downloadNow: Boolean,
+    onDownload: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    if (downloadNow) {
+        DownloadNowChip(label, glyph, onDownload, modifier)
+    } else {
+        StaticChip(label = label, glyph = glyph, selected = false, modifier = modifier)
     }
 }
 
@@ -141,6 +166,29 @@ private fun ActionChip(
         colors =
             AssistChipDefaults.assistChipColors(labelColor = MaterialTheme.colorScheme.onSurface),
         border = BorderStroke(BorderWidth, MaterialTheme.colorScheme.outline),
+    )
+}
+
+/**
+ * A waiting chip of a download that the app queued by itself: its words and [glyph], in primary as
+ * on the other clickable chips, so that it looks clickable beside the static chips. A tap makes it
+ * the user's download, which a screen reader announces as "Download now", the click label that the
+ * chip's own click action takes on.
+ */
+@Composable
+private fun DownloadNowChip(
+    label: String,
+    glyph: Int,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val action = downloadNowText()
+    ActionChip(
+        label,
+        glyph,
+        MaterialTheme.colorScheme.primary,
+        onClick,
+        modifier.semantics { onClick(label = action, action = null) },
     )
 }
 

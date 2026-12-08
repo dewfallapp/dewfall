@@ -36,7 +36,8 @@ private val waitingForSpace: Map<VideoId, DownloadStatus> =
         VideoId("aaaaaaaaaa5") to DownloadStatus.Downloaded(bytes = 100),
     )
 
-private fun waitingRow() = DownloadStatus.Waiting(DownloadProgress(0, null), forSpace = true)
+private fun waitingRow() =
+    DownloadStatus.Waiting(DownloadProgress(0, null), forSpace = true, byApp = true)
 
 private fun videos(spaceWait: SpaceWait): InboxState =
     loaded(PREVIEW_CHANNELS, previewVideos).copy(downloads = waitingForSpace, spaceWait = spaceWait)

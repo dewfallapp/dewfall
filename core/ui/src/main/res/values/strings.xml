@@ -75,6 +75,8 @@
     <string name="core_ui_download_pause">Pause download</string>
     <string name="core_ui_download_go_on">Go on downloading</string>
     <string name="core_ui_download_try_again">Try downloading again</string>
+    <!-- What a screen reader says for the button, or the chip's action, that downloads a video the app queued by itself and that still waits, right away as the user's download. -->
+    <string name="core_ui_download_now">Download now</string>
 
     <!-- The badge in a kept video's meta line, next to the keep glyph. -->
     <string name="core_ui_kept">Kept</string>

@@ -92,10 +92,11 @@ fun DownloadStatusWords(status: DownloadStatus, modifier: Modifier = Modifier) {
 
 /**
  * A row's download control for [status], after the design system's VideoRow, at the end of the meta
- * line: the outlined download button, heard as "Download", "Go on downloading" or "Try downloading
- * again", which calls [onDownload]; the progress ring with the `pause` glyph, heard as "Pause
- * download", which calls [onPause]; or the round check mark, which isn't a button and is heard as
- * "Downloaded". A waiting download has no control. Each control is a focus target of its own, apart
+ * line: the outlined download button, heard as "Download", "Go on downloading", "Try downloading
+ * again", or "Download now" for a waiting download that the app queued by itself, which calls
+ * [onDownload]; the progress ring with the `pause` glyph, heard as "Pause download", which calls
+ * [onPause]; or the round check mark, which isn't a button and is heard as "Downloaded". A waiting
+ * download that the user asked for has no control. Each control is a focus target of its own, apart
  * from the row's text.
  */
 @Composable
@@ -121,7 +122,11 @@ fun DownloadStatusControl(
         }
         is DownloadStatus.Downloading -> PauseRing(status.progress.percent, onPause, modifier)
         is DownloadStatus.Downloaded -> DownloadedMark(modifier)
-        is DownloadStatus.Waiting -> Unit
+        is DownloadStatus.Waiting -> {
+            // The app queued it by itself: a tap makes it the user's, as the background-sync
+            // spec says. The user's own waiting download has nothing to tap.
+            if (status.byApp) DownloadButton(downloadNowText(), onDownload, modifier)
+        }
     }
 }
 

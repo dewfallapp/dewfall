@@ -12,12 +12,17 @@ sealed interface DownloadChip {
     /** "Download". A tap starts the download. */
     data object NotDownloaded : DownloadChip
 
-    /** "Waiting to download". The chip isn't clickable. */
-    data object Waiting : DownloadChip
+    /**
+     * "Waiting to download". When [downloadNow], the app queued the download by itself, and a tap
+     * makes it the user's, as the background-sync spec says, so a screen reader hears "Download
+     * now". Otherwise the user asked for it, and the chip isn't clickable.
+     */
+    data class Waiting(val downloadNow: Boolean) : DownloadChip
 
     /**
-     * "Waiting for space": one of the app's own downloads waits under the storage limit. The chip
-     * isn't clickable.
+     * "Waiting for space": one of the app's own downloads waits under the storage limit. Only the
+     * app's downloads wait for space, so a tap always makes it the user's, as for [Waiting] with
+     * downloadNow.
      */
     data object WaitingForSpace : DownloadChip
 
@@ -39,7 +44,11 @@ fun chipOf(status: DownloadStatus): DownloadChip =
     when (status) {
         DownloadStatus.NotDownloaded -> DownloadChip.NotDownloaded
         is DownloadStatus.Waiting -> {
-            if (status.forSpace) DownloadChip.WaitingForSpace else DownloadChip.Waiting
+            if (status.forSpace) {
+                DownloadChip.WaitingForSpace
+            } else {
+                DownloadChip.Waiting(downloadNow = status.byApp)
+            }
         }
         is DownloadStatus.Downloading -> DownloadChip.Downloading(status.progress.percent)
         is DownloadStatus.Paused -> DownloadChip.Paused(status.progress.percent)

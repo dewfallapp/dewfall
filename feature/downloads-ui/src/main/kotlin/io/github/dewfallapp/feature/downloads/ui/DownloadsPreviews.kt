@@ -154,7 +154,8 @@ private fun read(
  */
 private val waitingForSpace: DownloadsState
     get() {
-        val forSpace = DownloadStatus.Waiting(DownloadProgress(0, null), forSpace = true)
+        val forSpace =
+            DownloadStatus.Waiting(DownloadProgress(0, null), forSpace = true, byApp = true)
         val downloads =
             listOf(
                 download(

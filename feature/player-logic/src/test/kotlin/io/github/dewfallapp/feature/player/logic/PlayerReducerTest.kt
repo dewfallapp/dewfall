@@ -243,7 +243,7 @@ class PlayerReducerTest {
             PlayerState(
                 details = DetailsArea.Shown(PAGE),
                 saved = SavedWatch.Known(watched = true),
-                download = DownloadChip.Waiting,
+                download = DownloadChip.Waiting(downloadNow = false),
             )
 
         val kept = reduce(shown, PlayerIntent.KeptChanged(kept = true))
@@ -261,7 +261,7 @@ class PlayerReducerTest {
                 details = DetailsArea.Shown(PAGE),
                 saved = SavedWatch.Known(watched = false),
                 kept = SavedKeep.Known(kept = true),
-                download = DownloadChip.Waiting,
+                download = DownloadChip.Waiting(downloadNow = false),
             )
 
         assertEquals(
@@ -284,8 +284,9 @@ class PlayerReducerTest {
     fun `the database's answer sets the download chip, and a later one replaces it`() {
         val shown = PlayerState(details = DetailsArea.Shown(PAGE))
 
-        val waiting = reduce(shown, PlayerIntent.DownloadChanged(DownloadChip.Waiting))
-        assertEquals(shown.copy(download = DownloadChip.Waiting), waiting)
+        val waiting =
+            reduce(shown, PlayerIntent.DownloadChanged(DownloadChip.Waiting(downloadNow = false)))
+        assertEquals(shown.copy(download = DownloadChip.Waiting(downloadNow = false)), waiting)
         assertEquals(
             DownloadChip.Downloading(percent = 42),
             reduce(waiting, PlayerIntent.DownloadChanged(DownloadChip.Downloading(42))).download,
@@ -298,7 +299,7 @@ class PlayerReducerTest {
             PlayerState(
                 details = DetailsArea.Shown(PAGE),
                 saved = SavedWatch.Known(watched = true),
-                download = DownloadChip.Waiting,
+                download = DownloadChip.Waiting(downloadNow = false),
             )
 
         assertEquals(state.copy(download = null), reduce(state, PlayerIntent.DownloadUnreadable))

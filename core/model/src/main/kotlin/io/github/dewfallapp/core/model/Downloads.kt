@@ -48,10 +48,19 @@ sealed interface DownloadStatus {
 
     /**
      * The download waits for its turn or for a connection, or, when [forSpace], one of the app's
-     * own waits for space under the storage limit. See the downloads spec.
+     * own waits for space under the storage limit. [byApp] says that the app queued it by itself,
+     * so a tap on its "Download now" makes it the user's, as the background-sync spec says. Only
+     * the app's downloads wait for space, so [forSpace] needs [byApp]. See the downloads spec.
      */
-    data class Waiting(val progress: DownloadProgress, val forSpace: Boolean = false) :
-        DownloadStatus
+    data class Waiting(
+        val progress: DownloadProgress,
+        val forSpace: Boolean = false,
+        val byApp: Boolean = false,
+    ) : DownloadStatus {
+        init {
+            require(!forSpace || byApp) { "Only the app's downloads wait for space" }
+        }
+    }
 
     /** The download runs. */
     data class Downloading(val progress: DownloadProgress) : DownloadStatus
