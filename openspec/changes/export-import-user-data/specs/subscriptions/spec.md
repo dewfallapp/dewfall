@@ -21,4 +21,4 @@ The subscriptions, the saved videos, the watch state and the ID and name of the 
 
 #### Scenario: Exporting
 - **WHEN** the user exports their data to a file
-- **THEN** the file holds the subscriptions and the watch state, but none of the saved videos and not the channel where the app's own check stopped
+- **THEN** the file holds every subscription and the watch state, but none of the saved videos, and nothing says where the app's own check stopped

@@ -110,4 +110,16 @@ The maintainer plan check of December 8, 2026 found these, which the approved co
 
    > #68: (a) "Keep the cleanup rule (Recommended)". It was answered by the coordinating session under the maintainer's delegation of December 1, 2026, on December 8, 2026, by cross-session message. Reword the scenario and add "An imported mark older than the download" as you proposed. That spec change is approved with this answer. Keeping a download is the safe side, because nothing is deleted by surprise. #330, which deletes a re-downloaded watched video after the user watches it again, already tracks the related case, so link it from the new scenario's design note. Add a test that an imported older mark leaves the download in place.
 
+12. Asked on December 8, 2026, after CodeRabbit's review of the first pull request, in a cross-session message. Answered by the coordinating session under the maintainer's delegation of December 1, 2026, the same day, in a cross-session message. It approves the data-export spec's line on the file's settings during cleanup and the scenario of a failed save after the settings.
+
+   Question:
+
+   > #68 question (PR #338, CodeRabbit finding at FileUserDataRepository.kt:211): today an import saves the watched marks first and the file's settings second. "Right away" cleanup reacts to the marks and reads the cleanup setting at that moment. So if the phone says "Right away" and the file says "Never", a timing window can delete a download under the phone's old setting, and that can't be undone. Proposed rule: the import writes the file's settings first, then merges the data, so cleanup of imported marks always follows the file's settings. A failed settings write changes nothing. A failed merge after it leaves the new settings with "Couldn't import everything. Try again." A higher limit still ends the wait for space. Add to the data-export spec's "Cleanup after an import" requirement: "Cleanup SHALL use the file's settings, which the import saves before the data." Options: "Yes, settings first (Recommended)" / "Phone's settings until the import ends". The other findings need no answer: (2) a failed wait-end after a raised limit is logged, as Settings' own limit change does, so I reply and propose it as a follow-up for both paths; (3) the export now fails, "Couldn't save the file", instead of writing a file over the 32 MiB that the reader refuses, as ADR 0014 will say; (4) a wording fix in the subscriptions delta.
+
+   Answer:
+
+   > #68: "Yes, settings first (Recommended)". It was answered by the coordinating session under the maintainer's delegation of December 1, 2026, on December 8, 2026, by cross-session message. The data-export spec line "Cleanup SHALL use the file's settings, which the import saves before the data." is approved with it.
+   > Add a scenario for a failed merge after the settings were saved: the new settings stay, and the message is "Couldn't import everything. Try again." Also add a test that, with the phone on "Right away" and the file on "Never", an imported watched mark deletes nothing.
+   > For (2), draft the follow-up issue in the notes folder, covering both paths, Settings and import, and I'll file it. (3) and (4) are fine.
+
 The onboarding follow-up of answer 6 is filed as [#334](https://github.com/dewfallapp/dewfall/issues/334), milestone "After release".

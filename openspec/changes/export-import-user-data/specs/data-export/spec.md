@@ -125,7 +125,7 @@ For a video with a watch state on the phone and in the file, the import SHALL ke
 - **THEN** after the import the video is kept since November 20
 
 ### Requirement: Imported data acts like data made on the phone
-After an import, the app SHALL treat the imported subscriptions, watch states, Keep marks and list of videos that had a download as if the user had made them on this phone. The inbox SHALL show an imported channel's videos once a check saves them, and cleanup SHALL count imported watched marks, by their own times, and skip imported kept videos.
+After an import, the app SHALL treat the imported subscriptions, watch states, Keep marks and list of videos that had a download as if the user had made them on this phone. The inbox SHALL show an imported channel's videos once a check saves them, and cleanup SHALL count imported watched marks, by their own times, and skip imported kept videos. Cleanup SHALL use the file's settings, which the import saves before the data.
 
 #### Scenario: The inbox after an import
 - **WHEN** the user imports channels on a new phone, then pulls to refresh the inbox
@@ -138,6 +138,10 @@ After an import, the app SHALL treat the imported subscriptions, watch states, K
 #### Scenario: An imported mark older than the download
 - **WHEN** the file marks a video watched before this phone asked for its download
 - **THEN** the download stays, as "A watched video downloaded again stays" in the cleanup spec says
+
+#### Scenario: Cleanup follows the file's settings
+- **WHEN** a video is downloaded on the phone, "Right away" is chosen, and the user imports a file whose setting is "Never" and that marks the video watched after the download was asked for
+- **THEN** the download stays, because the file's "Never" is saved before the mark
 
 #### Scenario: A video that had a download
 - **WHEN** the file lists a video that had a download, and the inbox on the new phone shows it
@@ -159,7 +163,7 @@ When the picked file can't be opened or read, is larger than 32 MiB, has a list 
 - **THEN** the app stops reading it, nothing changes, and the screen says "Couldn't read this file. Pick a file that Dewfall exported."
 
 ### Requirement: A failed write is told
-When the export file can't be written, the screen SHALL say "Couldn't save the file. Try again.", and the phone's data SHALL stay as it was. When the import can't save the file's data, the screen SHALL say "Couldn't import everything. Try again.". The phone's database SHALL take all of the file's rows or none of them, and importing the same file again SHALL be safe.
+When the export file can't be written, the screen SHALL say "Couldn't save the file. Try again.", and the phone's data SHALL stay as it was. When the import can't save the file's settings or data, the screen SHALL say "Couldn't import everything. Try again.". The import SHALL save the settings before the data, the database SHALL take all of the file's rows or none, and importing the same file again SHALL be safe.
 
 #### Scenario: A full drive
 - **WHEN** the user exports to a cloud drive app that fails to take the file
@@ -168,6 +172,14 @@ When the export file can't be written, the screen SHALL say "Couldn't save the f
 #### Scenario: The phone's storage is full
 - **WHEN** the user imports and the phone can't save the rows
 - **THEN** no row of the file is added, and the screen says "Couldn't import everything. Try again."
+
+#### Scenario: Settings that can't be saved
+- **WHEN** the user imports a file and the phone can't save its settings
+- **THEN** nothing changes, and the screen says "Couldn't import everything. Try again."
+
+#### Scenario: A failed save after the settings
+- **WHEN** the user imports a file whose limit is 20 GB, the phone's limit is 10 GB, and the phone saves the settings but can't save the rows
+- **THEN** Settings shows 20 GB, no row of the file is added, and the screen says "Couldn't import everything. Try again."
 
 ### Requirement: Export and import run one at a time
 While an export or an import runs, "Export data" and "Import data" SHALL NOT start another. An export or import that started SHALL finish even when the user leaves Settings, and its message SHALL show if Settings shows again before it is shown.

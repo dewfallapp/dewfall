@@ -137,6 +137,8 @@ private class FakeUserDataDao(
     private val rows: UserDataRows = ROWS,
     private val failure: Throwable? = null,
     private val gate: CompletableDeferred<Unit>? = null,
+    /** Runs as the merge starts, so a test can see what was already saved. */
+    private val onMerge: suspend () -> Unit = {},
 ) : UserDataDao() {
     val merged = mutableListOf<UserDataRows>()
 
@@ -147,6 +149,7 @@ private class FakeUserDataDao(
     }
 
     override suspend fun merge(rows: UserDataRows) {
+        onMerge()
         gate?.await()
         failure?.let { throw it }
         merged += rows
@@ -632,7 +635,25 @@ class FileUserDataRepositoryTest {
     }
 
     @Test
-    fun `an import whose merge fails leaves the settings`() = runTest {
+    fun `an import saves the file's settings before its watched marks`() = runTest {
+        // The phone deletes watched videos right away, and the file never does. Cleanup reacts to
+        // the merged marks, so it must already read the file's choice then, or it could delete a
+        // download that the file's setting keeps.
+        val store = MemoryStore()
+        store.updateData { mutablePreferencesOf(DELETE_WATCHED to "right_away") }
+        var atMerge: String? = null
+        val dao = FakeUserDataDao(onMerge = { atMerge = store.data.first()[DELETE_WATCHED] })
+        val repository = repository(dao = dao, store = store)
+        val never = FILE_SETTINGS.copy(deleteWatched = WatchedCleanup.NEVER)
+
+        assertEquals(ImportResult.IMPORTED, repository.import(FilePendingImport(fileData(never))))
+
+        assertEquals("never", atMerge)
+        assertEquals(1, dao.merged.size)
+    }
+
+    @Test
+    fun `an import whose merge fails keeps the file's settings`() = runTest {
         val store = fileStore(backgroundScope)
         val downloadDao = FakeDownloadDao()
         val repository =
@@ -647,13 +668,17 @@ class FileUserDataRepositoryTest {
             repository.import(FilePendingImport(fileData(FILE_SETTINGS))),
         )
 
-        assertEquals(emptyPreferences(), store.data.first())
-        assertEquals(emptyList(), downloadDao.calls)
+        val settings = store.data.first()
+        assertEquals(20, settings[STORAGE_LIMIT_GB])
+        assertEquals("after_a_week", settings[DELETE_WATCHED])
+        assertEquals(true, settings[CLEAR_UNWATCHED])
+        // 20 GB is higher than the default 10 GB, so the wait for space still ends.
+        assertEquals(listOf("endSpaceWait"), downloadDao.calls)
         assertEquals(listOf("Dewfall.UserData Import couldn't save the data"), lines)
     }
 
     @Test
-    fun `an import whose settings write fails fails after the merge`() = runTest {
+    fun `an import whose settings write fails changes nothing`() = runTest {
         val dao = FakeUserDataDao()
         val downloadDao = FakeDownloadDao()
         val repository =
@@ -664,7 +689,7 @@ class FileUserDataRepositoryTest {
             repository.import(FilePendingImport(fileData(FILE_SETTINGS))),
         )
 
-        assertEquals(1, dao.merged.size)
+        assertEquals(emptyList(), dao.merged)
         assertEquals(emptyList(), downloadDao.calls)
         assertEquals(listOf("Dewfall.UserData Import couldn't save the settings"), lines)
     }

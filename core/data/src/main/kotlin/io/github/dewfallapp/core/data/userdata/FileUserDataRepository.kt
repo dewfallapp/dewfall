@@ -206,19 +206,26 @@ constructor(
             null
         }
 
-    /** Merges [data] into the database, then writes its settings. */
+    /**
+     * Writes [data]'s settings, then merges its rows into the database. The settings go first, so
+     * cleanup, which reacts to the imported watched marks, reads the file's choice and never the
+     * phone's old one. A failed settings write changes nothing. A failed merge after it keeps the
+     * new settings, and importing again finishes the job, because the merge is idempotent.
+     */
     private suspend fun importNow(data: UserData): ImportResult {
-        val raised = if (merged(data)) writeSettings(data.settings) else null
-        if (raised == null) return ImportResult.FAILED
-        if (raised) endSpaceWait()
-        log.info(
-            "Import merged",
-            LogField.count("channels", data.subscriptions.size),
-            LogField.count("watchStates", data.watchStates.size),
-            LogField.count("kept", data.kept.size),
-            LogField.count("hadDownload", data.hadDownload.size),
-        )
-        return ImportResult.IMPORTED
+        val raised = writeSettings(data.settings)
+        if (raised == true) endSpaceWait()
+        val imported = raised != null && merged(data)
+        if (imported) {
+            log.info(
+                "Import merged",
+                LogField.count("channels", data.subscriptions.size),
+                LogField.count("watchStates", data.watchStates.size),
+                LogField.count("kept", data.kept.size),
+                LogField.count("hadDownload", data.hadDownload.size),
+            )
+        }
+        return if (imported) ImportResult.IMPORTED else ImportResult.FAILED
     }
 
     /**
@@ -260,8 +267,8 @@ constructor(
         }
 
     /**
-     * Ends the wait for space after a higher limit, as StorageLimitRepository's set does. The
-     * import has already succeeded, so a database error is only logged.
+     * Ends the wait for space after a higher limit, as StorageLimitRepository's set does. The limit
+     * is already saved, so a database error is only logged, as there.
      */
     @Suppress("TooGenericExceptionCaught")
     private suspend fun endSpaceWait() {
