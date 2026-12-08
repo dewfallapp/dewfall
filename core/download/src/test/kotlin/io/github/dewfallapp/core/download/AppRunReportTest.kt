@@ -190,11 +190,15 @@ internal class AppRunReportTest : RunnerFixture() {
                     val app = async { runApp() }
                     writing.await()
                     // The app's attempt holds its first range when the user's run asks for the
-                    // lock.
-                    val user = async { runner().run {} }
+                    // lock. The user's run reads the events once it holds the lock, while the app's
+                    // run waits for it: after it ends, the app's run can claim again at once.
+                    val user = async {
+                        runner().run(
+                            begin = { atUsersRun += synchronized(events) { events.toList() } },
+                        ) {}
+                    }
                     runState.userRunsWaiting.first { it == 0 }
                     user.await()
-                    atUsersRun += events
                     release.countDown()
                     assertEquals(AppRunOutcome.DONE, app.await())
                 }
