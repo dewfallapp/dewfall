@@ -3,19 +3,70 @@ package io.github.dewfallapp.feature.settings.logic
 import io.github.dewfallapp.core.model.CleanupSettings
 import io.github.dewfallapp.core.model.StorageLimit
 import io.github.dewfallapp.core.model.WatchedCleanup
+import io.github.dewfallapp.core.mvi.MviEffect
 import io.github.dewfallapp.core.mvi.MviIntent
 import io.github.dewfallapp.core.mvi.MviState
+import java.time.LocalDate
+import java.util.Locale
 
 /**
  * The Settings screen's state: the storage [limit], null until it is read, whether the storage
- * limit's dialog shows, [choosing], and the [cleanup] settings, null until they are read. See the
- * settings spec in openspec/.
+ * limit's dialog shows, [choosing], the [cleanup] settings, null until they are read, whether an
+ * export or an import runs, [dataBusy], which disables the "Your data" rows, and the counts of a
+ * read file while the "Import data?" dialog asks, [confirm]. See the settings and data-export specs
+ * in openspec/.
  */
 data class SettingsState(
     val limit: StorageLimit? = null,
     val choosing: Boolean = false,
     val cleanup: CleanupSettings? = null,
+    val dataBusy: Boolean = false,
+    val confirm: ImportCounts? = null,
 ) : MviState
+
+/** What a read file holds, for the "Import data?" dialog. */
+data class ImportCounts(val channels: Int, val videos: Int, val kept: Int)
+
+/** How an export or an import ended, as the screen's message says it. */
+enum class DataMessage {
+    /** "Data exported." */
+    EXPORTED,
+
+    /** "Couldn't save the file. Try again." */
+    EXPORT_FAILED,
+
+    /** "Data imported." */
+    IMPORTED,
+
+    /** "Couldn't import everything. Try again." */
+    IMPORT_FAILED,
+
+    /** "Couldn't read this file. Pick a file that Dewfall exported." */
+    NOT_READABLE,
+
+    /** "This file is from a newer version of Dewfall. Update Dewfall to import it." */
+    NEWER,
+}
+
+/** The Settings screen's one-time effects. */
+sealed interface SettingsEffect : MviEffect {
+    /** Shows [message] in the screen's snackbar. */
+    data class ShowData(val message: DataMessage) : SettingsEffect
+}
+
+/**
+ * The name the export's picker suggests for a file exported on [date], the phone's local date, such
+ * as dewfall-data-2026-12-08.json.
+ */
+fun exportFileName(date: LocalDate): String =
+    // Locale.ROOT keeps the digits ASCII, whatever the phone's language.
+    String.format(
+        Locale.ROOT,
+        "dewfall-data-%04d-%02d-%02d.json",
+        date.year,
+        date.monthValue,
+        date.dayOfMonth,
+    )
 
 /** What happens on the Settings screen. */
 sealed interface SettingsIntent : MviIntent {
@@ -39,4 +90,22 @@ sealed interface SettingsIntent : MviIntent {
 
     /** The user turned clearing unwatched downloads [on] or off. The ViewModel saves it. */
     data class SetClearUnwatched(val on: Boolean) : SettingsIntent
+
+    /** The user picked [file], a content URI as text, to export to. The ViewModel writes it. */
+    data class ExportTo(val file: String) : SettingsIntent
+
+    /** The user picked [file], a content URI as text, to import. The ViewModel reads it. */
+    data class ImportFrom(val file: String) : SettingsIntent
+
+    /** The picked file holds [counts], so the "Import data?" dialog asks. */
+    data class ImportAsked(val counts: ImportCounts) : SettingsIntent
+
+    /** The user tapped "Import" in the dialog. The ViewModel imports the read file. */
+    data object ConfirmImport : SettingsIntent
+
+    /** The user tapped "Cancel", made the back gesture or tapped outside the dialog. */
+    data object CancelImport : SettingsIntent
+
+    /** An export, a read or an import ended, as [message] says. */
+    data class DataEnded(val message: DataMessage) : SettingsIntent
 }

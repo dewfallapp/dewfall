@@ -21,4 +21,33 @@
     <string name="settings_cleanup_never">Never</string>
     <string name="settings_cleanup_unwatched_title">Clear unwatched videos after two weeks</string>
     <string name="settings_cleanup_unwatched_text">Removes downloads you haven\'t opened in 14 days.</string>
+    <!-- The "Your data" card. See the data-export spec in openspec/. -->
+    <string name="settings_data">Your data</string>
+    <string name="settings_data_export_title">Export data</string>
+    <string name="settings_data_export_text">Save Dewfall\'s data to a file.</string>
+    <string name="settings_data_import_title">Import data</string>
+    <string name="settings_data_import_text">Restore from an exported file.</string>
+    <string name="settings_data_confirm_title">Import data?</string>
+    <!-- The dialog's text. %1$s, %2$s and %3$s are the three counts below, such as "42 channels". -->
+    <string name="settings_data_confirm_text">This file has %1$s, %2$s and %3$s. Dewfall adds them to what this phone has and removes nothing. The file\'s settings replace this phone\'s.</string>
+    <plurals name="settings_data_confirm_channels">
+        <item quantity="one">%d channel</item>
+        <item quantity="other">%d channels</item>
+    </plurals>
+    <plurals name="settings_data_confirm_videos">
+        <item quantity="one">%d video you watched or started</item>
+        <item quantity="other">%d videos you watched or started</item>
+    </plurals>
+    <plurals name="settings_data_confirm_kept">
+        <item quantity="one">%d kept video</item>
+        <item quantity="other">%d kept videos</item>
+    </plurals>
+    <string name="settings_data_confirm_import">Import</string>
+    <string name="settings_data_confirm_cancel">Cancel</string>
+    <string name="settings_data_exported">Data exported.</string>
+    <string name="settings_data_export_failed">Couldn\'t save the file. Try again.</string>
+    <string name="settings_data_imported">Data imported.</string>
+    <string name="settings_data_import_failed">Couldn\'t import everything. Try again.</string>
+    <string name="settings_data_not_readable">Couldn\'t read this file. Pick a file that Dewfall exported.</string>
+    <string name="settings_data_newer">This file is from a newer version of Dewfall. Update Dewfall to import it.</string>
 </resources>
