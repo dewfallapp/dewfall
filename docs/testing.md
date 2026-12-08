@@ -554,7 +554,7 @@ Record the sets again:
 
 ## Emulator tests
 
-Emulator tests are the [slow tests](#slow-tests). They run the app on an emulator or a phone, and live in app/src/androidTest/. Today there are twenty-nine: SearchThenPlayTest (#46), TryAgainOfflineTest (#212), VideoScreenBackgroundTest (#211), FullscreenClearOfBarsTest (#218), ChannelSubscribeTest (#47), ResumeTest (#50), ChannelInitialTest (#213), SearchChannelTest (#222), ListEndAfterVideoTest (#241), InboxFromChannelTest (#49), ChannelsNavigationTest (#115), NavigationBarLargeFontTest (#115), TakeoutImportTest (#51), InboxCheckTest (#52), ImageLoaderTest (#176), DownloadTest (#54), DownloadButtonsTest (#54), WaitingChipTest (#268), DownloadNowTest (#67), DownloadsScreenTest (#55), PlayFromFilesTest (#56), DownloadThenPlayOfflineTest (#58), OnboardingTest (#66), SavedThumbnailTest (#256), ChannelPictureTest (#297), SettingsTest (#63), BatterySettingTest (#296), RightAwayDownloadsTest (#64) and ScreenIntentsTest (#310). Onboarding has ended in every test but OnboardingTest, through TestSettingsModule. So the app opens on the inbox, and every test that searches first taps the inbox's search button through `openSearchFromInbox` in OpenSearch.kt, which finds it by its content description, "Search YouTube". ChannelInitialTest, ChannelPictureTest and ScreenIntentsTest are the ones that start no screen. ChannelInitialTest calls a function of the app in the app's process, on the device's own Android. The database's DAO tests run on an emulator too, from core/database/src/androidTest/, as [Database tests](#database-tests) explains.
+Emulator tests are the [slow tests](#slow-tests). They run the app on an emulator or a phone, and live in app/src/androidTest/. Today there are thirty: SearchThenPlayTest (#46), TryAgainOfflineTest (#212), VideoScreenBackgroundTest (#211), FullscreenClearOfBarsTest (#218), ChannelSubscribeTest (#47), ResumeTest (#50), ChannelInitialTest (#213), SearchChannelTest (#222), ListEndAfterVideoTest (#241), InboxFromChannelTest (#49), ChannelsNavigationTest (#115), NavigationBarLargeFontTest (#115), TakeoutImportTest (#51), InboxCheckTest (#52), ImageLoaderTest (#176), DownloadTest (#54), DownloadButtonsTest (#54), WaitingChipTest (#268), DownloadNowTest (#67), DownloadsScreenTest (#55), PlayFromFilesTest (#56), DownloadThenPlayOfflineTest (#58), OnboardingTest (#66), SavedThumbnailTest (#256), ChannelPictureTest (#297), SettingsTest (#63), BatterySettingTest (#296), RightAwayDownloadsTest (#64), ScreenIntentsTest (#310) and ExportImportTest (#68). Onboarding has ended in every test but OnboardingTest, through TestSettingsModule. So the app opens on the inbox, and every test that searches first taps the inbox's search button through `openSearchFromInbox` in OpenSearch.kt, which finds it by its content description, "Search YouTube". ChannelInitialTest, ChannelPictureTest and ScreenIntentsTest are the ones that start no screen. ChannelInitialTest calls a function of the app in the app's process, on the device's own Android. The database's DAO tests run on an emulator too, from core/database/src/androidTest/, as [Database tests](#database-tests) explains.
 
 ### What search then play checks
 
@@ -664,6 +664,12 @@ TakeoutImportTest starts on the empty inbox, taps "Import from Google Takeout", 
 Its second test taps "Channels" in the navigation bar, finds the Channels screen's own "No channels yet" line, taps its "Import from Google Takeout", checks that the import screen shows without the navigation bar, taps the back arrow, and checks that the Channels screen shows again with "Channels" selected.
 
 - **What it leaves out.** The real picker, a content:// link from another app, and a .zip file. The reader's tests in `:core:takeout` cover the .zip, and the hand checks in [The Takeout import](#the-takeout-import) cover the picker.
+
+### What export and import check
+
+ExportImportTest subscribes to two made-up channels and sets a storage limit of 20 GB through the repositories, opens Settings and taps "Export data". Espresso-Intents answers the picker's ACTION_CREATE_DOCUMENT and, later, ACTION_OPEN_DOCUMENT with a file:// link to one file in the app's cache folder, so no other app opens. The test waits for "Data exported.", checks that the picker was offered a name that starts with "dewfall-data-", and that the file holds both channels' IDs. Then it unsubscribes both and sets the default limit, as on a cleared app, taps "Import data", waits for "Import data?", checks the dialog's text with "2 channels", no videos and no kept videos, and taps "Import". It waits for "Data imported." and checks through the repositories that both channels and the 20 GB limit are back. It deletes the file before and after. The export and import never call the YouTube layer, and TestDatabaseModule's database and TestSettingsModule's store are new for every test.
+
+- **What it leaves out.** The real pickers, a content:// link from another app, watch states, Keep marks, and the files that can't be read. FileUserDataRepositoryTest and ExportFileTest cover those on the JVM, UserDataDaoTest covers the merge on an emulator, and the hand checks in [The export and import](#the-export-and-import) cover the pickers.
 
 ### What download checks
 
@@ -1319,6 +1325,21 @@ ReaderTakeoutImportRepositoryTest in `:core:data` uses a fake DocumentOpener and
 To check the reader against a real export, keep the file outside the repository, write a JVM test that reads its path from a system property and asserts only counts, run it with `--no-build-cache --no-configuration-cache`, then delete the test and the module's build output. Report counts only, and only in the hand-off, never in the repository.
 
 **By hand.** On one emulator, push a made-up .csv file and a made-up .zip file to Downloads with `adb push <file> /sdcard/Download/`, open the import from the empty inbox and from the empty Channels screen, pick each, and check the report, Back and Done, in light, dark and the largest font. Pick a file that isn't from Takeout and see "This file holds no channels". To check leaving while reading, push a made-up .zip of about 200 MiB, such as one large stored entry of zeros next to a subscriptions table, pick it, and leave while the screen says "Reading the file", once with the back arrow and once with the back gesture. The inbox must still say "No channels yet".
+
+## The export and import
+
+ExportFileTest in `:core:exportfile` writes and reads the export file on the JVM: each field, the version, the size cap, a damaged file and a newer one. FileUserDataRepositoryTest in `:core:data` uses fake DAOs, a fake DocumentCreator and DocumentOpener and an in-memory settings store, and checks each result, that an export and an import go on when their caller is cancelled while a read stops, that the import saves the settings before the data, that a higher imported limit ends the wait for space, and that nothing logged holds a made-up ID or a file link. UserDataDaoTest checks the merge rules on an emulator. SettingsReducerTest and SettingsViewModelTest cover the card, the dialog and the messages, and ExportImportTest exports and imports a file end to end, as [What export and import check](#what-export-and-import-check) describes. Every channel and video in these tests is made up. Never put a real export file, or an ID or name from one, in a test, a commit or a report, because it holds someone's channels and history.
+
+**By hand.** On one emulator, on Android 10 and Android 17, check each of these, in light, dark and the largest font:
+
+- Export to the Downloads folder, and export again over the file that is there.
+- Cancel each picker, and see that nothing changes and no message shows.
+- Import into a cleared app, and into one that has data, and check the dialog's counts against the file.
+- Turn the phone with the dialog open, and leave Settings while an import runs.
+- Pick a photo, a file cut short, and a file whose version was raised by hand, and see "Couldn't read this file" or "This file is from a newer version".
+- Turn airplane mode on, and see that the export and import still work.
+- With "Right away" chosen, import a file that marks a downloaded video watched after its download, and see that cleanup deletes the download. Then, with "Right away" chosen again and another download, import a file set to "Never" that marks it watched the same way, and see that the download stays.
+- With TalkBack, or the layout inspector's semantics, check that each row reads as one item that can be activated, and that the messages are announced.
 
 ## Database tests
 
