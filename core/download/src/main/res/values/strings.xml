@@ -7,6 +7,13 @@
     <!-- How far the download is, such as "42%". -->
     <string name="download_notification_percent">%1$d%%</string>
 
+    <!-- The notification while the app's own downloads run at night. It never names a video. -->
+    <string name="progress_notification_title">Downloading new videos</string>
+    <!-- %1$d is the place of the video that downloads in the night's run, %2$d how many videos the run has, and %3$d how far the video is, such as "Video 3 of 6, 45%". It never names a video. -->
+    <string name="progress_notification_place_percent">Video %1$d of %2$d, %3$d%%</string>
+    <!-- As above, while the video's size isn't known yet, such as "Video 3 of 6". -->
+    <string name="progress_notification_place">Video %1$d of %2$d</string>
+
     <!-- The notification while the app's own downloads wait for space. It never names a video. -->
     <string name="space_wait_title">Downloads paused</string>
     <!-- %1$d is how many of the app's own downloads wait, at least 1, and %2$d the storage limit in GB, such as 10. -->

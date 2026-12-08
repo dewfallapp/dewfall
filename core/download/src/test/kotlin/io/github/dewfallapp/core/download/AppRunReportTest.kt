@@ -1,6 +1,9 @@
 package io.github.dewfallapp.core.download
 
 import io.github.dewfallapp.core.data.download.QueueState
+import io.github.dewfallapp.core.logging.LogLevel
+import io.github.dewfallapp.core.logging.LogWriter
+import io.github.dewfallapp.core.logging.Logger
 import io.github.dewfallapp.core.model.VideoId
 import io.github.dewfallapp.core.model.YouTubeError
 import io.github.dewfallapp.core.model.YouTubeResult
@@ -11,6 +14,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TestTimeSource
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -201,6 +205,29 @@ internal class AppRunReportTest : RunnerFixture() {
 
         assertEquals(listOf("next 1/2", "paused"), atUsersRun)
         assertEquals(listOf("next 1/2", "paused", "next 1/2", "next 2/2", "paused"), events)
+    }
+
+    @Test
+    fun `each run of the overnight work gets a new progress notice`() = runTest {
+        val shade = FakeProgressShade()
+        val time = TestTimeSource()
+        // Each read comes a pace after the last post, and finds the notification swiped away.
+        shade.afterPost = { time += 2.seconds }
+        shade.shown = false
+        val factory =
+            OvernightProgressFactory(shade, time, Logger(LogWriter { _, _, _ -> }, LogLevel.DEBUG))
+        val downloads = QueueAppDownloads(queue, runner(), factory)
+        appRow(FIRST, published = 2)
+
+        assertEquals(AppRunOutcome.DONE, downloads.run())
+        appRow(SECOND, published = 1)
+        assertEquals(AppRunOutcome.DONE, downloads.run())
+
+        // The first run's notice found the swipe; the second run's posts again.
+        assertEquals(
+            listOf("post 1/1", "cancel", "post 1/1", "cancel"),
+            shade.calls.map { it.substringBeforeLast(' ') },
+        )
     }
 
     /** The video's media holds its first range until [release] counts down, after [writing]. */

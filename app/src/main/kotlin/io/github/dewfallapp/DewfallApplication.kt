@@ -9,6 +9,7 @@ import io.github.dewfallapp.core.download.DownloadWorkerFactory
 import io.github.dewfallapp.core.download.DownloadsAfterStop
 import io.github.dewfallapp.core.download.FIRST_WORK_JOB_ID
 import io.github.dewfallapp.core.download.LAST_WORK_JOB_ID
+import io.github.dewfallapp.core.download.LeftoverProgress
 import io.github.dewfallapp.core.download.OvernightSchedule
 import io.github.dewfallapp.core.download.SpaceWaitNotice
 import javax.inject.Inject
@@ -19,8 +20,10 @@ import javax.inject.Inject
  * factory, and at the process's start it checks whether the user stopped the app while a download
  * ran, so the downloads pause, schedules the overnight work, keeping a schedule that exists, and
  * starts "Right away" cleanup, which acts only while that choice is set, and starts following the
- * wait for space, whose notification any process start may post or take away. See ADR 0005, ADR
- * 0010, ADR 0012 and docs/architecture.md#the-wait-for-space.
+ * wait for space, whose notification any process start may post or take away. First of all, it
+ * takes away a progress notification of the app's own downloads that an ended process left. See ADR
+ * 0005, ADR 0010, ADR 0012, docs/architecture.md#the-wait-for-space and
+ * docs/architecture.md#the-progress-notification.
  */
 @HiltAndroidApp
 class DewfallApplication : Application(), Configuration.Provider {
@@ -29,12 +32,15 @@ class DewfallApplication : Application(), Configuration.Provider {
     @Inject internal lateinit var overnightSchedule: OvernightSchedule
     @Inject internal lateinit var rightAwayCleanup: RightAwayCleanup
     @Inject internal lateinit var spaceWaitNotice: SpaceWaitNotice
+    @Inject internal lateinit var leftoverProgress: LeftoverProgress
 
     override val workManagerConfiguration: Configuration
         get() = downloadWorkConfiguration(workerFactory)
 
     override fun onCreate() {
         super.onCreate()
+        // First, before anything can start a run of the app's downloads, which could post it.
+        leftoverProgress.clear()
         downloadsAfterStop.check()
         overnightSchedule.schedule()
         rightAwayCleanup.start()
