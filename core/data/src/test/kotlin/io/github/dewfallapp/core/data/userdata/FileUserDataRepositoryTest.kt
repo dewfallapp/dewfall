@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.mutablePreferencesOf
 import io.github.dewfallapp.core.data.cleanup.CLEAR_UNWATCHED
+import io.github.dewfallapp.core.data.cleanup.CleanupLock
 import io.github.dewfallapp.core.data.cleanup.DELETE_WATCHED
 import io.github.dewfallapp.core.data.cleanup.FakeCleanupSettings
 import io.github.dewfallapp.core.data.database.FixedClock
@@ -286,12 +287,14 @@ class FileUserDataRepositoryTest {
         store: DataStore<Preferences> = fileStore(backgroundScope),
         opener: DocumentOpener = FakeOpener { null },
         creator: DocumentCreator = FakeCreator(),
+        cleanupLock: CleanupLock = CleanupLock(),
     ) =
         FileUserDataRepository(
             dao = dao,
             downloadDao = downloadDao,
             limits = limits,
             cleanup = cleanup,
+            cleanupLock = cleanupLock,
             store = store,
             opener = opener,
             creator = creator,
@@ -650,6 +653,35 @@ class FileUserDataRepositoryTest {
 
         assertEquals("never", atMerge)
         assertEquals(1, dao.merged.size)
+    }
+
+    @Test
+    fun `a cleanup run started during an import waits until the merge ends`() = runTest {
+        // A run that read the phone's settings before the import's save, and deleted after its
+        // merge, could delete a download that the file's settings keep. The lock orders them.
+        val lock = CleanupLock()
+        val events = mutableListOf<String>()
+        val mergeGate = CompletableDeferred<Unit>()
+        val dao =
+            FakeUserDataDao(
+                onMerge = {
+                    events += "merge started"
+                    mergeGate.await()
+                    events += "merge ended"
+                },
+            )
+        val repository = repository(dao = dao, cleanupLock = lock)
+
+        val import = async { repository.import(FilePendingImport(fileData(FILE_SETTINGS))) }
+        runCurrent()
+        val run = async { lock.withLock { events += "cleanup" } }
+        runCurrent()
+        assertEquals(listOf("merge started"), events)
+
+        mergeGate.complete(Unit)
+        assertEquals(ImportResult.IMPORTED, import.await())
+        run.await()
+        assertEquals(listOf("merge started", "merge ended", "cleanup"), events)
     }
 
     @Test

@@ -4,6 +4,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import io.github.dewfallapp.core.data.cleanup.CLEAR_UNWATCHED
+import io.github.dewfallapp.core.data.cleanup.CleanupLock
 import io.github.dewfallapp.core.data.cleanup.CleanupSettingsRepository
 import io.github.dewfallapp.core.data.cleanup.DELETE_WATCHED
 import io.github.dewfallapp.core.data.cleanup.WATCHED_NAMES
@@ -65,6 +66,7 @@ constructor(
     private val downloadDao: DownloadDao,
     private val limits: StorageLimitRepository,
     private val cleanup: CleanupSettingsRepository,
+    private val cleanupLock: CleanupLock,
     @SettingsStore private val store: DataStore<Preferences>,
     private val opener: DocumentOpener,
     private val creator: DocumentCreator,
@@ -207,15 +209,18 @@ constructor(
         }
 
     /**
-     * Writes [data]'s settings, then merges its rows into the database. The settings go first, so
-     * cleanup, which reacts to the imported watched marks, reads the file's choice and never the
-     * phone's old one. A failed settings write changes nothing. A failed merge after it keeps the
-     * new settings, and importing again finishes the job, because the merge is idempotent.
+     * Writes [data]'s settings, then merges its rows into the database, both under [CleanupLock]. A
+     * cleanup run that read the phone's old settings ends before the lock is taken, and a later run
+     * reads the file's settings, so cleanup of the imported watched marks always follows the file's
+     * choice. A failed settings write changes nothing. A failed merge after it keeps the new
+     * settings, and importing again finishes the job, because the merge is idempotent.
      */
     private suspend fun importNow(data: UserData): ImportResult {
-        val raised = writeSettings(data.settings)
-        if (raised == true) endSpaceWait()
-        val imported = raised != null && merged(data)
+        val imported = cleanupLock.withLock {
+            val raised = writeSettings(data.settings)
+            if (raised == true) endSpaceWait()
+            raised != null && merged(data)
+        }
         if (imported) {
             log.info(
                 "Import merged",

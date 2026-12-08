@@ -58,7 +58,11 @@ class RoomCleanupTest {
         root.deleteRecursively()
     }
 
-    private fun TestScope.cleanup(dao: FakeCleanupDao, now: Instant = NIGHT) =
+    private fun TestScope.cleanup(
+        dao: FakeCleanupDao,
+        now: Instant = NIGHT,
+        lock: CleanupLock = CleanupLock(),
+    ) =
         RoomCleanup(
             settings,
             held,
@@ -67,6 +71,7 @@ class RoomCleanupTest {
             night,
             FixedClock(now),
             { LONDON },
+            lock,
             StandardTestDispatcher(testScheduler),
             logger,
         )
@@ -225,5 +230,34 @@ class RoomCleanupTest {
         first.await()
         second.await()
         assertEquals(2, dao.calls.size)
+    }
+
+    @Test
+    fun `a run waits for an import and reads the settings it saved`() = runTest {
+        // The phone deletes watched videos right away. An import holds the lock while it saves the
+        // file's "Never" and merges its watched marks, so the run waits, then reads "Never". The
+        // phone's "Right away" stays until the import ends, so a run that didn't wait would delete.
+        settings.forCleanup.value = CleanupSettings(WatchedCleanup.RIGHT_AWAY, false)
+        val lock = CleanupLock()
+        val merged = CompletableDeferred<Unit>()
+        val dao = FakeCleanupDao(rows = listOf(finished("aaaaaaaaaaa")))
+        val import = launch {
+            lock.withLock {
+                merged.await()
+                settings.forCleanup.value = CleanupSettings(WatchedCleanup.NEVER, false)
+            }
+        }
+        runCurrent()
+
+        val run = async { cleanup(dao, lock = lock).runRightAway() }
+        runCurrent()
+        assertFalse(run.isCompleted)
+        assertEquals(emptyList(), dao.calls)
+
+        merged.complete(Unit)
+        import.join()
+        assertEquals(0, run.await())
+        assertEquals(emptyList(), dao.calls)
+        assertTrue(File(root, "f-aaaaaaaaaaa").exists())
     }
 }
