@@ -41,6 +41,9 @@ internal class FakeQueue : DownloadQueue, AppDownloadQueue, DownloadFolders {
     private val rows = MutableStateFlow<List<FakeRow>>(emptyList())
     var progressWrites = 0
 
+    /** The videos whose download met the limit and waits for space, in order. */
+    val spaceWaits = mutableListOf<VideoId>()
+
     /** How many times every queued download was paused. */
     var pauses = 0
 
@@ -235,6 +238,11 @@ internal class FakeQueue : DownloadQueue, AppDownloadQueue, DownloadFolders {
         update(videoId, QueueState.DOWNLOADING) {
             it.copy(state = QueueState.WAITING, youtubeTries = youtubeTries)
         }
+
+    override suspend fun waitForSpace(videoId: VideoId, youtubeTries: Int): Boolean {
+        spaceWaits += videoId
+        return backToWaiting(videoId, youtubeTries)
+    }
 
     override suspend fun fail(videoId: VideoId, reason: DownloadFailure, keepBytes: Boolean) =
         update(videoId, QueueState.DOWNLOADING) {

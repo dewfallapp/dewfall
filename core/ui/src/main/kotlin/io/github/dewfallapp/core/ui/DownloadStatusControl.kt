@@ -1,5 +1,6 @@
 package io.github.dewfallapp.core.ui
 
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -46,9 +47,10 @@ private val InnerGlyphSize = 20.dp
 
 /**
  * A row's download words for [status], after the design system's VideoRow: the `schedule` glyph and
- * "Waiting to download", "Downloading, 42%", "Paused, 42%", or the `error` glyph in the error color
- * and the failure. A video that isn't downloaded, or is, has no words. The glyphs sit next to their
- * words, so they add nothing for a screen reader, and the words read with the row's text.
+ * "Waiting to download", the `pause_circle` glyph and "Waiting for space", "Downloading, 42%",
+ * "Paused, 42%", or the `error` glyph in the error color and the failure. A video that isn't
+ * downloaded, or is, has no words. The glyphs sit next to their words, so they add nothing for a
+ * screen reader, and the words read with the row's text.
  */
 @Composable
 fun DownloadStatusWords(status: DownloadStatus, modifier: Modifier = Modifier) {
@@ -61,7 +63,7 @@ fun DownloadStatusWords(status: DownloadStatus, modifier: Modifier = Modifier) {
     ) {
         val glyph =
             when (status) {
-                is DownloadStatus.Waiting -> DesignR.drawable.ic_schedule to colors.onSurfaceVariant
+                is DownloadStatus.Waiting -> waitingGlyph(status) to colors.onSurfaceVariant
                 is DownloadStatus.Failed -> DesignR.drawable.ic_error to colors.error
                 else -> null
             }
@@ -199,3 +201,8 @@ private fun DownloadedMark(modifier: Modifier = Modifier) {
 
 /** A percentage's whole, as a Float for the ring. */
 private const val PERCENT_WHOLE = 100f
+
+/** A waiting row's glyph: pause_circle while it waits for space, else schedule. */
+@DrawableRes
+private fun waitingGlyph(status: DownloadStatus.Waiting): Int =
+    if (status.forSpace) DesignR.drawable.ic_pause_circle else DesignR.drawable.ic_schedule

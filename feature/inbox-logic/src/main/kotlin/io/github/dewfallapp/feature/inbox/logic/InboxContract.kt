@@ -2,6 +2,7 @@ package io.github.dewfallapp.feature.inbox.logic
 
 import io.github.dewfallapp.core.model.ChannelId
 import io.github.dewfallapp.core.model.DownloadStatus
+import io.github.dewfallapp.core.model.SpaceWait
 import io.github.dewfallapp.core.model.Thumbnail
 import io.github.dewfallapp.core.model.UploadsCheck
 import io.github.dewfallapp.core.model.UploadsCheckFailure
@@ -46,12 +47,14 @@ sealed interface InboxContent {
  * The inbox's state. [content] is null until the phone's first answer, for the moment before Room
  * answers, so the screen draws nothing yet. [check] is the app's check for new videos, as the
  * ViewModel last read it. [downloads] is every video's download status, or null while the phone
- * hasn't answered or can't read them, when the rows show no download control.
+ * hasn't answered or can't read them, when the rows show no download control. [spaceWait] is the
+ * app's own downloads' wait for space, or null while none holds, or while it can't be read.
  */
 data class InboxState(
     val content: InboxContent? = null,
     val check: UploadsCheck = UploadsCheck(),
     val downloads: Map<VideoId, DownloadStatus>? = null,
+    val spaceWait: SpaceWait? = null,
 ) : MviState {
     /**
      * The download status that the row of the video with [videoId] shows, or null for none while
@@ -78,6 +81,14 @@ data class InboxState(
      */
     val banner: UploadsCheckFailure?
         get() = if (offersCheck && !check.running) check.failure else null
+
+    /**
+     * The wait for space that the storage banner shows, or null when it shows none: while no wait
+     * holds, when the inbox offers no check, which is in "No channels yet" and when it can't be
+     * read, and while the check's [banner] shows, which comes first.
+     */
+    val storageBanner: SpaceWait?
+        get() = if (offersCheck && banner == null) spaceWait else null
 }
 
 /**
@@ -123,4 +134,10 @@ sealed interface InboxIntent : MviIntent {
      * answer comes back as DownloadsChanged.
      */
     data class PauseDownload(val videoId: VideoId) : InboxIntent
+
+    /**
+     * The phone answered that the app's own downloads wait for space as [spaceWait] says, or don't
+     * when it is null. A read that throws comes as null too, so the inbox works as before.
+     */
+    data class SpaceWaitRead(val spaceWait: SpaceWait?) : InboxIntent
 }

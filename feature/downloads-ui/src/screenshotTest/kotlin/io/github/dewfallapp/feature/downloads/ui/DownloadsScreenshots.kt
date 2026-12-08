@@ -35,6 +35,21 @@ private fun DownloadsDynamicScreenshot() = DownloadsDynamicPreview()
     name = "Dark",
     uiMode = Configuration.UI_MODE_NIGHT_YES or Configuration.UI_MODE_TYPE_NORMAL,
 )
+@Preview(name = "LargeFont", fontScale = 2f, heightDp = 1600)
+@Composable
+private fun WaitingForSpaceScreenshot() = WaitingForSpacePreview()
+
+@PreviewTest
+@Preview(name = "DynamicLight", wallpaper = Wallpapers.BLUE_DOMINATED_EXAMPLE)
+@Composable
+private fun WaitingForSpaceDynamicScreenshot() = WaitingForSpaceDynamicPreview()
+
+@PreviewTest
+@Preview(name = "Light")
+@Preview(
+    name = "Dark",
+    uiMode = Configuration.UI_MODE_NIGHT_YES or Configuration.UI_MODE_TYPE_NORMAL,
+)
 @Preview(name = "LargeFont", fontScale = 2f)
 @Composable
 private fun NoDownloadsScreenshot() = NoDownloadsPreview()

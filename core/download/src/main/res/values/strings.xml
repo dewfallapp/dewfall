@@ -6,4 +6,26 @@
     <string name="download_notification_title">Downloading a video</string>
     <!-- How far the download is, such as "42%". -->
     <string name="download_notification_percent">%1$d%%</string>
+
+    <!-- The notification while the app's own downloads wait for space. It never names a video. -->
+    <string name="space_wait_title">Downloads paused</string>
+    <!-- %1$d is how many of the app's own downloads wait, at least 1, and %2$d the storage limit in GB, such as 10. -->
+    <plurals name="space_wait_at_limit">
+        <item quantity="one">Storage is full at your %2$d GB limit. %1$d new video is waiting for space.</item>
+        <item quantity="other">Storage is full at your %2$d GB limit. %1$d new videos are waiting for space.</item>
+    </plurals>
+    <!-- As above, when the space that downloads take is below the limit, but the next video doesn't fit under it. -->
+    <plurals name="space_wait_near_limit">
+        <item quantity="one">Storage is nearly full at your %2$d GB limit. %1$d new video is waiting for space.</item>
+        <item quantity="other">Storage is nearly full at your %2$d GB limit. %1$d new videos are waiting for space.</item>
+    </plurals>
+    <!-- As above, while the space that downloads take, or the limit, can't be read. %1$d is how many wait. -->
+    <plurals name="space_wait_unreadable">
+        <item quantity="one">Dewfall can\'t check its storage right now. %1$d new video is waiting.</item>
+        <item quantity="other">Dewfall can\'t check its storage right now. %1$d new videos are waiting.</item>
+    </plurals>
+    <!-- The notification's action that opens the Settings screen. -->
+    <string name="space_wait_raise_limit">Raise limit</string>
+    <!-- The notification's action that opens the Downloads screen. -->
+    <string name="space_wait_manage_downloads">Manage downloads</string>
 </resources>

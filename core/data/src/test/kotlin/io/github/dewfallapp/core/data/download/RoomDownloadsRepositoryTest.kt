@@ -1,12 +1,21 @@
 package io.github.dewfallapp.core.data.download
 
 import io.github.dewfallapp.core.data.database.FixedClock
+import io.github.dewfallapp.core.data.storage.READ_RETRY
+import io.github.dewfallapp.core.data.storage.StorageLimitRepository
 import io.github.dewfallapp.core.database.DownloadState
+import io.github.dewfallapp.core.database.SpaceWaitRow
+import io.github.dewfallapp.core.logging.LogLevel
+import io.github.dewfallapp.core.logging.LogWriter
+import io.github.dewfallapp.core.logging.Logger
 import io.github.dewfallapp.core.model.ChannelId
 import io.github.dewfallapp.core.model.DownloadFailure
 import io.github.dewfallapp.core.model.DownloadProgress
 import io.github.dewfallapp.core.model.DownloadStatus
 import io.github.dewfallapp.core.model.PublishedTime
+import io.github.dewfallapp.core.model.SpaceRoom
+import io.github.dewfallapp.core.model.SpaceWait
+import io.github.dewfallapp.core.model.StorageLimit
 import io.github.dewfallapp.core.model.Thumbnail
 import io.github.dewfallapp.core.model.VideoId
 import io.github.dewfallapp.core.model.VideoKind
@@ -19,17 +28,22 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 
@@ -65,7 +79,14 @@ class RoomDownloadsRepositoryTest {
     private val root = Files.createTempDirectory("downloads").toFile()
     private val files = DownloadFiles(root)
 
-    private fun repository(dao: FakeDownloadDao, scope: CoroutineScope) =
+    private val lines = mutableListOf<String>()
+    private val logger = Logger(LogWriter { _, _, text -> lines += text }, LogLevel.DEBUG)
+
+    private fun repository(
+        dao: FakeDownloadDao,
+        scope: CoroutineScope,
+        limits: StorageLimitRepository = Limits(StorageLimit.GB_10),
+    ) =
         RoomDownloadsRepository(
             dao,
             dao,
@@ -75,7 +96,13 @@ class RoomDownloadsRepositoryTest {
             files,
             scope,
             UnconfinedTestDispatcher(),
+            limits,
+            logger,
         )
+
+    /** A wait for space that holds, with [videos] of the app's downloads that wait or run. */
+    private fun holding(videos: Int = 3, notified: Boolean = false) =
+        SpaceWaitRow(exists = true, holds = true, notified = notified, videos = videos)
 
     /** The absolute path of the thumbnail of the download in [folder]. */
     private fun thumbnailPath(folder: String): String = File(root, "$folder/thumbnail").absolutePath
@@ -456,5 +483,207 @@ class RoomDownloadsRepositoryTest {
         folders.value = emptyList()
         runCurrent()
         assertEquals(0L, sums.last())
+    }
+
+    @Test
+    fun `no wait for space while none holds`() = runTest {
+        val dao = FakeDownloadDao(spaceWait = flowOf(holding().copy(holds = false)))
+
+        assertNull(repository(dao, backgroundScope).spaceWait().first())
+    }
+
+    @Test
+    fun `a wait at, over and below the limit says so, with its count`() = runTest {
+        val gb = 1_000_000_000L
+        for ((bytes, room) in
+            listOf(
+                10 * gb to SpaceRoom.AtLimit(StorageLimit.GB_10),
+                11 * gb to SpaceRoom.AtLimit(StorageLimit.GB_10),
+                9 * gb to SpaceRoom.BelowLimit(StorageLimit.GB_10),
+            )) {
+            val dao = FakeDownloadDao(bytesInUse = flowOf(bytes), spaceWait = flowOf(holding(1)))
+
+            assertEquals(SpaceWait(1, room), repository(dao, backgroundScope).spaceWait().first())
+        }
+    }
+
+    @Test
+    fun `a wait with a limit that can't be read is unreadable`() = runTest {
+        val dao = FakeDownloadDao(spaceWait = flowOf(holding()))
+
+        assertEquals(
+            SpaceWait(3, SpaceRoom.Unreadable),
+            repository(dao, backgroundScope, Limits(null)).spaceWait().first(),
+        )
+    }
+
+    @Test
+    fun `a wait whose space read throws is unreadable, and the failure is logged`() = runTest {
+        val dao =
+            FakeDownloadDao(
+                bytesInUse = flow { throw IllegalStateException("Database closed") },
+                spaceWait = flowOf(holding()),
+            )
+
+        assertEquals(
+            SpaceWait(3, SpaceRoom.Unreadable),
+            repository(dao, backgroundScope).spaceWait().first(),
+        )
+        assertTrue(lines.single().startsWith("Space in use unreadable"))
+    }
+
+    @Test
+    fun `each run of failures of the space read is logged once`() = runTest {
+        var reads = 0
+        val dao =
+            FakeDownloadDao(
+                bytesInUse =
+                    flow {
+                        reads++
+                        // The first read fails, the second reads then fails, the third reads on.
+                        if (reads == 1) throw IllegalStateException("Database closed")
+                        emit(1_000L)
+                        if (reads == 2) {
+                            delay(1.seconds)
+                            throw IllegalStateException("Database closed")
+                        }
+                        awaitCancellation()
+                    },
+                spaceWait = flowOf(holding()),
+            )
+        val waits = mutableListOf<SpaceWait?>()
+        backgroundScope.launch { repository(dao, backgroundScope).spaceWait().toList(waits) }
+
+        runCurrent()
+        advanceTimeBy(READ_RETRY * 2 + 2.seconds)
+
+        assertEquals(3, reads)
+        assertEquals(2, lines.count { it.startsWith("Space in use unreadable") })
+        assertEquals(SpaceWait(3, SpaceRoom.BelowLimit(StorageLimit.GB_10)), waits.last())
+    }
+
+    @Test
+    fun `the space is read only while the wait holds`() = runTest {
+        var reads = 0
+        val wait = MutableStateFlow(holding().copy(holds = false))
+        val dao =
+            FakeDownloadDao(
+                bytesInUse =
+                    flow {
+                        reads++
+                        emit(1_000L)
+                    },
+                spaceWait = wait,
+            )
+        val waits = mutableListOf<SpaceWait?>()
+        backgroundScope.launch { repository(dao, backgroundScope).spaceWait().toList(waits) }
+        runCurrent()
+        assertEquals(0, reads)
+
+        wait.value = holding()
+        runCurrent()
+
+        assertEquals(1, reads)
+        assertEquals(SpaceWait(3, SpaceRoom.BelowLimit(StorageLimit.GB_10)), waits.last())
+    }
+
+    @Test
+    fun `the app's waiting rows wait for space while the wait holds, the user's never`() = runTest {
+        val app = row(videoId = "aaaaaaaaaaa").copy(byApp = true)
+        val users = row(videoId = "bbbbbbbbbbb")
+        val running = row(videoId = "ccccccccccc", DownloadState.DOWNLOADING).copy(byApp = true)
+        val rows = listOf(app, users, running)
+        val waiting = DownloadStatus.Waiting(DownloadProgress(0, null))
+        val downloading = DownloadStatus.Downloading(DownloadProgress(0, null))
+
+        for (holds in listOf(true, false)) {
+            val dao = FakeDownloadDao(rows, spaceWait = flowOf(holding().copy(holds = holds)))
+            val repository = repository(dao, backgroundScope)
+
+            val statuses = repository.statuses().first()
+            assertEquals(waiting.copy(forSpace = holds), statuses[VideoId("aaaaaaaaaaa")])
+            assertEquals(waiting, statuses[VideoId("bbbbbbbbbbb")])
+            assertEquals(downloading, statuses[VideoId("ccccccccccc")])
+            assertEquals(
+                listOf(waiting.copy(forSpace = holds), waiting, downloading),
+                repository.downloads().first().map { it.status },
+            )
+            assertEquals(
+                waiting.copy(forSpace = holds),
+                repository.status(VideoId("aaaaaaaaaaa")).first(),
+            )
+        }
+    }
+
+    @Test
+    fun `the rows wait for space with no bytes recorded on any row, as the wait says`() = runTest {
+        // After a cancel of the row that met the limit with no bytes, no row keeps bytes of
+        // the wait, yet it holds.
+        val app = row().copy(byApp = true, spaceWaitBytes = null)
+        val dao = FakeDownloadDao(listOf(app), spaceWait = flowOf(holding(1)))
+
+        assertEquals(
+            DownloadStatus.Waiting(DownloadProgress(0, null), forSpace = true),
+            repository(dao, backgroundScope).status(VideoId(app.videoId)).first(),
+        )
+    }
+}
+
+// UnconfinedTestDispatcher is still marked experimental.
+@OptIn(ExperimentalCoroutinesApi::class)
+class RoomSpaceWaitRecordTest {
+    private val root = Files.createTempDirectory("downloads").toFile()
+    private val logger = Logger(LogWriter { _, _, _ -> }, LogLevel.DEBUG)
+
+    private fun record(dao: FakeDownloadDao, scope: CoroutineScope) =
+        RoomSpaceWaitRecord(
+            RoomDownloadsRepository(
+                dao,
+                dao,
+                object : DownloadScheduler {
+                    override fun start() = Unit
+                },
+                FixedClock(NOW),
+                { "folder-1" },
+                DownloadFiles(root),
+                scope,
+                UnconfinedTestDispatcher(),
+                Limits(StorageLimit.GB_10),
+                logger,
+            ),
+            dao,
+            scope,
+        )
+
+    @Test
+    fun `the state says whether the wait exists, holds and was notified`() = runTest {
+        val gb = 1_000_000_000L
+        val wait = SpaceWait(2, SpaceRoom.AtLimit(StorageLimit.GB_10))
+        for ((row, state) in
+            listOf(
+                SpaceWaitRow(exists = false, holds = false, notified = false, 0) to
+                    SpaceWaitState(exists = false, holds = false, notified = false, wait = null),
+                SpaceWaitRow(exists = true, holds = true, notified = false, 2) to
+                    SpaceWaitState(exists = true, holds = true, notified = false, wait = wait),
+                SpaceWaitRow(exists = true, holds = true, notified = true, 2) to
+                    SpaceWaitState(exists = true, holds = true, notified = true, wait = wait),
+                SpaceWaitRow(exists = true, holds = false, notified = true, 0) to
+                    SpaceWaitState(exists = true, holds = false, notified = true, wait = null),
+            )) {
+            val dao = FakeDownloadDao(bytesInUse = flowOf(10 * gb), spaceWait = flowOf(row))
+
+            assertEquals(state, record(dao, backgroundScope).state().first())
+        }
+    }
+
+    @Test
+    fun `its writes reach the database`() = runTest {
+        val dao = FakeDownloadDao()
+        val record = record(dao, backgroundScope)
+
+        record.markNotified()
+        record.endIfOver()
+
+        assertEquals(listOf("markSpaceWaitNotified", "endSpaceWaitIfOver"), dao.calls)
     }
 }

@@ -11,6 +11,7 @@ import io.github.dewfallapp.core.model.ChannelOverview
 import io.github.dewfallapp.core.model.ChannelUploads
 import io.github.dewfallapp.core.model.Download
 import io.github.dewfallapp.core.model.DownloadStatus
+import io.github.dewfallapp.core.model.SpaceWait
 import io.github.dewfallapp.core.model.SubscribedChannel
 import io.github.dewfallapp.core.model.UploadsCheck
 import io.github.dewfallapp.core.model.VideoId
@@ -90,14 +91,16 @@ internal class FakeChecker : UploadsChecker {
 }
 
 /**
- * A downloads repository that answers from [statuses] and records its writes. A test can make reads
- * or writes throw.
+ * A downloads repository that answers from [statuses] and [spaceWait], and records its writes. A
+ * test can make reads or writes throw, and the read of the wait for space on its own.
  */
 internal class FakeDownloads : DownloadsRepository {
     val statuses = MutableStateFlow<Map<VideoId, DownloadStatus>>(emptyMap())
     val writes = mutableListOf<String>()
     var failReads = false
     var failWrites = false
+    val spaceWait = MutableStateFlow<SpaceWait?>(null)
+    var failSpaceWait = false
 
     override fun statuses(): Flow<Map<VideoId, DownloadStatus>> =
         if (failReads) {
@@ -123,6 +126,13 @@ internal class FakeDownloads : DownloadsRepository {
         writes += "pause ${videoId.value}"
         check(!failWrites) { "The disk is full" }
     }
+
+    override fun spaceWait(): Flow<SpaceWait?> =
+        if (failSpaceWait) {
+            flow { throw IllegalStateException("The database can't be read") }
+        } else {
+            spaceWait
+        }
 
     override fun downloads(): Flow<List<Download>> = error("The inbox doesn't list downloads")
 

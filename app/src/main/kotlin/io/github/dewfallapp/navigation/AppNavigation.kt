@@ -72,12 +72,14 @@ internal class AppNavigation(
     /**
      * Shows [destination], as a tap on the navigation bar does. A tap on the destination that
      * already shows closes the screens opened from it and shows its first screen, and on its first
-     * screen it changes nothing.
+     * screen it changes nothing. With [firstScreen], it closes them whichever destination showed,
+     * as the inbox's storage banner's "Raise limit" and "Manage downloads" do, so the screen that
+     * the button names shows even when another one was open on that destination.
      */
-    fun select(destination: Destination) {
-        if (destination != selected) {
-            selected = destination
-        } else {
+    fun select(destination: Destination, firstScreen: Boolean = false) {
+        val reselected = destination == selected
+        selected = destination
+        if (reselected || firstScreen) {
             val stack = current
             while (stack.size > 1) {
                 stack.removeAt(stack.lastIndex)

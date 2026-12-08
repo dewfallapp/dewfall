@@ -84,5 +84,9 @@ internal class FakeCleanupDao(
 
     override suspend fun deleteDownloaded(videoIds: List<String>) = error("Not used")
 
+    override suspend fun deleteSpaceWait() = error("Not used")
+
+    override suspend fun clearSpaceWaitBytes() = error("Not used")
+
     override fun watchedFinishedIds(): Flow<List<String>> = watchedFinished
 }

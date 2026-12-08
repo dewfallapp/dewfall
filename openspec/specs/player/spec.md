@@ -912,6 +912,7 @@ Once the details show, YouTube's or the ones saved with the video's download, un
 
 - Not downloaded: "Download", with the `download` glyph. A tap starts the download.
 - Waiting: "Waiting to download", with the `schedule` glyph. The chip isn't clickable, and a screen reader announces no action, as the inbox's waiting row has no control, after the design system's Queued state.
+- Waiting for space: a download that the app queued by itself and that waits while the app's own downloads wait for space, as the downloads spec says: "Waiting for space", with the `pause_circle` glyph. The chip isn't clickable, and a screen reader announces no action.
 - Downloading: "Downloading, 42%", with a small progress ring, or "Downloading" while the size is unknown. A tap pauses it.
 - Paused: "Paused, 42%", with the `download` glyph. A tap goes on.
 - Failed: "Download failed", or "Not enough space on this phone", with the `error` glyph in the error color. A tap tries again.
@@ -938,6 +939,10 @@ A screen reader SHALL read the chip's words, and the glyph or ring SHALL add not
 #### Scenario: Large font
 - **WHEN** the font size is at its largest
 - **THEN** the chip's words show in full, wrapping if they need to, and the chips wrap onto a new line
+
+#### Scenario: Waiting for space
+- **WHEN** the app's own downloads wait for space, and the user opens one of the app's waiting videos
+- **THEN** the chip says "Waiting for space" with the `pause_circle` glyph, and a tap on it does nothing
 
 ### Requirement: A downloaded video plays from the phone
 A video's files match its download when the download recorded the MIME type of each of them, and each is a regular file in the app's download storage, not empty, at the size recorded for it if any, and all together at the recorded total. When playback of a video starts, its download is done and its files match it, the player SHALL play those files instead of streaming. It SHALL ask for no stream links and fetch no bytes, so it plays without a connection. The rest of playback SHALL work as it does for a stream.

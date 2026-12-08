@@ -15,6 +15,12 @@ sealed interface DownloadChip {
     /** "Waiting to download". The chip isn't clickable. */
     data object Waiting : DownloadChip
 
+    /**
+     * "Waiting for space": one of the app's own downloads waits under the storage limit. The chip
+     * isn't clickable.
+     */
+    data object WaitingForSpace : DownloadChip
+
     /** "Downloading, 42%", or "Downloading" while the size is unknown. A tap pauses it. */
     data class Downloading(val percent: Int?) : DownloadChip
 
@@ -32,7 +38,9 @@ sealed interface DownloadChip {
 fun chipOf(status: DownloadStatus): DownloadChip =
     when (status) {
         DownloadStatus.NotDownloaded -> DownloadChip.NotDownloaded
-        is DownloadStatus.Waiting -> DownloadChip.Waiting
+        is DownloadStatus.Waiting -> {
+            if (status.forSpace) DownloadChip.WaitingForSpace else DownloadChip.Waiting
+        }
         is DownloadStatus.Downloading -> DownloadChip.Downloading(status.progress.percent)
         is DownloadStatus.Paused -> DownloadChip.Paused(status.progress.percent)
         is DownloadStatus.Failed -> DownloadChip.Failed(status.reason == DownloadFailure.NO_SPACE)

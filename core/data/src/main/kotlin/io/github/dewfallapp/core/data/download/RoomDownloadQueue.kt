@@ -23,6 +23,9 @@ import kotlinx.coroutines.flow.map
  * The download queue over the `downloads` table, for the download job. Its writes run in the
  * app-wide scope, so a write that started finishes when the job is cancelled.
  */
+// One function for each write that the download job makes, so the wait for space's adds one to
+// the queue's list.
+@Suppress("TooManyFunctions")
 internal class RoomDownloadQueue
 @Inject
 constructor(
@@ -74,6 +77,9 @@ constructor(
 
     override suspend fun backToWaiting(videoId: VideoId, youtubeTries: Int): Boolean =
         externalScope.write(clock) { queueDao.backToWaiting(videoId.value, youtubeTries, it) }
+
+    override suspend fun waitForSpace(videoId: VideoId, youtubeTries: Int): Boolean =
+        externalScope.write(clock) { queueDao.waitForSpace(videoId.value, youtubeTries, it) }
 
     override suspend fun fail(
         videoId: VideoId,

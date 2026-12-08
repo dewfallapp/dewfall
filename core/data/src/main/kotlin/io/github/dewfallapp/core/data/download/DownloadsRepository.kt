@@ -2,6 +2,7 @@ package io.github.dewfallapp.core.data.download
 
 import io.github.dewfallapp.core.model.Download
 import io.github.dewfallapp.core.model.DownloadStatus
+import io.github.dewfallapp.core.model.SpaceWait
 import io.github.dewfallapp.core.model.VideoId
 import io.github.dewfallapp.core.model.VideoSummary
 import kotlinx.coroutines.flow.Flow
@@ -57,4 +58,11 @@ interface DownloadsRepository {
      * download does nothing.
      */
     suspend fun remove(videoId: VideoId)
+
+    /**
+     * The wait for space of the app's own downloads while it holds, or null while it doesn't, with
+     * how many of them wait or run, and whether the space is at the limit, below it, or can't be
+     * read. See the downloads spec.
+     */
+    fun spaceWait(): Flow<SpaceWait?>
 }

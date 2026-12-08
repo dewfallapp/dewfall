@@ -12,8 +12,8 @@ import javax.inject.Inject
 /** The download notification's ID. The media notification uses 1001. */
 internal const val DOWNLOAD_NOTIFICATION_ID = 2001
 
-/** The download notification channel's ID. */
-private const val CHANNEL_ID = "downloads"
+/** The download notification channel's ID, which the wait for space's notification shares. */
+internal const val CHANNEL_ID = "downloads"
 
 /** The progress bar's maximum, a percentage. */
 private const val WHOLE = 100
@@ -36,13 +36,7 @@ internal constructor(
 
     /** The notification for a download at [progress], or at its start when null. */
     fun running(progress: DownloadProgress?): Notification {
-        manager.createNotificationChannel(
-            NotificationChannel(
-                CHANNEL_ID,
-                context.getString(R.string.download_channel_name),
-                NotificationManager.IMPORTANCE_LOW,
-            ),
-        )
+        createDownloadsChannel(context, manager)
         val percent = progress?.percent
         return Notification.Builder(context, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.stat_sys_download)
@@ -57,4 +51,18 @@ internal constructor(
             .setCategory(Notification.CATEGORY_PROGRESS)
             .build()
     }
+}
+
+/**
+ * Creates the "Downloads" channel, low importance so it makes no sound, or renames it to the
+ * phone's language when it exists. A phone that never ran a tapped download has none yet.
+ */
+internal fun createDownloadsChannel(context: Context, manager: NotificationManager) {
+    manager.createNotificationChannel(
+        NotificationChannel(
+            CHANNEL_ID,
+            context.getString(R.string.download_channel_name),
+            NotificationManager.IMPORTANCE_LOW,
+        ),
+    )
 }

@@ -1,6 +1,8 @@
 package io.github.dewfallapp.feature.downloads.logic
 
 import io.github.dewfallapp.core.model.Download
+import io.github.dewfallapp.core.model.SpaceRoom
+import io.github.dewfallapp.core.model.SpaceWait
 import io.github.dewfallapp.core.model.StorageLimit
 import io.github.dewfallapp.core.model.VideoId
 import io.github.dewfallapp.core.model.VideoSummary
@@ -60,24 +62,29 @@ val KeptMarks.ids: Set<VideoId>
 
 /**
  * The Downloads screen's state: its [list], the space downloads take, [bytesInUse], which videos
- * are [kept], and the storage [limit], null until it is read.
+ * are [kept], the storage [limit], null until it is read, and the app's own downloads' [spaceWait],
+ * null while they don't wait for space or it can't be read, with [spaceWaitUnreadable] true when
+ * its last read threw, so the screen reads it again when it shows again.
  */
 data class DownloadsState(
     val list: DownloadsList = DownloadsList.Loading,
     val bytesInUse: BytesInUse = BytesInUse.Reading,
     val kept: KeptMarks = KeptMarks.Reading,
     val limit: StorageLimit? = null,
+    val spaceWait: SpaceWait? = null,
+    val spaceWaitUnreadable: Boolean = false,
 ) : MviState
 
 /**
- * Whether the space downloads take is at or above the storage limit, so the card says that new
- * videos won't download overnight. False while either is unknown.
+ * Whether the card says that new videos won't download overnight: the space downloads take is at or
+ * above the storage limit, or below it while the app's own downloads wait for space. False while
+ * the space or the limit is unknown.
  */
 val DownloadsState.limitReached: Boolean
     get() {
         val bytes = (bytesInUse as? BytesInUse.Read)?.bytes ?: return false
         val limit = limit ?: return false
-        return bytes >= limit.bytes
+        return bytes >= limit.bytes || spaceWait?.room is SpaceRoom.BelowLimit
     }
 
 /** What happens to the Downloads screen. */
@@ -96,6 +103,15 @@ sealed interface DownloadsIntent : MviIntent {
 
     /** The phone answered that the storage limit is [limit]. */
     data class LimitRead(val limit: StorageLimit) : DownloadsIntent
+
+    /**
+     * The phone answered whether the app's own downloads wait for space, [spaceWait], null when
+     * they don't.
+     */
+    data class SpaceWaitRead(val spaceWait: SpaceWait?) : DownloadsIntent
+
+    /** The read of the wait for space threw, so the card says what the space says. */
+    data object SpaceWaitUnreadable : DownloadsIntent
 
     /** The phone answered that the videos [ids] are kept. */
     data class KeptRead(val ids: Set<VideoId>) : DownloadsIntent

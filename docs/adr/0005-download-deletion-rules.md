@@ -59,3 +59,12 @@ The delete-watched-downloads OpenSpec change built the rules above and their two
 - **The two-week switch**, off by default, clears a finished download that is unwatched, or watched before it was downloaded again, that finished at least 14 days before the run's reference time and whose watch state didn't change in those 14 days.
 - **Never deleted:** a kept video, the video the player holds, and anything while the settings, the database or the night's record can't be read.
 - **A known risk.** A settings file that can't be parsed is replaced with empty settings, as [ADR 0013](0013-small-settings-in-datastore.md) decided, so a user who chose "Never" gets "The next night" back, and their watched downloads that aren't kept go the next night. Answer 6: "Yes, accept the risk". A follow-up issue is drafted for a cleanup that skips the run after such a reset.
+
+## Note, December 7, 2026: the app tells the user when its downloads wait for space (#310)
+
+The note of December 2, 2026 (#63) left a wait below the limit, and a wait while the space or the limit can't be read, untold until #310. The say-when-downloads-wait-for-space OpenSpec change closes that gap, and the coordinating session answered its questions under the maintainer's delegation of December 1, 2026, in cross-session messages on December 7, 2026, as its proposal and pull request quote. Nothing about what the limit stops or deletes changes: nothing is deleted to make room.
+
+- **The user is told every time.** While the app's own downloads wait for space, below the limit and while the space can't be read included, each of them says "Waiting for space", the inbox shows a banner with "Raise limit" and "Manage downloads", the Downloads screen's card shows its message, and one silent "Downloads paused" notification shows once per wait. So the app's own downloads never stop at the limit without telling the user.
+- **One wait until room comes back.** The wait ends only when room may have come back: a download of the app's that met the limit writes new bytes, one of the app's downloads finishes, the user chooses a higher limit, a download that holds bytes is cancelled or removed, by the user or by #64's cleanup, or none of the app's downloads is left to wait (answer 10). A wait that goes on across nights is one wait, so a notification the user swiped away stays away (answer 7).
+
+The downloads spec's "The app says when its own downloads wait for space" holds the rules, and docs/architecture.md's "The wait for space" describes the code.

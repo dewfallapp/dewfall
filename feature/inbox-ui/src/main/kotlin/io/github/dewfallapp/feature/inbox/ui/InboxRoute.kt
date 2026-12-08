@@ -17,8 +17,9 @@ import kotlin.time.Clock
 /**
  * The inbox, the app's home screen, with its ViewModel. [onOpenVideo] runs when the user taps a
  * video, [onOpenChannel] when they tap a card's channel row, [onOpenSearch] when they tap a search
- * button, and [onImportFromTakeout] when they tap "Import from Google Takeout". See the inbox spec
- * in openspec/.
+ * button, [onImportFromTakeout] when they tap "Import from Google Takeout", and [onRaiseLimit] and
+ * [onManageDownloads] when they tap the storage banner's "Raise limit" and "Manage downloads". See
+ * the inbox spec in openspec/.
  */
 @Composable
 fun Inbox(
@@ -26,6 +27,8 @@ fun Inbox(
     onOpenChannel: (ChannelId) -> Unit,
     onOpenSearch: () -> Unit,
     onImportFromTakeout: () -> Unit,
+    onRaiseLimit: () -> Unit,
+    onManageDownloads: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     InboxRoute(
@@ -33,6 +36,8 @@ fun Inbox(
         onOpenChannel = onOpenChannel,
         onOpenSearch = onOpenSearch,
         onImportFromTakeout = onImportFromTakeout,
+        onRaiseLimit = onRaiseLimit,
+        onManageDownloads = onManageDownloads,
         modifier = modifier,
     )
 }
@@ -48,6 +53,8 @@ internal fun InboxRoute(
     onOpenChannel: (ChannelId) -> Unit,
     onOpenSearch: () -> Unit,
     onImportFromTakeout: () -> Unit,
+    onRaiseLimit: () -> Unit,
+    onManageDownloads: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: InboxViewModel = viewModel(),
 ) {
@@ -74,6 +81,8 @@ internal fun InboxRoute(
         onOpenSearch = onOpenSearch,
         onImportFromTakeout = onImportFromTakeout,
         onCheck = { viewModel.dispatch(InboxIntent.CheckForNewVideos) },
+        onRaiseLimit = onRaiseLimit,
+        onManageDownloads = onManageDownloads,
         downloads =
             RowDownloads(
                 statusOf = state::downloadOf,

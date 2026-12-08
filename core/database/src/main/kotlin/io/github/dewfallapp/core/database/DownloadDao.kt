@@ -19,6 +19,9 @@ import kotlinx.coroutines.flow.Flow
  * must change a DOWNLOADED row adds a `finished_at` column first. Cleanup only deletes them,
  * through [CleanupDao.removeForCleanup].
  */
+// A DAO is the list of its table's queries, and a transaction may call only its own DAO's, so the
+// wait for space's queries sit in each DAO that ends it.
+@Suppress("TooManyFunctions")
 @Dao
 abstract class DownloadDao {
     /** The download of the video with [videoId], or null if it has none. */
@@ -65,10 +68,13 @@ abstract class DownloadDao {
      * running or finished one stays as it is. A paused or failed one that the app queued becomes
      * the user's. Returns whether the video now waits because of this call. The repository starts a
      * run either way, so a queue that Android refused to schedule starts too. It records the video
-     * in `download_history`, so the app never queues it by itself.
+     * in `download_history`, so the app never queues it by itself. A wait for space that stopped
+     * holding ends first, because a row that becomes the user's no longer counts in the wait, so
+     * its new bytes would no longer keep the wait ended.
      */
     @Transaction
     open suspend fun request(download: DownloadEntity): Boolean {
+        endSpaceWaitIfOver()
         insertHistory(DownloadHistoryEntity(download.videoId))
         return insertIfAbsent(download) != -1L ||
             requeue(download.videoId, download.requestedAt) > 0
@@ -91,11 +97,40 @@ abstract class DownloadDao {
     /**
      * Removes the video's download, whatever its state, and returns its row as it was, or null when
      * it had none. One transaction, so the job can't claim the row between the read and the delete.
-     * The caller deletes the files, or leaves them to the job when the row was DOWNLOADING.
+     * The caller deletes the files, or leaves them to the job when the row was DOWNLOADING. A row
+     * that held bytes frees room, so it ends the wait for space.
      */
     @Transaction
     open suspend fun remove(videoId: String): DownloadEntity? =
-        row(videoId)?.also { delete(it.videoId) }
+        row(videoId)?.also {
+            delete(it.videoId)
+            if (it.downloadedBytes > 0) endSpaceWait()
+        }
+
+    /** The wait for space of the app's own downloads. */
+    @Query(SPACE_WAIT_QUERY) abstract fun spaceWait(): Flow<SpaceWaitRow>
+
+    @Query(DELETE_SPACE_WAIT) abstract suspend fun deleteSpaceWait(): Int
+
+    @Query(CLEAR_SPACE_WAIT_BYTES) abstract suspend fun clearSpaceWaitBytes(): Int
+
+    @Query("SELECT " + SPACE_WAIT_HOLDS) abstract suspend fun spaceWaitHolds(): Boolean
+
+    /** Ends the wait for space, if there is one, because room came back. */
+    @Transaction
+    open suspend fun endSpaceWait() {
+        deleteSpaceWait()
+        clearSpaceWaitBytes()
+    }
+
+    /** Ends the wait for space if its row exists but the wait no longer holds. */
+    @Transaction
+    open suspend fun endSpaceWaitIfOver() {
+        if (!spaceWaitHolds()) endSpaceWait()
+    }
+
+    /** Records that the wait's notification was posted. */
+    @Query("UPDATE space_wait SET notified = 1") abstract suspend fun markSpaceWaitNotified(): Int
 }
 
 /**
@@ -105,6 +140,9 @@ abstract class DownloadDao {
  * changes a DOWNLOADED row, whose `updated_at` is when it finished. Each returns the number of rows
  * it changed. See docs/architecture.md#downloads-and-cleanup.
  */
+// A DAO is the list of its table's queries, and a transaction may call only its own DAO's, so the
+// wait for space's queries sit in each DAO that ends it.
+@Suppress("TooManyFunctions")
 @Dao
 abstract class DownloadQueueDao {
     /**
@@ -163,14 +201,26 @@ abstract class DownloadQueueDao {
         now: Instant,
     ): Int
 
-    /** Forgets the chosen formats and the bytes, before the files start again. */
     @Query(
         "UPDATE downloads SET video_itag = NULL, video_mime = NULL, video_bytes = NULL, " +
             "audio_itag = NULL, audio_mime = NULL, audio_bytes = NULL, audio_track = NULL, " +
             "downloaded_bytes = 0, " +
+            "space_wait_bytes = CASE WHEN space_wait_bytes IS NULL THEN NULL ELSE 0 END, " +
             "updated_at = :now WHERE video_id = :videoId AND state = 'DOWNLOADING'",
     )
-    abstract suspend fun clearFormats(videoId: String, now: Instant): Int
+    abstract suspend fun forgetFormats(videoId: String, now: Instant): Int
+
+    /**
+     * Forgets the chosen formats and the bytes, before the files start again. A row that met the
+     * limit during the wait for space keeps its mark, at 0 bytes, so its first new bytes end the
+     * wait. A wait that stopped holding already, because a row wrote new bytes, ends first, in the
+     * same transaction, so the reset to 0 can't make it hold again.
+     */
+    @Transaction
+    open suspend fun clearFormats(videoId: String, now: Instant): Int {
+        if (spaceWaitExists() && !spaceWaitHolds()) endSpaceWait()
+        return forgetFormats(videoId, now)
+    }
 
     @Query(
         "UPDATE downloads SET downloaded_bytes = :bytes, updated_at = :now " +
@@ -185,10 +235,6 @@ abstract class DownloadQueueDao {
     )
     abstract suspend fun backToWaiting(videoId: String, youtubeTries: Int, now: Instant): Int
 
-    /**
-     * Fails a running download for [failure]. Unless [keepBytes], it forgets the formats and the
-     * bytes, because the files are deleted.
-     */
     @Query(
         "UPDATE downloads SET state = 'FAILED', failure = :failure, updated_at = :now, " +
             "video_itag = CASE WHEN :keepBytes THEN video_itag END, " +
@@ -201,18 +247,96 @@ abstract class DownloadQueueDao {
             "downloaded_bytes = CASE WHEN :keepBytes THEN downloaded_bytes ELSE 0 END " +
             "WHERE video_id = :videoId AND state = 'DOWNLOADING'",
     )
-    abstract suspend fun fail(
+    abstract suspend fun markFailed(
         videoId: String,
         failure: DownloadFailure,
         keepBytes: Boolean,
         now: Instant,
     ): Int
 
-    /** Marks a running download done, with [bytes] on the phone. */
+    /**
+     * Fails a running download for [failure]. Unless [keepBytes], it forgets the formats and the
+     * bytes, because the files are deleted. A wait for space that stopped holding already ends
+     * first, in the same transaction, so a reset to 0 bytes can't make it hold again.
+     */
+    @Transaction
+    open suspend fun fail(
+        videoId: String,
+        failure: DownloadFailure,
+        keepBytes: Boolean,
+        now: Instant,
+    ): Int {
+        if (spaceWaitExists() && !spaceWaitHolds()) endSpaceWait()
+        return markFailed(videoId, failure, keepBytes, now)
+    }
+
     @Query(
         "UPDATE downloads SET state = 'DOWNLOADED', failure = NULL, youtube_tries = 0, " +
             "downloaded_bytes = :bytes, updated_at = :now " +
             "WHERE video_id = :videoId AND state = 'DOWNLOADING'",
     )
-    abstract suspend fun finish(videoId: String, bytes: Long, now: Instant): Int
+    abstract suspend fun markDownloaded(videoId: String, bytes: Long, now: Instant): Int
+
+    @Query("SELECT by_app FROM downloads WHERE video_id = :videoId")
+    abstract suspend fun byApp(videoId: String): Boolean?
+
+    /**
+     * Marks a running download done, with [bytes] on the phone. One of the app's own that finishes
+     * got past the limit, so it ends the wait for space.
+     */
+    @Transaction
+    open suspend fun finish(videoId: String, bytes: Long, now: Instant): Int {
+        val changed = markDownloaded(videoId, bytes, now)
+        if (changed > 0 && byApp(videoId) == true) endSpaceWait()
+        return changed
+    }
+
+    @Query("SELECT * FROM downloads WHERE video_id = :videoId")
+    abstract suspend fun queueRow(videoId: String): DownloadEntity?
+
+    @Query("SELECT EXISTS (SELECT 1 FROM space_wait)")
+    abstract suspend fun spaceWaitExists(): Boolean
+
+    @Query("SELECT " + SPACE_WAIT_HOLDS) abstract suspend fun spaceWaitHolds(): Boolean
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    abstract suspend fun insertSpaceWait(wait: SpaceWaitEntity): Long
+
+    @Query(DELETE_SPACE_WAIT) abstract suspend fun deleteSpaceWait(): Int
+
+    @Query(CLEAR_SPACE_WAIT_BYTES) abstract suspend fun clearSpaceWaitBytes(): Int
+
+    @Query(
+        "UPDATE downloads SET space_wait_bytes = downloaded_bytes WHERE video_id = :videoId",
+    )
+    abstract suspend fun recordSpaceWaitBytes(videoId: String): Int
+
+    /** Ends the wait for space, if there is one, because room came back. */
+    @Transaction
+    open suspend fun endSpaceWait() {
+        deleteSpaceWait()
+        clearSpaceWaitBytes()
+    }
+
+    /**
+     * Puts one of the app's running downloads back in the queue, with [youtubeTries] failed tries
+     * in a row, because it met the limit: the wait for space. A wait that stopped holding ends
+     * first, judged before this row's bytes are recorded; a new one begins when none is left; then
+     * the row goes back to WAITING and records its bytes, so its new bytes end the wait. A row that
+     * is no longer running, which the user paused meanwhile, changes nothing, and one of the user's
+     * goes back like [backToWaiting], with no wait. Returns the number of rows it put back.
+     */
+    @Transaction
+    open suspend fun waitForSpace(videoId: String, youtubeTries: Int, now: Instant): Int {
+        val row = queueRow(videoId)
+        return when {
+            row == null || row.state != DownloadState.DOWNLOADING -> 0
+            !row.byApp -> backToWaiting(videoId, youtubeTries, now)
+            else -> {
+                if (spaceWaitExists() && !spaceWaitHolds()) endSpaceWait()
+                insertSpaceWait(SpaceWaitEntity())
+                backToWaiting(videoId, youtubeTries, now).also { recordSpaceWaitBytes(videoId) }
+            }
+        }
+    }
 }

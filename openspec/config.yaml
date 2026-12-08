@@ -19,8 +19,13 @@ context: |
     and 26, 2026: thumbnails and channel pictures load from YouTube's image
     hosts, from links that the YouTube layer gave. See ADR 0011.
   - User data stays on the device. Export and import go to a file the user picks.
-    The one exception, approved on November 21, 2026: a playing or paused video's
+    The first exception, approved on November 21, 2026: a playing or paused video's
     title and channel name are in Android's media session, for the notification.
+    The second, approved on December 7, 2026: while the app's own downloads wait
+    for space, the "Downloads paused" notification holds the storage limit and the
+    count of waiting videos, never a title, channel or ID. By default the whole
+    notification may show on the lock screen; only "Downloads paused" shows there
+    when the user hides sensitive notification content.
   - Never put "YouTube" or YouTube logos in the app's name, icon or
     package name (applicationId).
   - Product behavior, such as the download deletion rules, comes from the specs

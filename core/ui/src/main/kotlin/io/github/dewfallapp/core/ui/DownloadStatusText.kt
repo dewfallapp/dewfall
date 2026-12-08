@@ -11,6 +11,11 @@ import io.github.dewfallapp.core.model.DownloadStatus
 /** "Waiting to download". */
 @Composable fun downloadWaitingText(): String = stringResource(R.string.core_ui_download_waiting)
 
+/** "Waiting for space": one of the app's own downloads waits under the storage limit. */
+@Composable
+fun downloadWaitingForSpaceText(): String =
+    stringResource(R.string.core_ui_download_waiting_for_space)
+
 /** "Downloading, 42%", or "Downloading" while the size is unknown. */
 @Composable
 fun downloadingText(percent: Int?): String =
@@ -45,7 +50,9 @@ internal fun downloadWords(status: DownloadStatus): String? =
     when (status) {
         DownloadStatus.NotDownloaded,
         is DownloadStatus.Downloaded -> null
-        is DownloadStatus.Waiting -> downloadWaitingText()
+        is DownloadStatus.Waiting -> {
+            if (status.forSpace) downloadWaitingForSpaceText() else downloadWaitingText()
+        }
         is DownloadStatus.Downloading -> downloadingText(status.progress.percent)
         is DownloadStatus.Paused -> downloadPausedText(status.progress.percent)
         is DownloadStatus.Failed -> downloadFailedText(status.reason == DownloadFailure.NO_SPACE)

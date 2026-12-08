@@ -43,10 +43,15 @@ abstract class CleanupDao {
     @Query("DELETE FROM downloads WHERE state = 'DOWNLOADED' AND video_id IN (:videoIds)")
     abstract suspend fun deleteDownloaded(videoIds: List<String>): Int
 
+    @Query(DELETE_SPACE_WAIT) abstract suspend fun deleteSpaceWait(): Int
+
+    @Query(CLEAR_SPACE_WAIT_BYTES) abstract suspend fun clearSpaceWaitBytes(): Int
+
     /**
      * Deletes the rows [cleanupCandidates] returns and returns them, so the caller can delete their
      * folders. One transaction, so a Keep, an unmark or a new download lands either before all of
-     * it or after.
+     * it or after. A deleted download frees room, so deleting any ends the wait for space, as
+     * DownloadDao.remove does.
      */
     @Transaction
     open suspend fun removeForCleanup(
@@ -55,9 +60,14 @@ abstract class CleanupDao {
         held: String?,
     ): List<DownloadEntity> {
         val rows = cleanupCandidates(watchedBefore, unwatchedBefore, held)
+        var deleted = 0
         // Android 10's SQLite takes at most 999 arguments in one statement.
         for (chunk in rows.map { it.videoId }.chunked(DELETE_CHUNK)) {
-            deleteDownloaded(chunk)
+            deleted += deleteDownloaded(chunk)
+        }
+        if (deleted > 0) {
+            deleteSpaceWait()
+            clearSpaceWaitBytes()
         }
         return rows
     }
