@@ -125,15 +125,19 @@ For a video with a watch state on the phone and in the file, the import SHALL ke
 - **THEN** after the import the video is kept since November 20
 
 ### Requirement: Imported data acts like data made on the phone
-After an import, the app SHALL treat the imported subscriptions, watch states, Keep marks and list of videos that had a download as if the user had made them on this phone. The inbox SHALL show an imported channel's videos once a check saves them, and cleanup SHALL count imported watched marks and skip imported kept videos.
+After an import, the app SHALL treat the imported subscriptions, watch states, Keep marks and list of videos that had a download as if the user had made them on this phone. The inbox SHALL show an imported channel's videos once a check saves them, and cleanup SHALL count imported watched marks, by their own times, and skip imported kept videos.
 
 #### Scenario: The inbox after an import
 - **WHEN** the user imports channels on a new phone, then pulls to refresh the inbox
 - **THEN** the inbox shows the channels' new videos since their times of subscribing, without the ones the file marks watched
 
 #### Scenario: Cleanup after an import
-- **WHEN** a video is downloaded on the phone, "Right away" is chosen, and the user imports a file that marks it watched
+- **WHEN** a video is downloaded on the phone, "Right away" is chosen, and the user imports a file that marks it watched after the download was asked for
 - **THEN** cleanup deletes its download, as if the user had marked it watched on the phone
+
+#### Scenario: An imported mark older than the download
+- **WHEN** the file marks a video watched before this phone asked for its download
+- **THEN** the download stays, as "A watched video downloaded again stays" in the cleanup spec says
 
 #### Scenario: A video that had a download
 - **WHEN** the file lists a video that had a download, and the inbox on the new phone shows it
