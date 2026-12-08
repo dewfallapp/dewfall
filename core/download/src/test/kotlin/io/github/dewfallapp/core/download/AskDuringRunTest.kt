@@ -55,6 +55,29 @@ internal class AskDuringRunTest : RunnerFixture() {
     }
 
     @Test
+    fun `a download asked for while the run's download waits for YouTube is taken by that run`() =
+        runTest {
+            waiting(FIRST)
+            val scheduler = scheduler(backgroundScope)
+            val links = counting { id, call ->
+                if (id == FIRST && call == 1) {
+                    waiting(SECOND)
+                    scheduler.startNow()
+                    linkAnswers += YouTubeResult.Failure(YouTubeError.BLOCKED)
+                }
+            }
+
+            // A block of the user's download ends the run as a lost connection does, so the run
+            // claims again for the ask, as before the app's run told YouTube's blocks apart.
+            assertEquals(RunOutcome.DONE, runner(links = links).run { reports += it })
+
+            assertEquals(QueueState.DOWNLOADED, queue.row(FIRST).state)
+            assertEquals(QueueState.DOWNLOADED, queue.row(SECOND).state)
+            assertEquals(0, launcher.launches)
+            assertEquals(mapOf(FIRST to 2, SECOND to 1), calls)
+        }
+
+    @Test
     fun `a run whose download waits ends IDLE before its cleanup, so a start then schedules`() =
         runTest {
             waiting(FIRST)

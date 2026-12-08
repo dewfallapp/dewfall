@@ -4,7 +4,10 @@ import io.github.dewfallapp.core.data.download.DownloadFileKind
 import io.github.dewfallapp.core.data.download.QueueState
 import io.github.dewfallapp.core.logging.Logger
 import io.github.dewfallapp.core.model.DownloadFailure
+import io.github.dewfallapp.core.model.MediaRequestRefused
 import io.github.dewfallapp.core.model.VideoId
+import io.github.dewfallapp.core.model.YouTubeError
+import io.github.dewfallapp.core.model.YouTubeResult
 import java.io.IOException
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -64,7 +67,7 @@ internal class AppRunTest : RunnerFixture() {
             order += queue.all().single { it.state == QueueState.DOWNLOADING }.videoId
         }
 
-        assertEquals(RunOutcome.DONE, runner().runForApp())
+        assertEquals(AppRunOutcome.DONE, runner().runForApp())
 
         assertEquals(listOf(SECOND, FIRST, THIRD), order)
         assertEquals(QueueState.WAITING, queue.row(VideoId("ddddddddddd")).state)
@@ -110,7 +113,7 @@ internal class AppRunTest : RunnerFixture() {
                     // The app's download waited with its bytes while the user's ran.
                     assertEquals(QueueState.DOWNLOADED, queue.row(SECOND).state)
                     release.countDown()
-                    assertEquals(RunOutcome.DONE, app.await())
+                    assertEquals(AppRunOutcome.DONE, app.await())
                 }
             }
         } finally {
@@ -143,7 +146,7 @@ internal class AppRunTest : RunnerFixture() {
                     assertEquals(QueueState.WAITING, queue.row(SECOND).state)
                     release.countDown()
                     user.join()
-                    assertEquals(RunOutcome.DONE, app.await())
+                    assertEquals(AppRunOutcome.DONE, app.await())
                 }
             }
         } finally {
@@ -155,7 +158,7 @@ internal class AppRunTest : RunnerFixture() {
     }
 
     @Test
-    fun `a download that waits for YouTube ends the app's run`() = runTest {
+    fun `a download that YouTube blocks ends the app's run for the night`() = runTest {
         appRow(FIRST, published = 2)
         appRow(SECOND, published = 1)
         routed =
@@ -164,10 +167,81 @@ internal class AppRunTest : RunnerFixture() {
                 video = FakeMedia(video) { n, chain -> if (n == 1) status(chain, 404) else null },
             )
 
-        assertEquals(RunOutcome.RETRY, runner().runForApp())
+        assertEquals(AppRunOutcome.YOUTUBE, runner().runForApp())
 
         assertEquals(QueueState.WAITING, queue.row(FIRST).state)
+        assertEquals(1, queue.row(FIRST).youtubeTries)
         assertEquals(QueueState.WAITING, queue.row(SECOND).state)
+    }
+
+    @Test
+    fun `a blocked or broken links call or a refused media request ends the night`() = runTest {
+        val blocks =
+            listOf<() -> Unit>(
+                { linkAnswers += YouTubeResult.Failure(YouTubeError.BLOCKED) },
+                { linkAnswers += YouTubeResult.Failure(YouTubeError.BROKEN) },
+                {
+                    routed =
+                        media(
+                            1,
+                            video =
+                                FakeMedia(video) { _, _ ->
+                                    throw MediaRequestRefused(
+                                        MediaRequestRefused.Reason.HOST_NOT_ALLOWED,
+                                    )
+                                },
+                        )
+                },
+            )
+        for ((index, block) in blocks.withIndex()) {
+            val id = VideoId("blocked000$index")
+            appRow(id, published = 10L + index)
+            block()
+
+            assertEquals(AppRunOutcome.YOUTUBE, runner().runForApp(), "block $index")
+
+            assertEquals(QueueState.WAITING, queue.row(id).state, "block $index")
+            assertEquals(1, queue.row(id).youtubeTries, "block $index")
+            queue.remove(id)
+            routed = media(1)
+        }
+    }
+
+    @Test
+    fun `a third YouTube block fails the download, and the app's run goes on`() = runTest {
+        queue.add(
+            FakeRow(FIRST, FIRST.value + "-folder", byApp = true, youtubeTries = 2, published = 2),
+        )
+        appRow(SECOND, published = 1)
+        linkAnswers += YouTubeResult.Failure(YouTubeError.BLOCKED)
+
+        assertEquals(AppRunOutcome.DONE, runner().runForApp())
+
+        assertEquals(DownloadFailure.YOUTUBE, queue.row(FIRST).failure)
+        assertEquals(QueueState.DOWNLOADED, queue.row(SECOND).state)
+    }
+
+    @Test
+    fun `a download that waits for the network ends the app's run, waiting`() = runTest {
+        appRow(FIRST, published = 2)
+        appRow(SECOND, published = 1)
+        linkAnswers += YouTubeResult.Failure(YouTubeError.NETWORK)
+
+        assertEquals(AppRunOutcome.WAITING, runner().runForApp())
+
+        assertEquals(QueueState.WAITING, queue.row(FIRST).state)
+        assertEquals(0, queue.row(FIRST).youtubeTries)
+        assertEquals(QueueState.WAITING, queue.row(SECOND).state)
+    }
+
+    @Test
+    fun `a download that fails on the phone ends the app's run, waiting`() = runTest {
+        appRow(FIRST, published = 2)
+        queue.failNextFormats = true
+
+        assertEquals(AppRunOutcome.WAITING, runner().runForApp())
+
+        assertEquals(QueueState.WAITING, queue.row(FIRST).state)
     }
 
     @Test
@@ -176,7 +250,7 @@ internal class AppRunTest : RunnerFixture() {
         appRow(SECOND, published = 1)
         free = 1_000
 
-        assertEquals(RunOutcome.RETRY, runner().runForApp())
+        assertEquals(AppRunOutcome.NO_ROOM, runner().runForApp())
 
         assertEquals(DownloadFailure.NO_SPACE, queue.row(FIRST).failure)
         assertEquals(QueueState.WAITING, queue.row(SECOND).state)
@@ -191,7 +265,7 @@ internal class AppRunTest : RunnerFixture() {
         stale.parentFile?.mkdirs()
         stale.writeBytes(ByteArray(10))
 
-        assertEquals(RunOutcome.DONE, runner().runForApp())
+        assertEquals(AppRunOutcome.DONE, runner().runForApp())
 
         assertEquals(QueueState.DOWNLOADED, queue.row(FIRST).state)
         assertTrue(queue.all().none { it.videoId == SECOND })
@@ -331,7 +405,7 @@ internal class AppRunTest : RunnerFixture() {
             afterClaim = queue.row(FIRST).state
         }
 
-        assertEquals(RunOutcome.DONE, runner().runForApp())
+        assertEquals(AppRunOutcome.DONE, runner().runForApp())
 
         assertEquals(QueueState.DOWNLOADING, afterClaim)
         assertFalse(runState.appRunActive)
@@ -361,7 +435,7 @@ internal class AppRunTest : RunnerFixture() {
                 }
             }
 
-            assertEquals(RunOutcome.DONE, runner().runForApp())
+            assertEquals(AppRunOutcome.DONE, runner().runForApp())
 
             // The app's run leaves the phase to the user's runs, so the tap scheduled a run of its
             // own, whatever the app's run ends with, and its row waits for that run.

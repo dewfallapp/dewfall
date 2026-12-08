@@ -42,7 +42,7 @@ internal class StorageLimitRunTest : RunnerFixture() {
         room = whole
         waiting(FIRST, byApp = true)
 
-        assertEquals(RunOutcome.DONE, runApp())
+        assertEquals(AppRunOutcome.DONE, runApp())
 
         assertEquals(QueueState.DOWNLOADED, queue.row(FIRST).state)
     }
@@ -54,8 +54,8 @@ internal class StorageLimitRunTest : RunnerFixture() {
             waiting(FIRST, byApp = true)
             waiting(SECOND, byApp = true)
 
-            // The app's run ends the night at a download that waits for space.
-            assertEquals(RunOutcome.RETRY, runApp())
+            // The app's run ends at a download that waits for space, and the work tries again.
+            assertEquals(AppRunOutcome.WAITING, runApp())
 
             assertEquals(QueueState.WAITING, queue.row(FIRST).state)
             assertEquals(0, queue.row(FIRST).youtubeTries)
@@ -183,7 +183,7 @@ internal class StorageLimitRunTest : RunnerFixture() {
         assertEquals(RANGE, videoPart().length())
 
         room = whole
-        assertEquals(RunOutcome.DONE, runApp())
+        assertEquals(AppRunOutcome.DONE, runApp())
 
         assertEquals(QueueState.DOWNLOADED, queue.row(FIRST).state)
         assertEquals("bytes=$RANGE-${2 * RANGE - 1}", media.ranges[1])
@@ -288,7 +288,7 @@ internal class StorageLimitRunTest : RunnerFixture() {
         free = 0
         waiting(FIRST, byApp = true)
 
-        assertEquals(RunOutcome.RETRY, runApp())
+        assertEquals(AppRunOutcome.WAITING, runApp())
 
         // The limit is checked first, so the download waits rather than failing for space.
         assertEquals(QueueState.WAITING, queue.row(FIRST).state)
@@ -349,7 +349,7 @@ internal class StorageLimitRunTest : RunnerFixture() {
         // Room for the files and the thumbnail, so no range of the video would fit.
         room = whole
 
-        assertEquals(RunOutcome.DONE, runApp())
+        assertEquals(AppRunOutcome.DONE, runApp())
 
         assertEquals(QueueState.DOWNLOADED, queue.row(FIRST).state)
         assertTrue(audioFile().exists())
@@ -408,7 +408,7 @@ internal class StorageLimitRunTest : RunnerFixture() {
             room = whole
             free = 0
 
-            assertEquals(RunOutcome.RETRY, runApp())
+            assertEquals(AppRunOutcome.NO_ROOM, runApp())
 
             assertEquals(QueueState.FAILED, queue.row(FIRST).state)
             assertEquals(DownloadFailure.NO_SPACE, queue.row(FIRST).failure)

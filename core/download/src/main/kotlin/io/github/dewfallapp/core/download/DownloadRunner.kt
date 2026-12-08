@@ -40,6 +40,27 @@ enum class RunOutcome {
     RETRY,
 }
 
+/**
+ * How a run of the app's own downloads ended, which the overnight work reads to decide on a try, as
+ * the background-sync spec says.
+ */
+enum class AppRunOutcome {
+    /** None of the app's downloads waits any more. */
+    DONE,
+
+    /**
+     * A download waits for a connection or for space under the storage limit, or after a failure on
+     * the phone, so the work tries again.
+     */
+    WAITING,
+
+    /** A download failed because the phone has no room for it, which ends the night. */
+    NO_ROOM,
+
+    /** A download waits after YouTube blocked or broke it, which ends the night. */
+    YOUTUBE,
+}
+
 /** Hears how far the running download is, at most once a second, for the notification. */
 fun interface RunReport {
     suspend fun progress(progress: DownloadProgress)
@@ -54,10 +75,16 @@ internal enum class Step {
     RETRY,
 
     /**
+     * The download waits after YouTube blocked or broke it, before its third try: the user's run
+     * treats it exactly as [RETRY], and the app's run ends the night at it, with no try.
+     */
+    YOUTUBE,
+
+    /**
      * A download the app started by itself waits for space under the storage limit: end the app's
-     * run with RETRY, with no backoff, until the app's next run. Only the app's own run may meet
-     * it, because #60's claims keep the app's downloads out of the run of the user's: in that run,
-     * the user's downloads after it would wait with no run scheduled.
+     * run with WAITING, so the overnight work tries again, as the background-sync spec says. Only
+     * the app's own run may meet it, because #60's claims keep the app's downloads out of the run
+     * of the user's: in that run, the user's downloads after it would wait with no run scheduled.
      */
     WAIT_FOR_SPACE,
 }
@@ -157,22 +184,25 @@ internal constructor(
         }
 
     /**
-     * Runs the app's own downloads, which the overnight work queued, until none waits, and says
-     * whether one waits for the network, for YouTube or for space under the storage limit, or
-     * failed for want of room. It takes the run lock only while no run of the user's waits for it,
-     * and gives it back within one buffer when one comes, with its download back to waiting and its
-     * bytes kept, then waits for its turn again, so the user's downloads go first. It claims only
-     * the app's rows, newest first, and before each claim it deletes the app's waiting rows whose
-     * video left the inbox. It writes no run record and never pauses, so no stop or end of the
-     * process pauses the app's downloads. Cancelling it puts its download back to waiting. It ends
-     * the night at a download that fails for want of room, since every later one would fail too,
-     * and at one that waits for space under the storage limit. [report] hears its progress, which
-     * nothing shows until #62. See the background-sync spec.
+     * Runs the app's own downloads, which the overnight work queued, until none waits, and says how
+     * they ended: none waits, one waits for the network, for space under the storage limit or after
+     * a failure on the phone, one failed for want of room, or one waits after YouTube blocked it.
+     * It takes the run lock only while no run of the user's waits for it, and gives it back within
+     * one buffer when one comes, with its download back to waiting and its bytes kept, then waits
+     * for its turn again, so the user's downloads go first. It claims only the app's rows, newest
+     * first, and before each claim it deletes the app's waiting rows whose video left the inbox. It
+     * writes no run record and never pauses, so no stop or end of the process pauses the app's
+     * downloads. Cancelling it puts its download back to waiting. It ends the run at a download
+     * that fails for want of room, since every later one would fail too, at one that waits after
+     * YouTube blocked or broke it, which both end the night, and at one that waits for space under
+     * the storage limit, for the network or after a failure on the phone, which asks the overnight
+     * work for a try. [report] hears its progress, which nothing shows until #62. See the
+     * background-sync spec.
      */
-    suspend fun runForApp(report: RunReport = NO_REPORT): RunOutcome =
+    suspend fun runForApp(report: RunReport = NO_REPORT): AppRunOutcome =
         withContext(dispatcher) {
             stopCheck.await()
-            var outcome: RunOutcome? = null
+            var outcome: AppRunOutcome? = null
             while (outcome == null) {
                 runState.userRunsWaiting.first { it == 0 }
                 outcome = runState.runLock.withLock { appTurn(report) }
@@ -181,9 +211,9 @@ internal constructor(
         }
 
     /** One turn of the app's run under the run lock, or null when it yielded to the user. */
-    private suspend fun appTurn(report: RunReport): RunOutcome? {
+    private suspend fun appTurn(report: RunReport): AppRunOutcome? {
         runState.mutex.withLock { runState.appRunActive = true }
-        var outcome: RunOutcome? = null
+        var outcome: AppRunOutcome? = null
         var yielded = false
         try {
             // Under the run lock no other run downloads, so a running row is left over. The reset
@@ -200,7 +230,7 @@ internal constructor(
             }
             log.info(
                 "App downloads run ended",
-                LogField.flag("done", outcome == RunOutcome.DONE),
+                LogField.flag("done", outcome == AppRunOutcome.DONE),
                 LogField.flag("yielded", yielded),
             )
         }
@@ -208,11 +238,12 @@ internal constructor(
     }
 
     /**
-     * Downloads the app's rows one after another, and returns DONE when none waits, RETRY when one
-     * waits for the network, for YouTube or for space under the storage limit, or failed with
-     * NO_SPACE, or null when a run of the user's came.
+     * Downloads the app's rows one after another, and returns DONE when none waits, WAITING when
+     * one waits for the network, for space under the storage limit or after a failure on the phone,
+     * NO_ROOM when one failed with NO_SPACE, YOUTUBE when one waits after YouTube blocked or broke
+     * it, or null when a run of the user's came.
      */
-    private suspend fun appQueue(report: RunReport): RunOutcome? {
+    private suspend fun appQueue(report: RunReport): AppRunOutcome? {
         val yieldWhen = runState.userRunsWaiting.filter { it > 0 }.map {}
         var outcome: AppStep = AppStep.NEXT
         while (outcome == AppStep.NEXT) {
@@ -221,8 +252,10 @@ internal constructor(
         }
         return when (outcome) {
             AppStep.NEXT,
-            AppStep.DONE -> RunOutcome.DONE
-            AppStep.RETRY -> RunOutcome.RETRY
+            AppStep.DONE -> AppRunOutcome.DONE
+            AppStep.WAITING -> AppRunOutcome.WAITING
+            AppStep.NO_ROOM -> AppRunOutcome.NO_ROOM
+            AppStep.YOUTUBE -> AppRunOutcome.YOUTUBE
             AppStep.YIELD -> null
         }
     }
@@ -239,13 +272,15 @@ internal constructor(
             // A full phone would fail every later row too, so the night ends at it.
             Step.NEXT ->
                 if (appQueue.failure(next.videoId) == DownloadFailure.NO_SPACE) {
-                    AppStep.RETRY
+                    AppStep.NO_ROOM
                 } else {
                     AppStep.NEXT
                 }
-            Step.RETRY -> AppStep.RETRY
-            // Under the storage limit, the row waits for space, and the night ends at it.
-            Step.WAIT_FOR_SPACE -> AppStep.RETRY
+            Step.RETRY -> AppStep.WAITING
+            // YouTube's tries stay spread over nights, and a block gets no more requests.
+            Step.YOUTUBE -> AppStep.YOUTUBE
+            // Under the storage limit, the row waits for space, and the run ends at it.
+            Step.WAIT_FOR_SPACE -> AppStep.WAITING
         }
     }
 
@@ -347,7 +382,7 @@ internal constructor(
                     }
                 } ?: break
             step = downloadOne(next, report, stoppedByUser, marks)
-            if (step == Step.RETRY) step = retryOrClaimAgain()
+            if (step == Step.RETRY || step == Step.YOUTUBE) step = retryOrClaimAgain()
         }
         return if (step == Step.RETRY) RunOutcome.RETRY else RunOutcome.DONE
     }
@@ -451,8 +486,14 @@ private enum class AppStep {
     /** No row of the app's waits. */
     DONE,
 
-    /** End the night: a download waits, or the phone has no room. */
-    RETRY,
+    /** End the run: a download waits for the network or for space, so the work tries again. */
+    WAITING,
+
+    /** End the night: the phone has no room. */
+    NO_ROOM,
+
+    /** End the night: a download waits after YouTube blocked or broke it. */
+    YOUTUBE,
 
     /** Give the run lock to a run of the user's, and wait for it. */
     YIELD,
