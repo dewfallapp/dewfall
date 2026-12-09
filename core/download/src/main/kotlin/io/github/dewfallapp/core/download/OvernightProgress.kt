@@ -11,6 +11,7 @@ import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeMark
 import kotlin.time.TimeSource
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 
 /**
  * The progress notification's ID. The media notification uses 1001, a download 2001 and the wait
@@ -47,10 +48,14 @@ internal interface ProgressShade {
  * posts the latest. It takes the notification away at the end of each of the run's turns, and posts
  * it again in the next turn. When it finds that a notification it posted at least [PROGRESS_PACE]
  * ago no longer shows, the user swiped it away, or Android doesn't show Dewfall's notifications, so
- * it posts nothing more in this run. It reads only after the pace, because Android adds a post to
- * the app's active notifications a little after `notify` returns. A post, a read or a removal that
- * fails is logged and the run goes on. The runner calls it from one coroutine at a time. See the
- * downloads spec and docs/architecture.md#the-progress-notification.
+ * it posts nothing more in this run. It counts a swipe only from a read made at least
+ * [PROGRESS_PACE] after its last post, because Android adds a post to the app's active
+ * notifications a little after `notify` returns: before an update, it reads at the next report
+ * after the pace, and at a turn's end that finds the notification gone within the pace, it waits
+ * out the rest of the pace, at most a second, and reads again, so a swipe just before the run gives
+ * way still counts. A post, a read or a removal that fails is logged and the run goes on. The
+ * runner calls it from one coroutine at a time. See the downloads spec and
+ * docs/architecture.md#the-progress-notification.
  */
 internal class OvernightProgress(
     private val shade: ProgressShade,
@@ -86,7 +91,7 @@ internal class OvernightProgress(
 
     override suspend fun paused() {
         if (posted == null) return
-        if (isPaced() && !isShown()) swiped = true
+        if (!isShown() && !shownOnceListed()) swiped = true
         change { shade.cancel() }
         posted = null
     }
@@ -105,6 +110,17 @@ internal class OvernightProgress(
 
     /** Whether the run claimed a video and the user didn't swipe the notification away. */
     private fun mayShow(): Boolean = !swiped && place > 0
+
+    /**
+     * Whether the notification shows once Android had time to list the last post: within the pace,
+     * it waits out the rest of the pace and reads again. After the pace, the last read stands.
+     */
+    private suspend fun shownOnceListed(): Boolean {
+        val rest = lastPost?.let { PROGRESS_PACE - it.elapsedNow() }
+        if (rest == null || !rest.isPositive()) return false
+        delay(rest)
+        return isShown()
+    }
 
     /** Whether [PROGRESS_PACE] has passed since the last post, or none was made. */
     private fun isPaced(): Boolean = lastPost?.let { it.elapsedNow() >= PROGRESS_PACE } ?: true

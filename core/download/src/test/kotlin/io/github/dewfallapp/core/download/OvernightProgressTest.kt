@@ -12,6 +12,8 @@ import kotlin.test.assertFalse
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TestTimeSource
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runTest
 
 /** Records what the notice asks of the notification, and answers whether it shows. */
@@ -19,6 +21,8 @@ internal class FakeProgressShade : ProgressShade {
     val calls = mutableListOf<String>()
     var afterPost: () -> Unit = {}
     var shown = true
+    /** The answers of the next reads, before [shown] answers again. */
+    val reads = ArrayDeque<Boolean>()
     var failPost = false
     var failRead = false
     var failCancel = false
@@ -31,7 +35,7 @@ internal class FakeProgressShade : ProgressShade {
 
     override fun isShown(): Boolean {
         if (failRead) throw IOException("No read")
-        return shown
+        return reads.removeFirstOrNull() ?: shown
     }
 
     override fun cancel() {
@@ -47,6 +51,8 @@ private fun at(percent: Int) = DownloadProgress(percent.toLong(), 100)
  * The progress notification's rules, as the downloads spec's "A notification shows the progress of
  * the app's own downloads" and the requirements after it say.
  */
+// currentTime, which shows how long a turn's end waits before it reads again, is experimental.
+@OptIn(ExperimentalCoroutinesApi::class)
 internal class OvernightProgressTest {
     private val shade = FakeProgressShade()
     private val time = TestTimeSource()
@@ -180,16 +186,45 @@ internal class OvernightProgressTest {
     fun `a check right after a post is no swipe`() = runTest {
         notice.next(1, 3)
         notice.progress(at(10))
-        // Android hasn't listed the post yet when the turn ends.
-        shade.shown = false
+        // Android hasn't listed the post yet when the turn ends, and lists it within the pace.
+        shade.reads += false
         time += 100.milliseconds
+        notice.paused()
+        time += 2.seconds
+        notice.next(1, 3)
+        notice.progress(at(11))
+
+        assertEquals(listOf("post 1/3 10", "cancel", "post 1/3 11"), shade.calls)
+        // The turn's end waited out the rest of the pace before it read again.
+        assertEquals(900, currentTime)
+    }
+
+    @Test
+    fun `a swipe within the pace before a turn's end counts`() = runTest {
+        notice.next(1, 3)
+        notice.progress(at(10))
+        // The user swipes it half a second after the post, and the run gives way at once.
+        shade.shown = false
+        time += 500.milliseconds
         notice.paused()
         shade.shown = true
         time += 2.seconds
         notice.next(1, 3)
         notice.progress(at(11))
 
-        assertEquals(listOf("post 1/3 10", "cancel", "post 1/3 11"), shade.calls)
+        assertEquals(listOf("post 1/3 10", "cancel"), shade.calls)
+        assertEquals(500, currentTime)
+    }
+
+    @Test
+    fun `a turn's end that finds it shown within the pace doesn't wait`() = runTest {
+        notice.next(1, 3)
+        notice.progress(at(10))
+        time += 100.milliseconds
+        notice.paused()
+
+        assertEquals(listOf("post 1/3 10", "cancel"), shade.calls)
+        assertEquals(0, currentTime)
     }
 
     @Test
