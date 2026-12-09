@@ -177,6 +177,10 @@ When the export file can't be written, the screen SHALL say "Couldn't save the f
 - **WHEN** the phone's data would make a file larger than 32 MiB
 - **THEN** the export stops before it passes 32 MiB, and the screen says "Couldn't save the file. Try again."
 
+#### Scenario: An export too large to import
+- **WHEN** the phone holds more than 500,000 rows of one kind, such as videos that had a download
+- **THEN** the export writes nothing, and the screen says "Couldn't save the file. Try again."
+
 #### Scenario: The phone's storage is full
 - **WHEN** the user imports and the phone can't save the rows
 - **THEN** no row of the file is added, and the screen says "Couldn't import everything. Try again."
