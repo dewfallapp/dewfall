@@ -135,7 +135,7 @@ When a subscribed channel's uploads are saved, its name SHALL become the one in 
 - **THEN** the channel still doesn't count as subscribed
 
 ### Requirement: What Dewfall keeps stays on the phone
-The subscriptions, the saved videos, the watch state and the ID and name of the channel where the app's own check stopped SHALL stay in the app's own storage. The app SHALL NOT log them, SHALL send them nowhere but YouTube, in the requests the YouTube layer makes, in the image requests to YouTube's image hosts that the list-images spec allows, and in a check's requests for the subscribed channels' pictures that "A check keeps each subscribed channel's picture" allows, all of whose links come from the YouTube layer, and SHALL NOT let Android copy them off the phone, neither in a backup to Google Drive nor in a transfer to a new Android phone or an iPhone.
+The subscriptions, the saved videos, the watch state and the ID and name of the channel where the app's own check stopped SHALL stay in the app's own storage. The app SHALL NOT log them, SHALL send them nowhere but YouTube, in the requests the YouTube layer makes, in the image requests to YouTube's image hosts that the list-images spec allows, and in a check's requests for the subscribed channels' pictures that "A check keeps each subscribed channel's picture" allows, all of whose links come from the YouTube layer, and in an export file the user picks, as the data-export spec says for the subscriptions and the watch state, and SHALL NOT let Android copy them off the phone, neither in a backup to Google Drive nor in a transfer to a new Android phone or an iPhone.
 
 #### Scenario: Backup to Google Drive
 - **WHEN** the phone backs up its apps to Google Drive
@@ -152,6 +152,10 @@ The subscriptions, the saved videos, the watch state and the ID and name of the 
 #### Scenario: Saving and reading
 - **WHEN** a subscription, a video or a watch state is saved or read
 - **THEN** nothing about it is written to the app's log, and no request leaves the phone because of the save or the read
+
+#### Scenario: Exporting
+- **WHEN** the user exports their data to a file
+- **THEN** the file holds every subscription and the watch state, but none of the saved videos, and nothing says where the app's own check stopped
 
 ### Requirement: The channel page loads the channel
 When a channel page opens, it SHALL ask YouTube once for the channel and its latest uploads, and show that it is loading until the answer arrives. A configuration change SHALL NOT ask again.

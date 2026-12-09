@@ -6,7 +6,7 @@ Accepted
 
 ## Context
 
-#68 lets the user export all of Dewfall's data to one file and import it on another phone, because there is no account and backups are off, as [Backups and phone transfers](../architecture.md#backups-and-phone-transfers) says. The behavior is in the data-export spec, which the export-import-user-data change under openspec/changes/ adds. A file can sit in a cloud drive for years and come back to a newer Dewfall, so the format is hard to change once a public release has written it. That change's design.md explains the choices in full.
+#68 lets the user export all of Dewfall's data to one file and import it on another phone, because there is no account and backups are off, as [Backups and phone transfers](../architecture.md#backups-and-phone-transfers) says. The behavior is in the data-export spec, [openspec/specs/data-export/spec.md](../../openspec/specs/data-export/spec.md), which the export-import-user-data change, now in [openspec/changes/archive/2026-12-09-export-import-user-data/](../../openspec/changes/archive/2026-12-09-export-import-user-data/), added. A file can sit in a cloud drive for years and come back to a newer Dewfall, so the format is hard to change once a public release has written it. That change's design.md explains the choices in full.
 
 The options:
 
