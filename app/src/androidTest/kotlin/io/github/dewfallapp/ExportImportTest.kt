@@ -2,8 +2,10 @@ package io.github.dewfallapp
 
 import android.app.Activity
 import android.app.Instrumentation.ActivityResult
+import android.app.job.JobScheduler
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.ComposeUiTestConfig
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsSelected
@@ -20,13 +22,24 @@ import androidx.test.espresso.intent.matcher.IntentMatchers.hasAction
 import androidx.test.espresso.intent.matcher.IntentMatchers.hasExtra
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.work.WorkManager
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
+import io.github.dewfallapp.core.data.cleanup.CleanupSettingsRepository
+import io.github.dewfallapp.core.data.cleanup.RightAwayCleanup
+import io.github.dewfallapp.core.data.download.DownloadFiles
 import io.github.dewfallapp.core.data.storage.StorageLimitRepository
 import io.github.dewfallapp.core.data.subscriptions.SubscriptionsRepository
+import io.github.dewfallapp.core.database.DownloadDao
+import io.github.dewfallapp.core.database.DownloadEntity
+import io.github.dewfallapp.core.database.DownloadState
+import io.github.dewfallapp.core.database.WatchStateDao
 import io.github.dewfallapp.core.model.Channel
 import io.github.dewfallapp.core.model.ChannelId
 import io.github.dewfallapp.core.model.StorageLimit
+import io.github.dewfallapp.core.model.WatchedCleanup
+import io.github.dewfallapp.core.playback.PlaybackConnection
+import io.github.dewfallapp.fake.TestVideo
 import io.github.dewfallapp.feature.settings.ui.R as SettingsR
 import java.io.File
 import javax.inject.Inject
@@ -34,8 +47,12 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
+import kotlin.time.Clock
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Instant
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -47,6 +64,13 @@ import org.junit.runner.RunWith
 
 /** How long the test waits for a screen to show what it expects. */
 private const val SCREEN_TIMEOUT_MS = 10_000L
+
+/**
+ * How long the test gives "Right away" cleanup to delete the download after an import has ended,
+ * which it must not do. The same test then waits as long for cleanup to delete it under "Right
+ * away", so the time is long enough for cleanup to act.
+ */
+private const val CLEANUP_SETTLE_MS = 3_000L
 
 /**
  * Made-up channels in a channel ID's form, never real channels', with names that no other screen
@@ -65,7 +89,9 @@ private val CHANNELS =
  * pickers with one made-up file in the app's cache folder, so no other app opens, and the real
  * pickers are the hand check's, as docs/testing.md says. The YouTube layer is FakeYouTubeModule's,
  * which the export and import never call, the database is TestDatabaseModule's and the settings are
- * TestSettingsModule's, both empty for every test. See docs/testing.md#emulator-tests.
+ * TestSettingsModule's, both empty for every test. A second test imports a file set to "Never" that
+ * marks a downloaded video watched into a phone on "Right away", and checks that the download
+ * stays. See docs/testing.md#emulator-tests.
  */
 @HiltAndroidTest
 @RunWith(AndroidJUnit4::class)
@@ -88,6 +114,18 @@ class ExportImportTest {
 
     @Inject lateinit var limits: StorageLimitRepository
 
+    @Inject lateinit var cleanupSettings: CleanupSettingsRepository
+
+    @Inject lateinit var downloadDao: DownloadDao
+
+    @Inject lateinit var watchStateDao: WatchStateDao
+
+    @Inject lateinit var files: DownloadFiles
+
+    @Inject lateinit var rightAway: RightAwayCleanup
+
+    @Inject lateinit var playback: PlaybackConnection
+
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
     private val file = File(context.cacheDir, "export-import-test.json")
 
@@ -95,6 +133,7 @@ class ExportImportTest {
     fun setUp() {
         hilt.inject()
         file.delete()
+        files.root.deleteRecursively()
         Intents.init()
         val picked = Intent().setData(Uri.fromFile(file))
         intending(hasAction(Intent.ACTION_CREATE_DOCUMENT))
@@ -103,10 +142,15 @@ class ExportImportTest {
             .respondWith(ActivityResult(Activity.RESULT_OK, picked))
     }
 
+    /** So the next test starts with no playback, no job and no files. */
     @AfterTest
     fun tearDown() {
         Intents.release()
         file.delete()
+        compose.stopPlayback(playback)
+        context.getSystemService(JobScheduler::class.java).cancelAll()
+        WorkManager.getInstance(context).cancelAllWork().result.get()
+        files.root.deleteRecursively()
     }
 
     @Test
@@ -119,9 +163,7 @@ class ExportImportTest {
         }
         openSettings()
 
-        row(SettingsR.string.settings_data_export_title).performScrollTo().performClick()
-
-        waitFor(hasText(context.getString(SettingsR.string.settings_data_exported)))
+        export()
         intended(
             allOf(
                 hasAction(Intent.ACTION_CREATE_DOCUMENT),
@@ -139,28 +181,124 @@ class ExportImportTest {
             }
             limits.set(StorageLimit.DEFAULT)
         }
-        // The message shows over the bottom of the screen, where "Import data" sits once scrolled
-        // to, so a tap there would land on the message until it goes.
-        waitForNo(hasText(context.getString(SettingsR.string.settings_data_exported)))
-        row(SettingsR.string.settings_data_import_title).performScrollTo().performClick()
-
-        waitFor(hasText(context.getString(SettingsR.string.settings_data_confirm_title)))
+        pickFileToImport()
         intended(hasAction(Intent.ACTION_OPEN_DOCUMENT))
         compose.onNode(hasText(counts(channels = CHANNELS.size))).assertExists()
-        compose
-            .onNode(
-                hasText(context.getString(SettingsR.string.settings_data_confirm_import)) and
-                    hasClickAction(),
-            )
-            .performClick()
+        confirmImport()
 
-        waitFor(hasText(context.getString(SettingsR.string.settings_data_imported)))
         val subscribed = runBlocking { subscriptions.subscribedChannels().first() }
         assertEquals(
             CHANNELS.map { it.id to it.name }.toSet(),
             subscribed.map { it.channel.id to it.channel.name }.toSet(),
         )
         assertEquals(StorageLimit.GB_20, runBlocking { limits.limit.first() })
+    }
+
+    /**
+     * The import saves the file's "Never" before its watched mark, so "Right away" cleanup, chosen
+     * on the phone, never deletes the download that the mark is for. Choosing "Right away" again
+     * afterwards does delete it, which shows that the mark came in and counts for cleanup.
+     */
+    @Test
+    fun anImportSetToNeverKeepsTheDownloadItMarksWatched() {
+        val watched = Clock.System.now()
+        val folder = downloadedVideo(requested = watched - 10.minutes)
+        val id = TestVideo.summary.id.value
+        runBlocking {
+            cleanupSettings.setWatched(WatchedCleanup.NEVER)
+            watchStateDao.markWatched(id, watched)
+        }
+        rightAway.start()
+        openSettings()
+        export()
+
+        runBlocking {
+            // Older than the file's mark, so the import's merge keeps the file's.
+            watchStateDao.markUnwatched(id, watched - 1.minutes)
+            cleanupSettings.setWatched(WatchedCleanup.RIGHT_AWAY)
+        }
+        pickFileToImport()
+        confirmImport()
+
+        assertEquals(
+            WatchedCleanup.NEVER,
+            runBlocking { cleanupSettings.settings.first().watched },
+        )
+        // Only a timeout means the folder stayed, so any other failure still fails the test.
+        assertFailsWith<ComposeTimeoutException>("The download's folder is still there") {
+            compose.waitUntil(CLEANUP_SETTLE_MS) { !folder.exists() }
+        }
+
+        runBlocking { cleanupSettings.setWatched(WatchedCleanup.RIGHT_AWAY) }
+        compose.waitUntil(CLEANUP_SETTLE_MS) { !folder.exists() }
+    }
+
+    /** Taps "Export data" and waits for its message. */
+    private fun export() {
+        row(SettingsR.string.settings_data_export_title).performScrollTo().performClick()
+        waitFor(hasText(context.getString(SettingsR.string.settings_data_exported)))
+    }
+
+    /** Taps "Import data" once the export's message has gone, and waits for the dialog. */
+    private fun pickFileToImport() {
+        // The message shows over the bottom of the screen, where "Import data" sits once scrolled
+        // to, so a tap there would land on the message until it goes.
+        waitForNo(hasText(context.getString(SettingsR.string.settings_data_exported)))
+        row(SettingsR.string.settings_data_import_title).performScrollTo().performClick()
+        waitFor(hasText(context.getString(SettingsR.string.settings_data_confirm_title)))
+    }
+
+    /** Taps the dialog's "Import" and waits for the import's message. */
+    private fun confirmImport() {
+        compose
+            .onNode(
+                hasText(context.getString(SettingsR.string.settings_data_confirm_import)) and
+                    hasClickAction(),
+            )
+            .performClick()
+        waitFor(hasText(context.getString(SettingsR.string.settings_data_imported)))
+    }
+
+    /**
+     * A finished download of the test video, requested at [requested], with a file in its folder,
+     * as RightAwayDownloadsTest writes one.
+     */
+    private fun downloadedVideo(requested: Instant): File {
+        val video = TestVideo.summary
+        val folder = "folder-" + video.id.value
+        runBlocking {
+            downloadDao.request(
+                DownloadEntity(
+                    videoId = video.id.value,
+                    folder = folder,
+                    title = video.title,
+                    channelId = video.channelId.value,
+                    channelName = video.channelName,
+                    durationMs = video.duration?.inWholeMilliseconds,
+                    publishedAt = null,
+                    publishedApproximate = false,
+                    kind = video.kind,
+                    thumbnails = video.thumbnails,
+                    state = DownloadState.DOWNLOADED,
+                    failure = null,
+                    requestedAt = requested,
+                    videoItag = 18,
+                    videoMime = "video/mp4",
+                    videoBytes = 1_000,
+                    audioItag = null,
+                    audioMime = null,
+                    audioBytes = null,
+                    audioTrack = null,
+                    downloadedBytes = 1_000,
+                    youtubeTries = 0,
+                    updatedAt = requested,
+                ),
+            )
+        }
+        return File(files.root, folder).apply {
+            mkdirs()
+            File(this, "media.mp4").writeBytes(ByteArray(1_000))
+        }
     }
 
     private fun openSettings() {
