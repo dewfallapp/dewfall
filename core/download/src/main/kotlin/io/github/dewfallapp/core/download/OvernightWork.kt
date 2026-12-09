@@ -151,14 +151,20 @@ internal interface AppDownloads {
     suspend fun run(): AppRunOutcome
 }
 
-/** [AppDownloads] over the queue and the runner. */
+/**
+ * [AppDownloads] over the queue and the runner. Each run gets a new progress notice, so a swipe in
+ * one run never hides the next run's notification.
+ */
 internal class QueueAppDownloads
 @Inject
-constructor(private val queue: AppDownloadQueue, private val runner: DownloadRunner) :
-    AppDownloads {
+constructor(
+    private val queue: AppDownloadQueue,
+    private val runner: DownloadRunner,
+    private val progress: OvernightProgressFactory,
+) : AppDownloads {
     override suspend fun queue(): Int = queue.queueForApp()
 
-    override suspend fun run(): AppRunOutcome = runner.runForApp()
+    override suspend fun run(): AppRunOutcome = runner.runForApp(progress.create())
 }
 
 /**

@@ -63,6 +63,12 @@ internal class FakeQueue : DownloadQueue, AppDownloadQueue, DownloadFolders {
      */
     var afterClaim: (suspend () -> Unit)? = null
 
+    /**
+     * Runs in [countForApp] before it counts. A caller that a stop cancelled then gets the
+     * cancellation, as the Room query's await throws it.
+     */
+    var whileCounting: (suspend () -> Unit)? = null
+
     /** Runs at the start of [finish], before its write, as a remove that comes just then. */
     var beforeFinish: (() -> Unit)? = null
 
@@ -102,6 +108,11 @@ internal class FakeQueue : DownloadQueue, AppDownloadQueue, DownloadFolders {
         update(videoId, QueueState.WAITING, QueueState.DOWNLOADING) {
             it.copy(state = QueueState.PAUSED)
         }
+    }
+
+    /** Makes one of the app's waiting downloads the user's, as "Download now" does. */
+    fun downloadNow(videoId: VideoId) {
+        update(videoId, QueueState.WAITING) { if (it.byApp) it.copy(byApp = false) else it }
     }
 
     private fun update(videoId: VideoId, vararg from: QueueState, change: (FakeRow) -> FakeRow) =
@@ -171,6 +182,16 @@ internal class FakeQueue : DownloadQueue, AppDownloadQueue, DownloadFolders {
         candidates.clear()
         rows.value += queued
         return queued.size
+    }
+
+    override suspend fun countForApp(): Int {
+        whileCounting?.let {
+            it()
+            currentCoroutineContext().ensureActive()
+        }
+        return rows.value.count {
+            it.byApp && (it.state == QueueState.WAITING || it.state == QueueState.DOWNLOADING)
+        }
     }
 
     override suspend fun removeLeftInbox(): Int {

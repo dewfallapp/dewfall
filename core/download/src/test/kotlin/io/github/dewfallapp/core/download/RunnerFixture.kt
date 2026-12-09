@@ -17,6 +17,7 @@ import io.github.dewfallapp.core.model.VideoFormat
 import io.github.dewfallapp.core.model.VideoId
 import io.github.dewfallapp.core.model.YouTubeResult
 import java.nio.file.Files
+import java.util.Collections
 import javax.inject.Provider
 import kotlin.time.TestTimeSource
 import kotlinx.coroutines.Dispatchers
@@ -203,8 +204,32 @@ internal abstract class RunnerFixture {
     protected suspend fun run(stopCheck: StopCheck = StopCheck {}) =
         runner(stopCheck).run { reports += it }
 
-    /** Runs the app's own downloads, as the overnight work does, recording the progress. */
-    protected suspend fun runApp() = runner().runForApp { reports += it }
+    /** What the app's run told its report, in order: "next 1/3" and "paused". */
+    protected val events: MutableList<String> = Collections.synchronizedList(mutableListOf())
+
+    /**
+     * A report for the app's run that records its progress in [reports], then calls [onProgress],
+     * and its places and turn ends in [events].
+     */
+    protected fun appReport(onProgress: suspend (DownloadProgress) -> Unit = {}): AppRunReport =
+        object : AppRunReport {
+            override suspend fun progress(progress: DownloadProgress) {
+                reports += progress
+                onProgress(progress)
+            }
+
+            override suspend fun next(place: Int, of: Int) {
+                events += "next $place/$of"
+            }
+
+            override suspend fun paused() {
+                events += "paused"
+            }
+        }
+
+    /** Runs the app's own downloads, as the overnight work does, recording what it reports. */
+    protected suspend fun runApp(onProgress: suspend (DownloadProgress) -> Unit = {}) =
+        runner().runForApp(appReport(onProgress))
 
     protected fun waiting(
         id: VideoId,

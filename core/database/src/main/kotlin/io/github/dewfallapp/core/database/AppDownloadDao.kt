@@ -81,6 +81,15 @@ abstract class AppDownloadDao {
     )
     abstract suspend fun appCandidates(video: VideoKind): List<VideoEntity>
 
+    /**
+     * How many of the app's own downloads wait or run, for the progress notification's total. See
+     * the downloads spec's "A notification shows the progress of the app's own downloads".
+     */
+    @Query(
+        "SELECT COUNT(*) FROM downloads WHERE state IN ('WAITING', 'DOWNLOADING') AND by_app = 1",
+    )
+    abstract suspend fun countAppQueued(): Int
+
     /** Why the video's download failed, or null when it isn't FAILED. */
     @Query("SELECT failure FROM downloads WHERE video_id = :videoId AND state = 'FAILED'")
     abstract suspend fun failureOf(videoId: String): DownloadFailure?
