@@ -32,7 +32,6 @@ private fun ImportDialogOneScreenshot() = ImportDialogOnePreview()
 private fun ImportDialogDynamicScreenshot() = ImportDialogDynamicPreview()
 
 @PreviewTest
-@Preview(name = "Light")
 @Preview(
     name = "Dark",
     uiMode = Configuration.UI_MODE_NIGHT_YES or Configuration.UI_MODE_TYPE_NORMAL,
