@@ -68,7 +68,7 @@ internal class OvernightProgress(
     private var of = 0
     private var percent: Int? = null
 
-    /** What this turn's notification shows, or null while this turn has posted none. */
+    /** What this turn's notification shows, or null while no post of this turn has worked. */
     private var posted: ProgressLook? = null
 
     /** When the notice last posted or tried to post, or null before its first. */
@@ -104,7 +104,8 @@ internal class OvernightProgress(
             swiped = true
         } else {
             lastPost = time.markNow()
-            posted = if (change { shade.post(look) }) look else null
+            // A failed update leaves the last post showing, so the turn's end still takes it away.
+            if (change { shade.post(look) }) posted = look
         }
     }
 

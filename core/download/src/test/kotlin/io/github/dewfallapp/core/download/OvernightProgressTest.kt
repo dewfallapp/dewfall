@@ -256,6 +256,52 @@ internal class OvernightProgressTest {
     }
 
     @Test
+    fun `a failed update leaves the last post, which the turn's end takes away`() = runTest {
+        notice.next(1, 3)
+        notice.progress(at(10))
+        time += 2.seconds
+        shade.failPost = true
+        notice.progress(at(20))
+        shade.failPost = false
+        notice.paused()
+
+        assertEquals(listOf("post 1/3 10", "cancel"), shade.calls)
+        assertEquals(listOf("Progress notification not changed"), lines)
+    }
+
+    @Test
+    fun `a failed update is tried again at the next report after the pace`() = runTest {
+        notice.next(1, 3)
+        notice.progress(at(10))
+        time += 2.seconds
+        shade.failPost = true
+        notice.progress(at(20))
+        shade.failPost = false
+        time += 2.seconds
+        notice.progress(at(30))
+
+        assertEquals(listOf("post 1/3 10", "post 1/3 30"), shade.calls)
+    }
+
+    @Test
+    fun `a swipe after a failed update counts`() = runTest {
+        notice.next(1, 3)
+        notice.progress(at(10))
+        time += 2.seconds
+        shade.failPost = true
+        notice.progress(at(20))
+        shade.failPost = false
+        // The user swipes the first post away before the update is tried again.
+        shade.shown = false
+        time += 2.seconds
+        notice.progress(at(30))
+        notice.paused()
+
+        // The old notice forgot the first post at the failure, so it posted 30 without a read.
+        assertEquals(listOf("post 1/3 10", "cancel"), shade.calls)
+    }
+
+    @Test
     fun `a failed read counts as shown, and a failed removal is logged`() = runTest {
         notice.next(1, 3)
         notice.progress(at(10))
