@@ -160,7 +160,7 @@ Before each download of its own, the app SHALL remove every download it queued b
 - **THEN** the paused download stays, with its bytes
 
 ### Requirement: The app never queues a video that had a download
-The app SHALL NOT queue a video by itself when the video had a download in Dewfall at any time before, whether the user asked for it or the app did, and however it ended: finished, cancelled, removed, paused or failed. Dewfall SHALL keep the list of videos that had a download on the phone, and SHALL NOT send it anywhere.
+The app SHALL NOT queue a video by itself when the video had a download in Dewfall at any time before, whether the user asked for it or the app did, and however it ended: finished, cancelled, removed, paused or failed, nor when an imported export file listed it as a video that had a download. Dewfall SHALL keep the list of videos that had a download on the phone, and SHALL NOT send it anywhere but an export file the user picks, as the data-export spec says.
 
 #### Scenario: Cancelled by the user
 - **WHEN** the app queued a video, and the user cancelled its download on the Downloads screen
@@ -173,6 +173,10 @@ The app SHALL NOT queue a video by itself when the video had a download in Dewfa
 #### Scenario: Paused
 - **WHEN** the user paused a download of the app's
 - **THEN** it stays paused, and the app doesn't start it again by itself
+
+#### Scenario: Listed in an imported file
+- **WHEN** the user imports a file that lists a video as one that had a download, and the inbox shows that video
+- **THEN** the app doesn't queue it by itself
 
 ### Requirement: The user's downloads go first
 A download the user asked for SHALL run before any that the app queued, also when it goes on by itself. When the user's download starts while one of the app's runs, the app's SHALL stop within a few seconds, keep its bytes and wait until the user's are done. While the user's download waits for its own next try, the app's MAY run until that try starts.

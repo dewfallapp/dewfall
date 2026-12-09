@@ -28,8 +28,9 @@ import kotlinx.serialization.json.jsonPrimitive
  * the tokens by hand, so a typo, or a token edit that wasn't copied, fails here. Each test also
  * fails when its token group gains or loses a token.
  *
- * Of the opacity tokens, only duration-scrim is checked, because DewfallOpacity holds only it.
- * Material 3's components already use the same state layer and disabled opacities.
+ * Of the opacity tokens, only duration-scrim and disabled-content are checked, because
+ * DewfallOpacity holds only them. Material 3's components already use the same state layer and
+ * disabled opacities, and disabled-content is there for the rows that Dewfall draws itself.
  * docs/architecture.md#the-theme says where scrim-modal stands.
  */
 class DesignTokensTest {
@@ -129,6 +130,12 @@ class DesignTokensTest {
     fun `duration-scrim matches its opacity token`() {
         val token = tokens.tokenGroup("opacity").single { it.string("name") == "duration-scrim" }
         assertEquals(token.string("value").toFloat(), DewfallOpacity.DURATION_SCRIM)
+    }
+
+    @Test
+    fun `disabled content matches its opacity token`() {
+        val token = tokens.tokenGroup("opacity").single { it.string("name") == "disabled-content" }
+        assertEquals(token.string("value").toFloat(), DewfallOpacity.DISABLED_CONTENT)
     }
 
     private fun JsonObject.tokenGroup(name: String): List<JsonObject> =

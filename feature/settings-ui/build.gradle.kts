@@ -19,6 +19,8 @@ dependencies {
     implementation(project(":core:mvi"))
     implementation(project(":core:ui"))
 
+    // The "Your data" card's file pickers.
+    implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
 }

@@ -26,6 +26,8 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -41,6 +43,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.github.dewfallapp.core.designsystem.R as DesignR
+import io.github.dewfallapp.core.designsystem.theme.DewfallOpacity
 import io.github.dewfallapp.core.designsystem.theme.DewfallSpacing
 import io.github.dewfallapp.core.designsystem.theme.ReadableWidth
 import io.github.dewfallapp.core.model.StorageLimit
@@ -55,17 +58,28 @@ private val RowHeight = 56.dp
 internal val RowPadding = 12.dp
 
 /** The space around the dialog's body, as Material's AlertDialog has it. */
-private val DialogPadding = 24.dp
+internal val DialogPadding = 24.dp
 
 /** The smallest height of a choice in the dialog, Material's 48dp touch target and more. */
 internal val ChoiceHeight = 48.dp
 
 /**
+ * What the Settings screen reports besides its intents: [onOpenBatterySetting] opens the battery
+ * step, and [onExport] and [onImport] open Android's file picker. None changes state.
+ */
+internal class SettingsActions(
+    val onIntent: (SettingsIntent) -> Unit,
+    val onOpenBatterySetting: () -> Unit,
+    val onExport: () -> Unit,
+    val onImport: () -> Unit,
+)
+
+/**
  * The Settings screen, after the design's "Settings" frames: its top bar, then the "Overnight
- * downloads" section with its card, then the "Cleanup" section with its card, and the storage
- * limit's dialog while [SettingsState.choosing]. It is stateless: it shows [state] and reports taps
- * through [onIntent], and the "Battery setting" row's tap, which opens another screen and changes
- * no state, through [onOpenBatterySetting].
+ * downloads" section with its card, then the "Cleanup" section with its card, then the "Your data"
+ * section with its card, the storage limit's dialog while [SettingsState.choosing], and the "Import
+ * data?" dialog while [SettingsState.confirm] holds a read file's counts. It is stateless: it shows
+ * [state], shows its messages in [snackbarHostState], and reports taps through [actions].
  *
  * Its background fills the window behind the system bars. Its content sits in one centered column
  * at most ReadableWidth wide, inside the safe drawing area, so nothing is under the system bars,
@@ -75,10 +89,11 @@ internal val ChoiceHeight = 48.dp
 @Composable
 internal fun SettingsScreen(
     state: SettingsState,
-    onIntent: (SettingsIntent) -> Unit,
-    onOpenBatterySetting: () -> Unit,
+    snackbarHostState: SnackbarHostState,
+    actions: SettingsActions,
     modifier: Modifier = Modifier,
 ) {
+    val onIntent = actions.onIntent
     Surface(modifier = modifier.fillMaxSize()) {
         Box(
             modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing),
@@ -99,23 +114,29 @@ internal fun SettingsScreen(
                         limit = state.limit,
                         onClick = { onIntent(SettingsIntent.OpenLimit) },
                     )
-                    BatteryRow(onClick = onOpenBatterySetting)
+                    BatteryRow(onClick = actions.onOpenBatterySetting)
                 }
                 SectionTitle(R.string.settings_cleanup)
                 Card {
                     CleanupCard(cleanup = state.cleanup, onIntent = onIntent)
                 }
+                SectionTitle(R.string.settings_data)
+                Card {
+                    DataCard(
+                        busy = state.dataBusy,
+                        onExport = actions.onExport,
+                        onImport = actions.onImport,
+                    )
+                }
             }
+            SnackbarHost(
+                hostState = snackbarHostState,
+                modifier = Modifier.align(Alignment.BottomCenter).widthIn(max = ReadableWidth),
+                snackbar = { MessageSnackbar(it.visuals.message) },
+            )
         }
     }
-    val limit = state.limit
-    if (state.choosing && limit != null) {
-        LimitDialog(
-            chosen = limit,
-            onChoose = { onIntent(SettingsIntent.ChooseLimit(it)) },
-            onClose = { onIntent(SettingsIntent.CloseLimit) },
-        )
-    }
+    SettingsDialogs(state = state, onIntent = onIntent)
 }
 
 /** "Dewfall" and "Settings" under it, with no search button, as the design brief says. */
@@ -260,19 +281,23 @@ internal fun SettingRow(
     }
 }
 
-/** A row's [title] and its [text] under it, which take the row's free width. */
+/**
+ * A row's [title] and its [text] under it, which take the row's free width. Unless [enabled], both
+ * are `on-surface` at the design system's disabled-content opacity.
+ */
 @Composable
-internal fun RowScope.RowText(title: String, text: String) {
+internal fun RowScope.RowText(title: String, text: String, enabled: Boolean = true) {
+    val disabled = MaterialTheme.colorScheme.onSurface.copy(alpha = DewfallOpacity.DISABLED_CONTENT)
     Column(modifier = Modifier.weight(1f)) {
         Text(
             text = title,
             style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurface,
+            color = if (enabled) MaterialTheme.colorScheme.onSurface else disabled,
         )
         Text(
             text = text,
             style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = if (enabled) MaterialTheme.colorScheme.onSurfaceVariant else disabled,
         )
     }
 }
@@ -284,7 +309,7 @@ internal fun RowScope.RowText(title: String, text: String) {
 // BasicAlertDialog is still marked experimental.
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun LimitDialog(
+internal fun LimitDialog(
     chosen: StorageLimit,
     onChoose: (StorageLimit) -> Unit,
     onClose: () -> Unit,

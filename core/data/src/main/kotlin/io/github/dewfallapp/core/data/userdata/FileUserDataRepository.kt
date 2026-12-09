@@ -154,7 +154,9 @@ constructor(
 
     /**
      * The data to export, or null when the settings can't be read, so an export never writes the
-     * defaults in place of the user's choices, or when the database fails.
+     * defaults in place of the user's choices, when the database fails, or when a list is over the
+     * reader's entry limit. It runs before the picked file opens, because opening it empties a file
+     * that the user picked again.
      */
     private suspend fun currentData(): UserData? {
         val limit = limits.limitForDownloads.first()
@@ -165,6 +167,11 @@ constructor(
         }
         return snapshotOrNull()
             ?.toUserData(ExportedSettings(limit, settings.watched, settings.clearUnwatched))
+            ?.takeIf { data ->
+                ExportFileWriter.fitsEntryLimit(data).also { fits ->
+                    if (!fits) log.warn("Export has a list over the entry limit")
+                }
+            }
     }
 
     /**

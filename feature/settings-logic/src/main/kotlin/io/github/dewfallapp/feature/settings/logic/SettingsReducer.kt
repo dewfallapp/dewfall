@@ -9,24 +9,57 @@ import io.github.dewfallapp.core.mvi.Reducer
  * phone answers with it, so a save that fails leaves the row as the phone holds it. The cleanup
  * settings work the same way: a choice or a toggle changes no state, and the card shows the new
  * value when the phone answers with it. The ViewModel saves one only once the settings are read.
- * The screen has no effects, so its effect type is Nothing.
+ *
+ * A picked file makes the "Your data" rows busy until its export or import ends. A picked file
+ * while they are busy changes nothing, and the ViewModel ignores it too. A read file opens the
+ * "Import data?" dialog, and the rows wait for the user's answer. Every end shows its message once,
+ * as an effect, and frees the rows.
  */
-object SettingsReducer : Reducer<SettingsState, SettingsIntent, Nothing> {
+object SettingsReducer : Reducer<SettingsState, SettingsIntent, SettingsEffect> {
     override fun reduce(
         state: SettingsState,
         intent: SettingsIntent,
-    ): Next<SettingsState, Nothing> =
-        Next(
-            when (intent) {
-                is SettingsIntent.LimitRead -> state.copy(limit = intent.limit)
-                SettingsIntent.OpenLimit -> {
-                    if (state.limit == null) state else state.copy(choosing = true)
-                }
-                SettingsIntent.CloseLimit,
-                is SettingsIntent.ChooseLimit -> state.copy(choosing = false)
-                is SettingsIntent.CleanupRead -> state.copy(cleanup = intent.settings)
-                is SettingsIntent.ChooseWatched,
-                is SettingsIntent.SetClearUnwatched -> state
-            },
-        )
+    ): Next<SettingsState, SettingsEffect> =
+        when (intent) {
+            is SettingsIntent.ExportTo,
+            is SettingsIntent.ImportFrom -> Next(state.copy(dataBusy = true))
+            is SettingsIntent.ImportAsked -> Next(state.copy(confirm = intent.counts))
+            SettingsIntent.ConfirmImport -> Next(state.copy(confirm = null))
+            SettingsIntent.CancelImport -> Next(state.copy(dataBusy = false, confirm = null))
+            is SettingsIntent.DataEnded -> {
+                Next(
+                    state.copy(dataBusy = false, confirm = null),
+                    listOf(SettingsEffect.ShowData(intent.message)),
+                )
+            }
+            is SettingsIntent.LimitRead,
+            SettingsIntent.OpenLimit,
+            SettingsIntent.CloseLimit,
+            is SettingsIntent.ChooseLimit,
+            is SettingsIntent.CleanupRead,
+            is SettingsIntent.ChooseWatched,
+            is SettingsIntent.SetClearUnwatched -> Next(settingsState(state, intent))
+        }
+
+    /** The storage limit's and the cleanup settings' intents, which have no effects. */
+    private fun settingsState(state: SettingsState, intent: SettingsIntent): SettingsState =
+        when (intent) {
+            is SettingsIntent.LimitRead -> state.copy(limit = intent.limit)
+            SettingsIntent.OpenLimit -> {
+                if (state.limit == null) state else state.copy(choosing = true)
+            }
+            SettingsIntent.CloseLimit,
+            is SettingsIntent.ChooseLimit -> state.copy(choosing = false)
+            is SettingsIntent.CleanupRead -> state.copy(cleanup = intent.settings)
+            // The "Your data" intents, which reduce handles before it comes here, and the cleanup
+            // choices, which change the state only once the setting is read back.
+            is SettingsIntent.ChooseWatched,
+            is SettingsIntent.SetClearUnwatched,
+            is SettingsIntent.ExportTo,
+            is SettingsIntent.ImportFrom,
+            is SettingsIntent.ImportAsked,
+            SettingsIntent.ConfirmImport,
+            SettingsIntent.CancelImport,
+            is SettingsIntent.DataEnded -> state
+        }
 }

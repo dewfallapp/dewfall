@@ -1,8 +1,9 @@
-## Purpose
+# data-export Specification
 
+## Purpose
 Export and import of the user's data to one file the user picks, so subscriptions, watch history, Keep marks and settings survive a lost or new phone, since Dewfall has no account.
 
-## ADDED Requirements
+## Requirements
 
 ### Requirement: The export writes one file the user picks
 Tapping "Export data" SHALL open Android's file picker to create a file, with the suggested name "dewfall-data-" followed by the phone's local date and ".json", such as "dewfall-data-2026-12-08.json". When the user picks a place, the app SHALL write the whole export to that file, replacing what it held. When the user leaves the picker without picking, nothing SHALL happen.
@@ -176,6 +177,10 @@ When the export file can't be written, the screen SHALL say "Couldn't save the f
 #### Scenario: An export too large to read back
 - **WHEN** the phone's data would make a file larger than 32 MiB
 - **THEN** the export stops before it passes 32 MiB, and the screen says "Couldn't save the file. Try again."
+
+#### Scenario: An export too large to import
+- **WHEN** the phone holds more than 500,000 rows of one kind, such as videos that had a download
+- **THEN** the export writes nothing, and the screen says "Couldn't save the file. Try again."
 
 #### Scenario: The phone's storage is full
 - **WHEN** the user imports and the phone can't save the rows

@@ -5,7 +5,7 @@
 - The user's data lives in two places. The Room database, still at version 1, holds `channels`, `videos`, `watch_state`, `downloads`, `kept_videos`, `download_history` and `space_wait` (docs/architecture.md#database-tables). The Preferences DataStore file `settings` holds `onboarding_ended`, `storage_limit_gb`, `delete_watched` and `clear_unwatched`, each key owned by its repository in `:core:data` (ADR 0013, which already says #68's export must read this store and its import write it).
 - The Takeout import (#51) is the model for reading a picked file: `:core:takeout` is a plain Kotlin/JVM reader with byte limits, `:core:data`'s DocumentOpener opens the picked URI through ContentResolver with no lasting permission, and the repository maps every failure to one result. This change is apart from it: Takeout reads Google's file, this one reads Dewfall's own.
 - kotlinx.serialization's JSON already ships through `:core:database`, which stores thumbnail lists with it, and the Kotlin serialization plugin is in the version catalog.
-- The Settings screen (#63, #64) has two cards and one dialog, MVI with no effects yet, and a ViewModel that takes no dispatcher.
+- The Settings screen (#63, #64) has two cards and one dialog, MVI with no effects yet (this change adds its first), and a ViewModel that takes no dispatcher.
 
 ## Goals / Non-Goals
 
@@ -100,9 +100,9 @@ Before the database merge, the repository writes the three settings in one `edit
 
 ### The Settings screen
 
-- SettingsState gains `dataBusy: Boolean`, `confirm: ImportCounts?` and `message: DataMessage?`. DataMessage is a pending effect kept as state until the UI reports it shown, as the MVI contract in docs/architecture.md asks.
+- SettingsState gains `dataBusy: Boolean` and `confirm: ImportCounts?`. The message is a one-time effect, `SettingsEffect.ShowData(DataMessage)`, which MviViewModel keeps pending as state until the UI reports it handled, as the MVI contract in docs/architecture.md asks. The screen shows it with HandleEffects, which the Downloads screen already uses for "Download removed". HandleEffects moves from `:feature:downloads-ui` to `:core:ui` unchanged, because a feature module can't depend on another feature's modules.
 - The rows launch the pickers themselves, with `rememberLauncherForActivityResult`: `CreateDocument("application/json")` with the suggested name, and `OpenDocument` with `*/*`, as the Takeout import does, because the app that holds a file reports its type itself. Opening a picker changes no state, so it isn't an intent. While `dataBusy` is true the rows are disabled.
-- The picker's result comes back as an intent, `ExportTo(file)` or `ImportFrom(file)`. The ViewModel runs the repository and dispatches `ExportEnded`, `ImportRead` and `ImportEnded`. "Import" in the dialog sends `ConfirmImport`, whose PendingImport the ViewModel keeps in a private field, not in the state, since it can hold 100,000 rows. A process death drops it and the dialog with it, and nothing is imported.
+- The picker's result comes back as an intent, `ExportTo(file)` or `ImportFrom(file)`. The ViewModel runs the repository and dispatches `ImportAsked(counts)` when a file was read, and `DataEnded(message)` when an export or import ends, or a file can't be read. "Import" in the dialog sends `ConfirmImport` and "Cancel" `CancelImport`, whose PendingImport the ViewModel keeps in a private field, not in the state, since it can hold 100,000 rows. A process death drops it and the dialog with it, and nothing is imported.
 - The suggested name is a pure function of the date in `:feature:settings-logic`, with a test, and the UI calls it with the phone's local date when the row is tapped.
 - The message shows in a SnackbarHost at the bottom of the screen's content, inside the safe drawing area, so it sits above the navigation bar and the mini player. A snackbar's text is announced by screen readers.
 

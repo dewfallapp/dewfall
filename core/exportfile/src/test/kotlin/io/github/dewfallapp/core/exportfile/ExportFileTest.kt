@@ -11,6 +11,7 @@ import java.io.InputStream
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 import kotlin.time.Instant
@@ -308,6 +309,35 @@ class ExportFileTest {
 
         assertIs<ExportRead.Read>(read(fileOfIds(count = most)))
         assertEquals(ExportRead.NotReadable, read(fileOfIds(count = most + 1)))
+    }
+
+    @Test
+    fun `a list of the most entries is written`() {
+        val most = emptyData().copy(hadDownload = List(ExportFormat.MAX_ENTRIES) { video(id(it)) })
+
+        assertTrue(ExportFileWriter.fitsEntryLimit(most))
+        assertEquals(most, readBack(most))
+    }
+
+    @Test
+    fun `any list with one entry more than the most isn't written at all`() {
+        val count = ExportFormat.MAX_ENTRIES + 1
+        val full = fullData()
+        // The check comes before writing, so the same entry repeated is enough.
+        val overs =
+            listOf(
+                emptyData().copy(subscriptions = List(count) { full.subscriptions[0] }),
+                emptyData().copy(watchStates = List(count) { full.watchStates[0] }),
+                emptyData().copy(kept = List(count) { full.kept[0] }),
+                emptyData().copy(hadDownload = List(count) { full.hadDownload[0] }),
+            )
+        for (over in overs) {
+            val out = ByteArrayOutputStream()
+
+            assertFalse(ExportFileWriter.fitsEntryLimit(over))
+            assertFailsWith<IOException> { ExportFileWriter.write(over, EXPORTED_AT, out) }
+            assertEquals(0, out.size())
+        }
     }
 
     @Test

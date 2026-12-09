@@ -26,6 +26,7 @@ import io.github.dewfallapp.core.database.UserDataRows
 import io.github.dewfallapp.core.database.WatchStateEntity
 import io.github.dewfallapp.core.exportfile.ExportFileReader
 import io.github.dewfallapp.core.exportfile.ExportFileWriter
+import io.github.dewfallapp.core.exportfile.ExportFormat
 import io.github.dewfallapp.core.exportfile.ExportRead
 import io.github.dewfallapp.core.exportfile.ExportedChannel
 import io.github.dewfallapp.core.exportfile.ExportedKeep
@@ -434,6 +435,21 @@ class FileUserDataRepositoryTest {
             assertFalse(created)
             assertEquals(listOf("Dewfall.UserData Export couldn't read the settings"), lines)
         }
+    }
+
+    @Test
+    fun `an export with a list over the most entries fails, and opens no file`() = runTest {
+        var created = false
+        val creator = FakeCreator {
+            created = true
+            ByteArrayOutputStream()
+        }
+        val rows = ROWS.copy(hadDownload = List(ExportFormat.MAX_ENTRIES + 1) { VIDEO_A })
+        val repository = repository(dao = FakeUserDataDao(rows), creator = creator)
+
+        assertEquals(ExportResult.FAILED, repository.export(FILE))
+        assertFalse(created)
+        assertEquals(listOf("Dewfall.UserData Export has a list over the entry limit"), lines)
     }
 
     @Test

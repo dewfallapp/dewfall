@@ -22,19 +22,34 @@ import kotlinx.serialization.json.encodeToStream
 object ExportFileWriter {
     /**
      * Writes [data], exported at [exportedAt], to [out] as UTF-8 JSON, and leaves flushing and
-     * closing [out] to the caller. It throws IOException when the stream fails, or when the file
-     * would be larger than [ExportFormat.MAX_BYTES], which the reader refuses, so an export never
-     * ends with a file that Dewfall can't read. Some bytes may already be written then.
+     * closing [out] to the caller. It throws IOException when the stream fails, when a list holds
+     * more than [ExportFormat.MAX_ENTRIES] entries, before it writes anything, or when the file
+     * would be larger than [ExportFormat.MAX_BYTES], all of which the reader refuses, so an export
+     * never ends with a file that Dewfall can't read. Some bytes may already be written then.
      */
     fun write(data: UserData, exportedAt: Instant, out: OutputStream) {
         write(data, exportedAt, out, ExportFormat.MAX_BYTES)
     }
+
+    /**
+     * Whether every list of [data] holds at most [ExportFormat.MAX_ENTRIES] entries, which the
+     * reader takes. An export checks it before it opens the picked file, so a file that the writer
+     * would refuse is never emptied.
+     */
+    fun fitsEntryLimit(data: UserData): Boolean =
+        maxOf(
+            data.subscriptions.size,
+            data.watchStates.size,
+            data.kept.size,
+            data.hadDownload.size,
+        ) <= ExportFormat.MAX_ENTRIES
 
     /** [write] with a size limit of [maxBytes], which tests make small. */
     // encodeToStream is still marked experimental. It writes straight to the stream, with no copy
     // of the whole text in memory.
     @OptIn(ExperimentalSerializationApi::class)
     internal fun write(data: UserData, exportedAt: Instant, out: OutputStream, maxBytes: Long) {
+        if (!fitsEntryLimit(data)) throw IOException("Export list over the entry limit")
         strict.encodeToStream(
             FileV1.serializer(),
             data.toFile(exportedAt),

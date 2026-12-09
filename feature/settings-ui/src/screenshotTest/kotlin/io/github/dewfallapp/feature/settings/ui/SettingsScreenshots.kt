@@ -65,3 +65,14 @@ private fun LimitDialogScreenshot() = LimitDialogPreview()
 )
 @Composable
 private fun LimitDialogDynamicScreenshot() = LimitDialogDynamicPreview()
+
+@PreviewTest
+@Preview(name = "Light", heightDp = 1000)
+@Preview(
+    name = "Dark",
+    uiMode = Configuration.UI_MODE_NIGHT_YES or Configuration.UI_MODE_TYPE_NORMAL,
+    heightDp = 1000,
+)
+@Preview(name = "LargeFont", fontScale = 2f, heightDp = 1700)
+@Composable
+private fun SettingsDataBusyScreenshot() = SettingsDataBusyPreview()

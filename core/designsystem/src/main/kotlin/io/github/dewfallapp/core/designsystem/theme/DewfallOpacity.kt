@@ -11,4 +11,7 @@ object DewfallOpacity {
      * behind the fullscreen player's controls over video.
      */
     const val DURATION_SCRIM = 0.8f
+
+    /** disabled-content, 0.38. Disabled text and icons: `on-surface` at this opacity. */
+    const val DISABLED_CONTENT = 0.38f
 }

@@ -3,6 +3,7 @@ package io.github.dewfallapp.feature.settings.logic
 import io.github.dewfallapp.core.model.CleanupSettings
 import io.github.dewfallapp.core.model.StorageLimit
 import io.github.dewfallapp.core.model.WatchedCleanup
+import java.time.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -13,10 +14,13 @@ private val CHOOSING = SettingsState(limit = StorageLimit.GB_10, choosing = true
 private val CLEANUP_READ = READ.copy(cleanup = CleanupSettings.DEFAULT)
 private val CLEANUP_ONLY = SettingsState(cleanup = CleanupSettings(WatchedCleanup.NEVER, true))
 private val CHOOSING_WITH_CLEANUP = CHOOSING.copy(cleanup = CleanupSettings.DEFAULT)
+private val COUNTS = ImportCounts(channels = 42, videos = 310, kept = 5)
+private val BUSY = CLEANUP_READ.copy(dataBusy = true)
+private val ASKING = BUSY.copy(confirm = COUNTS)
 
 /** Every kind of state the screen can be in. */
 private val ALL_STATES =
-    listOf(UNREAD, READ, CHOOSING, CLEANUP_READ, CLEANUP_ONLY, CHOOSING_WITH_CLEANUP)
+    listOf(UNREAD, READ, CHOOSING, CLEANUP_READ, CLEANUP_ONLY, CHOOSING_WITH_CLEANUP, BUSY, ASKING)
 
 private fun reduce(state: SettingsState, intent: SettingsIntent) =
     SettingsReducer.reduce(state, intent)
@@ -105,5 +109,82 @@ class SettingsReducerTest {
                 assertTrue(reduce(state, intent).effects.isEmpty())
             }
         }
+    }
+
+    @Test
+    fun `a picked file makes the rows busy, with no message`() {
+        for (state in ALL_STATES) {
+            for (intent in
+                listOf(
+                    SettingsIntent.ExportTo("content://a"),
+                    SettingsIntent.ImportFrom("content://a"),
+                )) {
+                val next = reduce(state, intent)
+
+                assertEquals(state.copy(dataBusy = true), next.state)
+                assertEquals(emptyList(), next.effects)
+            }
+        }
+    }
+
+    @Test
+    fun `a read file opens the dialog with its counts, and the rows stay busy`() {
+        val next = reduce(BUSY, SettingsIntent.ImportAsked(COUNTS))
+
+        assertEquals(ASKING, next.state)
+        assertEquals(emptyList(), next.effects)
+    }
+
+    @Test
+    fun `Import closes the dialog, and the rows stay busy until the import ends`() {
+        val next = reduce(ASKING, SettingsIntent.ConfirmImport)
+
+        assertEquals(BUSY, next.state)
+        assertEquals(emptyList(), next.effects)
+    }
+
+    @Test
+    fun `Cancel closes the dialog and frees the rows, with no message`() {
+        val next = reduce(ASKING, SettingsIntent.CancelImport)
+
+        assertEquals(CLEANUP_READ, next.state)
+        assertEquals(emptyList(), next.effects)
+    }
+
+    @Test
+    fun `every end frees the rows, closes the dialog and shows its message once`() {
+        for (state in ALL_STATES) {
+            for (message in DataMessage.entries) {
+                val next = reduce(state, SettingsIntent.DataEnded(message))
+
+                assertEquals(state.copy(dataBusy = false, confirm = null), next.state)
+                assertEquals(listOf(SettingsEffect.ShowData(message)), next.effects)
+            }
+        }
+    }
+
+    @Test
+    fun `the settings' intents show no message`() {
+        val intents =
+            listOf(
+                SettingsIntent.LimitRead(StorageLimit.GB_20),
+                SettingsIntent.OpenLimit,
+                SettingsIntent.CloseLimit,
+                SettingsIntent.ChooseLimit(StorageLimit.GB_5),
+                SettingsIntent.CleanupRead(CleanupSettings.DEFAULT),
+                SettingsIntent.ChooseWatched(WatchedCleanup.NEVER),
+                SettingsIntent.SetClearUnwatched(true),
+            )
+        for (state in ALL_STATES) {
+            for (intent in intents) {
+                assertEquals(emptyList(), reduce(state, intent).effects)
+            }
+        }
+    }
+
+    @Test
+    fun `the suggested name holds the date`() {
+        assertEquals("dewfall-data-2026-12-08.json", exportFileName(LocalDate.of(2026, 12, 8)))
+        assertEquals("dewfall-data-2027-01-31.json", exportFileName(LocalDate.of(2027, 1, 31)))
     }
 }

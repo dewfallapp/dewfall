@@ -2,8 +2,10 @@ package io.github.dewfallapp.feature.settings.ui
 
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import io.github.dewfallapp.core.designsystem.theme.DewfallSpacing
 import io.github.dewfallapp.core.designsystem.theme.DewfallTheme
@@ -20,7 +22,17 @@ import io.github.dewfallapp.feature.settings.logic.SettingsState
 @Composable
 internal fun ScreenPreview(state: SettingsState, dynamicColor: Boolean = false) {
     DewfallTheme(dynamicColor = dynamicColor) {
-        SettingsScreen(state = state, onIntent = {}, onOpenBatterySetting = {})
+        SettingsScreen(
+            state = state,
+            snackbarHostState = remember { SnackbarHostState() },
+            actions =
+                SettingsActions(
+                    onIntent = {},
+                    onOpenBatterySetting = {},
+                    onExport = {},
+                    onImport = {},
+                ),
+        )
     }
 }
 
@@ -70,4 +82,10 @@ internal fun LimitDialogPreview() {
 @Composable
 internal fun LimitDialogDynamicPreview() {
     DialogPreview(dynamicColor = true)
+}
+
+/** Every setting read while an export runs, so the "Your data" rows are disabled. */
+@Composable
+internal fun SettingsDataBusyPreview() {
+    ScreenPreview(READ.copy(dataBusy = true))
 }
