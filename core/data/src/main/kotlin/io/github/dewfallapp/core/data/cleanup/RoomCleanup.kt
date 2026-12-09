@@ -22,8 +22,6 @@ import kotlin.time.Instant
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /** The phone's time zone now. Tests fix it. */
@@ -46,11 +44,11 @@ constructor(
     private val night: CleanupNight,
     private val clock: Clock,
     private val zone: CurrentZone,
+    private val lock: CleanupLock,
     @DownloadFilesDispatcher private val filesDispatcher: CoroutineDispatcher,
     logger: Logger,
 ) : Cleanup {
     private val log = logger.withTag("Cleanup")
-    private val running = Mutex()
 
     override suspend fun startNight(runStart: Instant): CleanupRun.Overnight? {
         val zone = zone.now()
@@ -100,12 +98,13 @@ constructor(
     }
 
     /**
-     * Reads the settings, takes [cutoffs] from them, and deletes what is due, one run at a time.
+     * Reads the settings, takes [cutoffs] from them, and deletes what is due, under [CleanupLock],
+     * so one run at a time, and never while an import writes its settings and merges its marks.
      * Unreadable settings delete nothing.
      */
     private suspend fun deleteDue(
         cutoffs: (CleanupSettings) -> CleanupCutoffs,
-    ): Int = running.withLock {
+    ): Int = lock.withLock {
         val current = settings.settingsForCleanup.first() ?: return@withLock 0
         val due = cutoffs(current)
         if (due.none) return@withLock 0

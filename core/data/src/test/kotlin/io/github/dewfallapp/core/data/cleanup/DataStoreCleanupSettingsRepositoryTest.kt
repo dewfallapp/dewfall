@@ -86,7 +86,12 @@ class DataStoreCleanupSettingsRepositoryTest {
     @Test
     fun `the settings are the defaults at first`() = runTest {
         val repository =
-            DataStoreCleanupSettingsRepository(fileStore(backgroundScope), this, logger)
+            DataStoreCleanupSettingsRepository(
+                fileStore(backgroundScope),
+                this,
+                logger,
+                CleanupSettingsWrites(),
+            )
 
         assertEquals(CleanupSettings.DEFAULT, repository.settings.first())
         assertEquals(CleanupSettings.DEFAULT, repository.settingsForCleanup.first())
@@ -97,7 +102,12 @@ class DataStoreCleanupSettingsRepositoryTest {
     @Test
     fun `each choice and the switch are the settings once set`() = runTest {
         val repository =
-            DataStoreCleanupSettingsRepository(fileStore(backgroundScope), this, logger)
+            DataStoreCleanupSettingsRepository(
+                fileStore(backgroundScope),
+                this,
+                logger,
+                CleanupSettingsWrites(),
+            )
 
         for (choice in WatchedCleanup.entries) {
             for (on in listOf(true, false)) {
@@ -115,7 +125,8 @@ class DataStoreCleanupSettingsRepositoryTest {
     @Test
     fun `each choice is stored under its fixed name`() = runTest {
         val store = FakeStore()
-        val repository = DataStoreCleanupSettingsRepository(store, this, logger)
+        val repository =
+            DataStoreCleanupSettingsRepository(store, this, logger, CleanupSettingsWrites())
         val names =
             mapOf(
                 WatchedCleanup.NEXT_NIGHT to "next_night",
@@ -138,7 +149,8 @@ class DataStoreCleanupSettingsRepositoryTest {
         store.updateData {
             mutablePreferencesOf(DELETE_WATCHED to "tomorrow", CLEAR_UNWATCHED to true)
         }
-        val repository = DataStoreCleanupSettingsRepository(store, this, logger)
+        val repository =
+            DataStoreCleanupSettingsRepository(store, this, logger, CleanupSettingsWrites())
 
         assertEquals(
             CleanupSettings(WatchedCleanup.DEFAULT, clearUnwatched = true),
@@ -152,7 +164,12 @@ class DataStoreCleanupSettingsRepositoryTest {
         // Field 15 with wire type 7, which protobuf doesn't have, so parsing fails at once.
         File(folder, "settings.preferences_pb").writeBytes(byteArrayOf(0x7f, 0x01, 0x02, 0x03))
         val repository =
-            DataStoreCleanupSettingsRepository(fileStore(backgroundScope), this, logger)
+            DataStoreCleanupSettingsRepository(
+                fileStore(backgroundScope),
+                this,
+                logger,
+                CleanupSettingsWrites(),
+            )
 
         assertEquals(CleanupSettings.DEFAULT, repository.settings.first())
         assertEquals(CleanupSettings.DEFAULT, repository.settingsForCleanup.first())
@@ -165,7 +182,8 @@ class DataStoreCleanupSettingsRepositoryTest {
         val store = FakeStore()
         store.updateData { mutablePreferencesOf(DELETE_WATCHED to "right_away") }
         store.failReads = true
-        val repository = DataStoreCleanupSettingsRepository(store, this, logger)
+        val repository =
+            DataStoreCleanupSettingsRepository(store, this, logger, CleanupSettingsWrites())
 
         assertEquals(CleanupSettings.DEFAULT, repository.settings.first())
         assertEquals(null, repository.settingsForCleanup.first())
@@ -179,7 +197,13 @@ class DataStoreCleanupSettingsRepositoryTest {
             val store = FakeStore()
             store.updateData { mutablePreferencesOf(DELETE_WATCHED to "after_a_week") }
             store.failReads = true
-            val repository = DataStoreCleanupSettingsRepository(store, backgroundScope, logger)
+            val repository =
+                DataStoreCleanupSettingsRepository(
+                    store,
+                    backgroundScope,
+                    logger,
+                    CleanupSettingsWrites(),
+                )
             val forCleanup = mutableListOf<CleanupSettings?>()
             val forScreens = mutableListOf<CleanupSettings>()
             repository.settingsForCleanup.onEach { forCleanup += it }.launchIn(backgroundScope)
@@ -207,7 +231,13 @@ class DataStoreCleanupSettingsRepositoryTest {
     fun `a write finishes after its caller is cancelled`() = runTest {
         val gate = CompletableDeferred<Unit>()
         val store = FakeStore(gate = gate)
-        val repository = DataStoreCleanupSettingsRepository(store, backgroundScope, logger)
+        val repository =
+            DataStoreCleanupSettingsRepository(
+                store,
+                backgroundScope,
+                logger,
+                CleanupSettingsWrites(),
+            )
 
         val caller = launch { repository.setWatched(WatchedCleanup.NEVER) }
         runCurrent()
@@ -222,7 +252,13 @@ class DataStoreCleanupSettingsRepositoryTest {
     fun `a later choice is saved after an earlier one that is still being written`() = runTest {
         val firstWrite = CompletableDeferred<Unit>()
         val store = FakeStore(firstWriteGate = firstWrite)
-        val repository = DataStoreCleanupSettingsRepository(store, backgroundScope, logger)
+        val repository =
+            DataStoreCleanupSettingsRepository(
+                store,
+                backgroundScope,
+                logger,
+                CleanupSettingsWrites(),
+            )
 
         launch { repository.setWatched(WatchedCleanup.NEVER) }
         runCurrent()
@@ -237,7 +273,12 @@ class DataStoreCleanupSettingsRepositoryTest {
     @Test
     fun `a write that fails is logged and not thrown`() = runTest {
         val repository =
-            DataStoreCleanupSettingsRepository(FakeStore(failWrites = true), this, logger)
+            DataStoreCleanupSettingsRepository(
+                FakeStore(failWrites = true),
+                this,
+                logger,
+                CleanupSettingsWrites(),
+            )
 
         repository.setWatched(WatchedCleanup.RIGHT_AWAY)
         repository.setClearUnwatched(true)

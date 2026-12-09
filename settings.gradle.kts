@@ -38,6 +38,10 @@ include(":core:designsystem")
 
 include(":core:download")
 
+// The reader and writer of Dewfall's export file, for the export and import of the user's data.
+// See docs/architecture.md#the-export-and-import.
+include(":core:exportfile")
+
 include(":core:logging")
 
 include(":core:model")

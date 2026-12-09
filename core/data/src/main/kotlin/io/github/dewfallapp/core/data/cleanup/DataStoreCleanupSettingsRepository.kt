@@ -19,8 +19,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 
 /** The settings store's key for when watched downloads are deleted, one of [WATCHED_NAMES]. */
 internal val DELETE_WATCHED = stringPreferencesKey("delete_watched")
@@ -44,7 +42,8 @@ internal val WATCHED_NAMES: Map<WatchedCleanup, String> =
  * [CleanupSettingsRepository] in the settings store, under [DELETE_WATCHED] and [CLEAR_UNWATCHED].
  * A read that fails is tried again every 30 seconds, so neither Flow ends at an error, and a
  * warning is logged once for each run of failures. See ADR 0013. There is one for the app, so every
- * screen's writes wait on the same lock.
+ * screen's writes wait on the same lock, [CleanupSettingsWrites], which an import's write of the
+ * settings waits on too, so the last choice is saved last.
  */
 @Singleton
 internal class DataStoreCleanupSettingsRepository
@@ -53,11 +52,9 @@ constructor(
     @SettingsStore private val store: DataStore<Preferences>,
     @ApplicationScope private val externalScope: CoroutineScope,
     logger: Logger,
+    private val writes: CleanupSettingsWrites,
 ) : CleanupSettingsRepository {
     private val log = logger.withTag("Settings")
-
-    /** Holds each write until the one before it has finished, so the last choice is saved last. */
-    private val writes = Mutex()
 
     override val settings: Flow<CleanupSettings> =
         store.readsWithRetry(
@@ -91,7 +88,7 @@ constructor(
     /**
      * Runs [change] on the store in the app-wide scope and waits for it, logging no value. The
      * write starts in its caller, so it waits for [writes] in the order the calls came, and runs
-     * only after the writes asked for before it.
+     * only after the writes asked for before it, an import's included.
      */
     private suspend fun write(change: (MutablePreferences) -> Unit) {
         externalScope

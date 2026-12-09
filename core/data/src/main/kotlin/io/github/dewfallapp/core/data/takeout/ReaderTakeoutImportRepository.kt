@@ -86,7 +86,7 @@ constructor(
  * Checks [job] before each read, and throws its CancellationException once it is cancelled, so a
  * blocking read of a large file stops at the next chunk when the caller leaves.
  */
-private class CancellableStream(input: InputStream, private val job: Job) :
+internal class CancellableStream(input: InputStream, private val job: Job) :
     FilterInputStream(input) {
     override fun read(): Int {
         job.ensureActive()

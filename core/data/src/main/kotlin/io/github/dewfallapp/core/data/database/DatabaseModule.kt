@@ -13,6 +13,7 @@ import io.github.dewfallapp.core.database.DownloadDao
 import io.github.dewfallapp.core.database.DownloadFolderDao
 import io.github.dewfallapp.core.database.DownloadQueueDao
 import io.github.dewfallapp.core.database.KeptVideoDao
+import io.github.dewfallapp.core.database.UserDataDao
 import io.github.dewfallapp.core.database.VideoDao
 import io.github.dewfallapp.core.database.WatchStateDao
 import io.github.dewfallapp.core.database.buildDewfallDatabase
@@ -30,6 +31,8 @@ import kotlinx.coroutines.SupervisorJob
  * database through Hilt's `@TestInstallIn`, which names the module it replaces, as the tests do
  * with YouTubeModule.
  */
+// One provider for the database and one for each of its DAOs.
+@Suppress("TooManyFunctions")
 @Module
 @InstallIn(SingletonComponent::class)
 object DatabaseModule {
@@ -61,6 +64,9 @@ object DatabaseModule {
 
     @Provides
     fun provideAppDownloadDao(database: DewfallDatabase): AppDownloadDao = database.appDownloadDao()
+
+    @Provides
+    fun provideUserDataDao(database: DewfallDatabase): UserDataDao = database.userDataDao()
 
     @Provides fun provideClock(): Clock = Clock.System
 
