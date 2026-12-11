@@ -2,7 +2,7 @@
 
 ## Context
 
-[ADR 0010](../../../docs/adr/0010-download-engine.md)'s note for #283 explains WorkManager 2.12.0's race: as it starts in a new process, ForceStopRunnable schedules jobs again, through cleanUp after any end of a process whose work was RUNNING, and from API 30 after any REASON_USER_REQUESTED exit too. That races the job that started the process, and the work can end up RUNNING with no JobScheduler job. #283 fixed it for the tapped download on Android 10 to 13 with JoblessWorkCheck and `QueueScheduler.replaceJoblessRun`. The overnight work, a periodic unique work with charging and unmetered constraints ([ADR 0012](../../../docs/adr/0012-overnight-work.md)), meets the same race on every version, and the background-sync spec allows its cost until #288.
+[ADR 0010](../../../../docs/adr/0010-download-engine.md)'s note for #283 explains WorkManager 2.12.0's race: as it starts in a new process, ForceStopRunnable schedules jobs again, through cleanUp after any end of a process whose work was RUNNING, and from API 30 after any REASON_USER_REQUESTED exit too. That races the job that started the process, and the work can end up RUNNING with no JobScheduler job. #283 fixed it for the tapped download on Android 10 to 13 with JoblessWorkCheck and `QueueScheduler.replaceJoblessRun`. The overnight work, a periodic unique work with charging and unmetered constraints ([ADR 0012](../../../../docs/adr/0012-overnight-work.md)), meets the same race on every version, and the background-sync spec allows its cost until #288.
 
 The facts below come from the [work-runtime 2.12.0 sources jar](https://dl.google.com/android/maven2/androidx/work/work-runtime/2.12.0/work-runtime-2.12.0-sources.jar), read on December 11, 2026, with its line numbers.
 

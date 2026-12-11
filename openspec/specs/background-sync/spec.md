@@ -271,13 +271,6 @@ When the user stops Dewfall, such as with Force stop in Android's settings, or s
 - **WHEN** the app downloads one of its videos at night and the user force-stops Dewfall
 - **THEN** no more of it downloads that night, none of the app's downloads says "Paused", and they go on from their bytes on a night after the user opens the app again
 
-### Requirement: A second end of the process can hold the app's downloads until #288
-After WorkManager's race at a new process's start, which #288 fixes, a second end of the app's process during that run MAY leave the app's downloads until the app's process next starts. Once the app's process starts again, they SHALL go on from their bytes the next time the phone charges on an unmetered network.
-
-#### Scenario: Two ends of the process in one night
-- **WHEN** the app's process ends during one of its downloads, a new process goes on with it, and that process ends too
-- **THEN** the app's downloads may wait until the app is opened or the phone restarts, and then go on from their bytes the next time the conditions hold
-
 ### Requirement: The app's overnight work tries again with a growing wait
 When a run of the app's overnight work ends with its check failed, or with one of the app's downloads waiting for a connection or for space under the storage limit, or stopped by a failure on the phone, the app SHALL run the work again about 15 minutes later, then wait twice as long after each next such end, up to 4 hours, unless the two requirements below say otherwise. Each try SHALL run only while the phone charges on an unmetered network that Android sees as connected to the internet.
 
@@ -326,3 +319,21 @@ When one of the app's downloads fails because the phone has no room for it, or w
 #### Scenario: YouTube blocks a download at night
 - **WHEN** YouTube blocks one of the app's downloads at night for the first time, and the download waits
 - **THEN** the app downloads nothing more by itself that night, with no try, and goes on with its downloads after its next check
+
+### Requirement: A run that loses its place in Android's schedule ends and runs again
+When a new process goes on with a run of the app's overnight work while Android's job scheduler holds no job for it, the run SHALL end by itself within about a minute of its start, as a run that Android stops ends, keeping what its check saved and its download's bytes. The app SHALL then run the work again about 15 minutes later, only while the phone charges on an unmetered network.
+
+#### Scenario: Two ends of the process in one night
+- **WHEN** the app's process ends during one of its downloads at 40 percent, a new process goes on with it without a job, and a minute later that process ends too
+- **THEN** the download goes on from about 40 percent about 15 minutes after the new process started, while the phone charges on an unmetered network, without the app being opened
+
+#### Scenario: Unplugged after a new process's start
+- **WHEN** a new process goes on with the app's download without a job, and the user unplugs the phone 5 minutes later
+- **THEN** no more of it downloads while the phone is unplugged, and it goes on from its bytes the next time the phone charges on an unmetered network
+
+### Requirement: A run that ends for its lost place is no try, once per process
+A run that ends because it lost its place in Android's schedule SHALL neither count as a try nor start the count of tries again. Each start of the app's process SHALL end at most one run this way. A process that ends again in the seconds before the run ends MAY leave the app's downloads until the app's process next starts, and they SHALL then go on from their bytes the next time the phone charges on an unmetered network.
+
+#### Scenario: During a try
+- **WHEN** the run of the app's second try of the night goes on in a new process without a job
+- **THEN** the run ends by itself, the work runs again about 15 minutes later, and a run that then asks for a try waits for the third try's wait, 1 hour
