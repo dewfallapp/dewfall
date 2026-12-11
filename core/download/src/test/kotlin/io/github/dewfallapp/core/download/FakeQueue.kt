@@ -44,6 +44,12 @@ internal class FakeQueue : DownloadQueue, AppDownloadQueue, DownloadFolders {
     /** The videos whose download met the limit and waits for space, in order. */
     val spaceWaits = mutableListOf<VideoId>()
 
+    /**
+     * The bytes each row recorded when it met the limit, as DownloadQueueDao's `waitForSpace`
+     * copies them into `space_wait_bytes`, in order.
+     */
+    val spaceWaitBytes = mutableListOf<Long>()
+
     /** How many times every queued download was paused. */
     var pauses = 0
 
@@ -262,6 +268,9 @@ internal class FakeQueue : DownloadQueue, AppDownloadQueue, DownloadFolders {
 
     override suspend fun waitForSpace(videoId: VideoId, youtubeTries: Int): Boolean {
         spaceWaits += videoId
+        rows.value
+            .firstOrNull { it.videoId == videoId }
+            ?.let { spaceWaitBytes += it.downloadedBytes }
         return backToWaiting(videoId, youtubeTries)
     }
 
