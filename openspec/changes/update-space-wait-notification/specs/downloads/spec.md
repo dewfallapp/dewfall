@@ -21,7 +21,7 @@ With one video, the sentence SHALL be "1 new video is waiting for space." or "1 
 - **THEN** the app opens on the Downloads screen, with "Downloads" selected in the navigation bar
 
 #### Scenario: The wait ends
-- **WHEN** the notification shows and the user chooses a higher limit in Settings
+- **WHEN** the notification shows after the app's downloads met a 10 GB limit, and the user chooses 20 GB in Settings
 - **THEN** the notification goes
 
 #### Scenario: Swiped away
