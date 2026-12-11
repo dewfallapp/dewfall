@@ -1,5 +1,6 @@
 package io.github.dewfallapp.core.data.download
 
+import io.github.dewfallapp.core.model.StorageLimit
 import io.github.dewfallapp.core.model.VideoId
 
 /**
@@ -18,8 +19,8 @@ interface DownloadSpace {
     suspend fun budgetFor(videoId: VideoId, reserve: Long): SpaceBudget
 }
 
-/** What a [DownloadSpace.budgetFor] leaves. */
-fun interface SpaceBudget {
+/** What a [DownloadSpace.budgetFor] leaves, and the limit it compared. */
+interface SpaceBudget {
     /**
      * The bytes left now, negative when the space already passes the limit. It reads the limit from
      * memory each time, so a limit the user lowers takes effect at once, and is negative while the
@@ -27,4 +28,11 @@ fun interface SpaceBudget {
      * holds because only one download runs at a time.
      */
     fun left(): Long
+
+    /**
+     * The limit that the last [left] compared, or null when it couldn't be read or [left] wasn't
+     * called yet. A download that stops at the limit records it as the limit the wait met, so a
+     * raise between the check and the record still ends that wait.
+     */
+    fun limitRead(): StorageLimit?
 }

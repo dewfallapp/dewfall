@@ -229,7 +229,7 @@ constructor(
     private suspend fun importNow(data: UserData): ImportResult {
         val imported = cleanupLock.withLock {
             val raised = settingsWrites.withLock { writeSettings(data.settings) }
-            if (raised == true) endSpaceWait()
+            if (raised == true) endSpaceWait(data.settings.storageLimit)
             raised != null && merged(data)
         }
         if (imported) {
@@ -287,13 +287,14 @@ constructor(
         }
 
     /**
-     * Ends the wait for space after a higher limit, as StorageLimitRepository's set does. The limit
-     * is already saved, so a database error is only logged, as there.
+     * Ends the wait for space after a higher limit, as StorageLimitRepository's set does: only a
+     * wait whose downloads met a lower limit, or none they could read. The limit is already saved,
+     * so a database error is only logged, as there, and SpaceWaitNotice ends the wait later.
      */
     @Suppress("TooGenericExceptionCaught")
-    private suspend fun endSpaceWait() {
+    private suspend fun endSpaceWait(limit: StorageLimit) {
         try {
-            downloadDao.endSpaceWait()
+            downloadDao.endSpaceWaitUnder(limit.bytes)
         } catch (error: CancellationException) {
             throw error
         } catch (error: Exception) {

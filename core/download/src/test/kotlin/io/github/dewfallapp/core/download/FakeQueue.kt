@@ -7,6 +7,7 @@ import io.github.dewfallapp.core.data.download.DownloadQueue
 import io.github.dewfallapp.core.data.download.QueueState
 import io.github.dewfallapp.core.data.download.QueuedDownload
 import io.github.dewfallapp.core.model.DownloadFailure
+import io.github.dewfallapp.core.model.StorageLimit
 import io.github.dewfallapp.core.model.Thumbnail
 import io.github.dewfallapp.core.model.VideoId
 import kotlinx.coroutines.currentCoroutineContext
@@ -49,6 +50,9 @@ internal class FakeQueue : DownloadQueue, AppDownloadQueue, DownloadFolders {
      * copies them into `space_wait_bytes`, in order.
      */
     val spaceWaitBytes = mutableListOf<Long>()
+
+    /** The limit each download met when it began to wait for space, in order. */
+    val spaceWaitLimits = mutableListOf<StorageLimit?>()
 
     /** How many times every queued download was paused. */
     var pauses = 0
@@ -266,11 +270,16 @@ internal class FakeQueue : DownloadQueue, AppDownloadQueue, DownloadFolders {
             it.copy(state = QueueState.WAITING, youtubeTries = youtubeTries)
         }
 
-    override suspend fun waitForSpace(videoId: VideoId, youtubeTries: Int): Boolean {
+    override suspend fun waitForSpace(
+        videoId: VideoId,
+        youtubeTries: Int,
+        limit: StorageLimit?,
+    ): Boolean {
         spaceWaits += videoId
         rows.value
             .firstOrNull { it.videoId == videoId }
             ?.let { spaceWaitBytes += it.downloadedBytes }
+        spaceWaitLimits += limit
         return backToWaiting(videoId, youtubeTries)
     }
 

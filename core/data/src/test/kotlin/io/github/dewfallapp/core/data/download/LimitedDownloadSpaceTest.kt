@@ -13,6 +13,7 @@ import io.github.dewfallapp.core.model.VideoSummary
 import java.io.IOException
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -123,10 +124,16 @@ class LimitedDownloadSpaceTest {
             )
         val budget = space.budgetFor(video, reserve = 0)
 
+        assertNull(budget.limitRead())
+        assertEquals(6 * GB, budget.left())
+        assertEquals(StorageLimit.GB_10, budget.limitRead())
+
         limits.set(StorageLimit.GB_5)
         runCurrent()
 
         assertEquals(1 * GB, budget.left())
+        // It names the limit that its last left() compared.
+        assertEquals(StorageLimit.GB_5, budget.limitRead())
     }
 
     @Test
@@ -144,9 +151,11 @@ class LimitedDownloadSpaceTest {
             val budget = space.budgetFor(video, reserve = 0)
 
             assertEquals(-1, budget.left())
+            assertNull(budget.limitRead())
             limits.forDownloads.value = StorageLimit.GB_5
             runCurrent()
             assertEquals(4 * GB, budget.left())
+            assertEquals(StorageLimit.GB_5, budget.limitRead())
         }
 
     @Test
@@ -160,9 +169,12 @@ class LimitedDownloadSpaceTest {
                 logger,
             )
 
-        assertEquals(-1, space.budgetFor(video, reserve = 0).left())
+        val budget = space.budgetFor(video, reserve = 0)
+        assertEquals(-1, budget.left())
         assertEquals(1, lines.size)
         assertTrue(lines.single().startsWith("Download space unreadable"))
+        // The limit itself could be read, so the budget still names it.
+        assertEquals(StorageLimit.GB_50, budget.limitRead())
     }
 
     @Test

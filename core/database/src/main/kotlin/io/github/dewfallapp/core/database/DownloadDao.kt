@@ -83,7 +83,7 @@ abstract class DownloadDao {
      */
     @Transaction
     open suspend fun request(download: DownloadEntity): Boolean {
-        endSpaceWaitIfOver()
+        endSpaceWaitIfOver(limitBytes = null)
         insertHistory(DownloadHistoryEntity(download.videoId))
         return insertIfAbsent(download) != -1L ||
             requeue(download.videoId, download.requestedAt) > 0
@@ -132,14 +132,41 @@ abstract class DownloadDao {
         clearSpaceWaitBytes()
     }
 
-    /** Ends the wait for space if its row exists but the wait no longer holds. */
+    @Query("SELECT " + SPACE_WAIT_UNDER_LIMIT)
+    abstract suspend fun spaceWaitUnderLimit(limitBytes: Long?): Boolean
+
+    @Query(
+        "SELECT EXISTS (SELECT 1 FROM space_wait " +
+            "WHERE limit_bytes IS NULL OR limit_bytes < :limitBytes)",
+    )
+    abstract suspend fun spaceWaitBelow(limitBytes: Long): Boolean
+
+    /**
+     * Ends the wait for space if its row exists but the wait no longer holds: by the rows, or
+     * because [limitBytes], the storage limit for downloads as last read, or null while it can't be
+     * read, is above the highest limit that the wait's downloads met.
+     */
     @Transaction
-    open suspend fun endSpaceWaitIfOver() {
-        if (!spaceWaitHolds()) endSpaceWait()
+    open suspend fun endSpaceWaitIfOver(limitBytes: Long?) {
+        if (!spaceWaitHolds() || spaceWaitUnderLimit(limitBytes)) endSpaceWait()
     }
 
-    /** Records that the wait's notification was posted. */
-    @Query("UPDATE space_wait SET notified = 1") abstract suspend fun markSpaceWaitNotified(): Int
+    /**
+     * Ends the wait for space after the user chose a limit of [limitBytes]: only a wait whose
+     * downloads met a lower limit, or none they could read. A wait that a try recorded at this
+     * limit, after the settings were written, goes on.
+     */
+    @Transaction
+    open suspend fun endSpaceWaitUnder(limitBytes: Long) {
+        if (spaceWaitBelow(limitBytes)) endSpaceWait()
+    }
+
+    /**
+     * Records that the notification of the wait [id] was posted. A wait that began since changes
+     * nothing, so it still posts its own.
+     */
+    @Query("UPDATE space_wait SET notified = 1 WHERE id = :id")
+    abstract suspend fun markSpaceWaitNotified(id: Long): Int
 }
 
 /**
@@ -320,6 +347,12 @@ abstract class DownloadQueueDao {
     )
     abstract suspend fun recordSpaceWaitBytes(videoId: String): Int
 
+    @Query("SELECT " + SPACE_WAIT_UNDER_LIMIT)
+    abstract suspend fun spaceWaitUnderLimit(limitBytes: Long?): Boolean
+
+    @Query("UPDATE space_wait SET limit_bytes = :limitBytes WHERE limit_bytes IS NULL")
+    abstract suspend fun recordSpaceWaitLimit(limitBytes: Long?): Int
+
     /** Ends the wait for space, if there is one, because room came back. */
     @Transaction
     open suspend fun endSpaceWait() {
@@ -329,21 +362,34 @@ abstract class DownloadQueueDao {
 
     /**
      * Puts one of the app's running downloads back in the queue, with [youtubeTries] failed tries
-     * in a row, because it met the limit: the wait for space. A wait that stopped holding ends
-     * first, judged before this row's bytes are recorded; a new one begins when none is left; then
-     * the row goes back to WAITING and records its bytes, so its new bytes end the wait. A row that
-     * is no longer running, which the user paused meanwhile, changes nothing, and one of the user's
-     * goes back like [backToWaiting], with no wait. Returns the number of rows it put back.
+     * in a row, because it met the limit of [limitBytes], null when the limit couldn't be read: the
+     * wait for space. A wait that stopped holding ends first, judged before this row's bytes are
+     * recorded, and so does one whose downloads met a lower limit than this one, which the user's
+     * raise ended; a new one begins with this limit when none is left, and one that goes on records
+     * it if it had none; then the row goes back to WAITING and records its bytes, so its new bytes
+     * end the wait. A row that is no longer running, which the user paused meanwhile, changes
+     * nothing, and one of the user's goes back like [backToWaiting], with no wait. Returns the
+     * number of rows it put back.
      */
     @Transaction
-    open suspend fun waitForSpace(videoId: String, youtubeTries: Int, now: Instant): Int {
+    open suspend fun waitForSpace(
+        videoId: String,
+        youtubeTries: Int,
+        limitBytes: Long?,
+        now: Instant,
+    ): Int {
         val row = queueRow(videoId)
         return when {
             row == null || row.state != DownloadState.DOWNLOADING -> 0
             !row.byApp -> backToWaiting(videoId, youtubeTries, now)
             else -> {
-                if (spaceWaitExists() && !spaceWaitHolds()) endSpaceWait()
-                insertSpaceWait(SpaceWaitEntity())
+                val over = !spaceWaitHolds() || spaceWaitUnderLimit(limitBytes)
+                if (spaceWaitExists() && over) endSpaceWait()
+                if (spaceWaitExists()) {
+                    recordSpaceWaitLimit(limitBytes)
+                } else {
+                    insertSpaceWait(SpaceWaitEntity(limitBytes = limitBytes))
+                }
                 backToWaiting(videoId, youtubeTries, now).also { recordSpaceWaitBytes(videoId) }
             }
         }

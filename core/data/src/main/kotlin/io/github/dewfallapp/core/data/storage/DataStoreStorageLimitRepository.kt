@@ -66,20 +66,22 @@ constructor(
                     log.warn("Storage limit not saved", error = error)
                     return@async
                 }
-                if (raised) endSpaceWait()
+                if (raised) endSpaceWait(limit)
             }
             .await()
     }
 
     /**
-     * Ends the wait for space after a higher limit, which may make room. Unlike the write above,
-     * which can fail only with IOException, this catches anything but cancellation, because a
-     * database error must not escape [set], which throws nothing.
+     * Ends the wait for space after a higher limit, which may make room, when the wait's downloads
+     * met a lower one or none they could read. Unlike the write above, which can fail only with
+     * IOException, this catches anything but cancellation, because a database error must not escape
+     * [set], which throws nothing. A wait it couldn't end no longer holds under the new limit, so
+     * SpaceWaitNotice ends it later, with no second raise.
      */
     @Suppress("TooGenericExceptionCaught")
-    private suspend fun endSpaceWait() {
+    private suspend fun endSpaceWait(limit: StorageLimit) {
         try {
-            downloadDao.endSpaceWait()
+            downloadDao.endSpaceWaitUnder(limit.bytes)
         } catch (error: CancellationException) {
             throw error
         } catch (error: Exception) {

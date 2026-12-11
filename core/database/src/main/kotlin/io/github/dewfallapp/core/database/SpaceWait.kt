@@ -5,26 +5,41 @@ import androidx.room3.Entity
 import androidx.room3.PrimaryKey
 
 /**
- * The wait for space of the app's own downloads, when one began: at most one row, since [id] is
- * always 1. Its presence is the wait; whether the wait still holds also depends on the rows, as
- * [SPACE_WAIT_HOLDS] says. See the downloads spec and docs/architecture.md#the-wait-for-space.
+ * The wait for space of the app's own downloads, when one began: at most one row, because the only
+ * insert, in DownloadQueueDao's `waitForSpace`, runs in a transaction and only when no row exists.
+ * Its presence is the wait; whether the wait still holds also depends on the rows, as
+ * [SPACE_WAIT_HOLDS] says, and on the storage limit, as docs/architecture.md#the-wait-for-space
+ * says. See the downloads spec.
  */
 @Entity(tableName = "space_wait")
 data class SpaceWaitEntity(
-    @PrimaryKey val id: Int = 1,
+    /**
+     * The wait's number. AUTOINCREMENT, Room's default for a generated key, never gives an ID
+     * twice, even after the row is deleted, so a write meant for one wait never lands on the next.
+     */
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
     /** Whether the wait's notification was posted, so it posts once per wait. */
     val notified: Boolean = false,
+    /**
+     * The highest storage limit, in bytes, that a try of the app's met during the wait, or null
+     * while every such try met a limit that couldn't be read. A limit above it ends the wait.
+     */
+    @ColumnInfo(name = "limit_bytes") val limitBytes: Long? = null,
 )
 
 /**
  * The wait for space as the screens and the notice read it. [exists] says the wait's row is there,
- * [holds] that the wait holds as well, and [videos] counts the app's downloads that wait or run.
+ * [holds] that the wait holds as well by the rows, and [videos] counts the app's downloads that
+ * wait or run. [id] and [limitBytes] are the row's, null while there is none. Whether the limit now
+ * ends the wait is for the caller, which reads the limit.
  */
 data class SpaceWaitRow(
     @ColumnInfo(name = "wait_exists") val exists: Boolean,
     val holds: Boolean,
     val notified: Boolean,
     val videos: Int,
+    val id: Long? = null,
+    @ColumnInfo(name = "limit_bytes") val limitBytes: Long? = null,
 )
 
 /**
@@ -45,7 +60,17 @@ internal const val SPACE_WAIT_QUERY =
         " AS holds, " +
         "COALESCE((SELECT notified FROM space_wait), 0) AS notified, " +
         "(SELECT COUNT(*) FROM downloads WHERE by_app = 1 " +
-        "AND state IN ('WAITING', 'DOWNLOADING')) AS videos"
+        "AND state IN ('WAITING', 'DOWNLOADING')) AS videos, " +
+        "(SELECT id FROM space_wait) AS id, " +
+        "(SELECT limit_bytes FROM space_wait) AS limit_bytes"
+
+/**
+ * Whether the wait's row says a limit of `:limitBytes` bytes ends it: its `limit_bytes` is known
+ * and below it. Null for no limit read, which ends nothing.
+ */
+internal const val SPACE_WAIT_UNDER_LIMIT =
+    "EXISTS (SELECT 1 FROM space_wait WHERE limit_bytes IS NOT NULL " +
+        "AND :limitBytes IS NOT NULL AND limit_bytes < :limitBytes)"
 
 /** Deletes the wait's row. With [CLEAR_SPACE_WAIT_BYTES], in one transaction, it ends the wait. */
 internal const val DELETE_SPACE_WAIT = "DELETE FROM space_wait"

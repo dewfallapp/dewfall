@@ -28,19 +28,21 @@ private val FOUR = SpaceWait(videos = 4, SpaceRoom.AtLimit(StorageLimit.GB_10))
 
 private val NO_WAIT = SpaceWaitState(exists = false, holds = false, notified = false, wait = null)
 
-private fun holding(wait: SpaceWait, notified: Boolean = false) =
-    SpaceWaitState(exists = true, holds = true, notified = notified, wait = wait)
+private fun holding(wait: SpaceWait, notified: Boolean = false, waitId: Long = 1) =
+    SpaceWaitState(exists = true, holds = true, notified = notified, wait = wait, waitId = waitId)
 
 /**
- * A record of the wait for space that answers from [state], as the database would: marking it
- * notified sets [SpaceWaitState.notified], and ending a wait that no longer holds deletes its row.
- * A test can make its next [failedReads] collections throw.
+ * A record of the wait for space that answers from [state], as the database would: marking the wait
+ * with its ID notified sets [SpaceWaitState.notified], a mark of another wait changes nothing, and
+ * ending a wait that no longer holds deletes its row. A test can make its next [failedReads]
+ * collections, [failedMarks] marks or [failedEnds] ends throw.
  */
 private class FakeRecord(initial: SpaceWaitState) : SpaceWaitRecord {
     val state = MutableStateFlow(initial)
     val writes = mutableListOf<String>()
     var failedReads = 0
     var failedMarks = 0
+    var failedEnds = 0
 
     // Each collection reads again, as Room's Flows do.
     override fun state(): Flow<SpaceWaitState> = flow {
@@ -51,17 +53,21 @@ private class FakeRecord(initial: SpaceWaitState) : SpaceWaitRecord {
         emitAll(state)
     }
 
-    override suspend fun markNotified() {
-        writes += "markNotified"
+    override suspend fun markNotified(waitId: Long) {
+        writes += "markNotified $waitId"
         if (failedMarks > 0) {
             failedMarks--
             throw IllegalStateException("The database can't be written")
         }
-        state.update { it.copy(notified = true) }
+        state.update { if (it.waitId == waitId) it.copy(notified = true) else it }
     }
 
     override suspend fun endIfOver() {
         writes += "endIfOver"
+        if (failedEnds > 0) {
+            failedEnds--
+            throw IllegalStateException("The database can't be written")
+        }
         state.update { if (it.exists && !it.holds) NO_WAIT else it }
     }
 }
@@ -103,7 +109,7 @@ class SpaceWaitNoticeTest {
             runCurrent()
 
             assertEquals(listOf("cancel", "post 3"), notifications.changes)
-            assertEquals(listOf("markNotified"), record.writes)
+            assertEquals(listOf("markNotified 1"), record.writes)
             assertTrue(record.state.value.notified)
         }
 
@@ -128,7 +134,7 @@ class SpaceWaitNoticeTest {
             runCurrent()
 
             assertEquals(listOf("post 3"), notifications.changes)
-            assertEquals(listOf("markNotified"), record.writes)
+            assertEquals(listOf("markNotified 1"), record.writes)
         }
 
     @Test
@@ -168,7 +174,7 @@ class SpaceWaitNoticeTest {
             runCurrent()
 
             assertEquals(listOf("post 3"), notifications.changes)
-            assertEquals(listOf("markNotified"), record.writes)
+            assertEquals(listOf("markNotified 1"), record.writes)
             assertEquals(listOf("Wait for space notification not changed"), lines)
         }
 
@@ -186,7 +192,7 @@ class SpaceWaitNoticeTest {
             runCurrent()
 
             assertEquals(listOf("post 3"), notifications.changes)
-            assertEquals(listOf("markNotified"), record.writes)
+            assertEquals(listOf("markNotified 1"), record.writes)
         }
 
     @Test
@@ -203,7 +209,53 @@ class SpaceWaitNoticeTest {
             runCurrent()
 
             assertEquals(listOf("post 3"), notifications.changes)
-            assertEquals(listOf("markNotified", "markNotified"), record.writes)
+            assertEquals(listOf("markNotified 1", "markNotified 1"), record.writes)
             assertTrue(record.state.value.notified)
+        }
+
+    @Test
+    fun `the record names the wait it posted for`() =
+        runTest(UnconfinedTestDispatcher()) {
+            val record = FakeRecord(holding(THREE, waitId = 7))
+            notice(record)
+            runCurrent()
+
+            assertEquals(listOf("markNotified 7"), record.writes)
+            assertTrue(record.state.value.notified)
+        }
+
+    @Test
+    fun `a new wait while a record failed posts its own notification`() =
+        runTest(UnconfinedTestDispatcher()) {
+            val record = FakeRecord(holding(THREE, waitId = 1)).apply { failedMarks = 1 }
+            notice(record)
+            runCurrent()
+
+            // During the 30 seconds, the first wait ends and a new one begins.
+            record.state.value = holding(FOUR, waitId = 2)
+            advanceTimeBy(READ_AGAIN)
+            runCurrent()
+
+            assertEquals(listOf("post 3", "post 4"), notifications.changes)
+            assertEquals(listOf("markNotified 1", "markNotified 2"), record.writes)
+            assertTrue(record.state.value.notified)
+        }
+
+    @Test
+    fun `an end of a wait that no longer holds that fails is tried again after 30 seconds`() =
+        runTest(UnconfinedTestDispatcher()) {
+            val over = SpaceWaitState(exists = true, holds = false, notified = true, wait = null)
+            val record = FakeRecord(over).apply { failedEnds = 1 }
+            notice(record)
+            runCurrent()
+
+            assertEquals(listOf("endIfOver"), record.writes)
+            assertEquals(over, record.state.value)
+
+            advanceTimeBy(READ_AGAIN)
+            runCurrent()
+
+            assertEquals(listOf("endIfOver", "endIfOver"), record.writes)
+            assertEquals(NO_WAIT, record.state.value)
         }
 }
