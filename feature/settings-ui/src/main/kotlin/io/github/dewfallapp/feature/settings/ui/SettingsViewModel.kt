@@ -4,11 +4,12 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.dewfallapp.core.data.cleanup.CleanupSettingsRepository
 import io.github.dewfallapp.core.data.storage.StorageLimitRepository
-import io.github.dewfallapp.core.data.userdata.ExportResult
 import io.github.dewfallapp.core.data.userdata.ImportRead
-import io.github.dewfallapp.core.data.userdata.ImportResult
 import io.github.dewfallapp.core.data.userdata.PendingImport
+import io.github.dewfallapp.core.data.userdata.UserDataEnd
 import io.github.dewfallapp.core.data.userdata.UserDataRepository
+import io.github.dewfallapp.core.data.userdata.UserDataRun
+import io.github.dewfallapp.core.data.userdata.UserDataRuns
 import io.github.dewfallapp.core.mvi.MviViewModel
 import io.github.dewfallapp.feature.settings.logic.DataMessage
 import io.github.dewfallapp.feature.settings.logic.ImportCounts
@@ -42,12 +43,18 @@ private const val STOP_TIMEOUT_MS = 5_000L
  * swallows its own failure, so the row then keeps the value the phone holds. A cleanup choice or
  * toggle is saved only once the cleanup settings are read, as the card can't be tapped before.
  *
- * A picked file runs its export or read through [data], one at a time: a file picked while one runs
- * is ignored. A read file's [PendingImport] waits in [pending], not in the state, since it can hold
- * many thousands of rows, until the user answers the dialog; a process death drops it and the
- * dialog with it, and nothing is imported. The repository's export and import run in the app-wide
- * scope, so leaving the screen doesn't cut them short. Every end comes back as
- * [SettingsIntent.DataEnded], whose message the screen shows once.
+ * A picked file runs its read through [data], and its export, like a confirmed import, through
+ * [runs], one at a time: a file picked while one runs is ignored, also when an earlier ViewModel of
+ * the screen started the run. A read file's [PendingImport] waits in [pending], not in the state,
+ * since it can hold many thousands of rows, until the user answers the dialog; a process death, or
+ * the ViewModel being cleared, drops it and the dialog with it, and nothing is imported.
+ *
+ * [runs] runs the export and the import in the app-wide scope and keeps how each ended, so a
+ * ViewModel cleared mid-run, such as when Android destroyed the activity, leaves the end to the
+ * next one. This ViewModel follows [runs] for its whole life: a run keeps the rows busy, and an end
+ * comes back as [SettingsIntent.DataEnded], whose message the screen shows once. Only once the
+ * screen reports that message handled does it tell [runs] the end was shown. A read's end comes
+ * back as DataEnded straight from the read.
  *
  * It takes no dispatcher, because the repositories are main-safe, and no Logger, because the
  * settings are user data and the repositories log what there is to log.
@@ -59,29 +66,34 @@ constructor(
     private val limits: StorageLimitRepository,
     private val cleanup: CleanupSettingsRepository,
     private val data: UserDataRepository,
+    private val runs: UserDataRuns,
 ) : MviViewModel<SettingsState, SettingsIntent, SettingsEffect>(SettingsState(), SettingsReducer) {
 
-    /** The export, read or import that runs, if any. */
+    /** The read that runs, if any. */
     private var dataJob: Job? = null
 
     /** The read file that the "Import data?" dialog asks about. */
     private var pending: PendingImport? = null
 
+    /** The ends of [runs] whose messages wait in pendingEffects, by the effect's id. */
+    private val shownEnds = mutableMapOf<Long, UserDataRun.Ended>()
+
+    /** Whether the last state of [runs] that this ViewModel saw was a run going on. */
+    private var sawRunning = false
+
+    // After every property, because the collectors can dispatch before the constructor returns.
     init {
+        followRuns()
         readWhileShown()
     }
 
     override fun runSideEffects(intent: SettingsIntent) {
         val cleanupRead = state.value.cleanup != null
         when (intent) {
-            is SettingsIntent.ExportTo -> runData { exportTo(intent.file) }
-            is SettingsIntent.ImportFrom -> runData { read(intent.file) }
-            SettingsIntent.ConfirmImport -> {
-                val file = pending
-                pending = null
-                if (file != null) runData { import(file) }
-            }
-            SettingsIntent.CancelImport -> pending = null
+            is SettingsIntent.ExportTo,
+            is SettingsIntent.ImportFrom,
+            SettingsIntent.ConfirmImport,
+            SettingsIntent.CancelImport -> runData(intent)
             is SettingsIntent.ChooseLimit -> viewModelScope.launch { limits.set(intent.limit) }
             is SettingsIntent.ChooseWatched -> {
                 if (cleanupRead) viewModelScope.launch { cleanup.setWatched(intent.choice) }
@@ -93,23 +105,30 @@ constructor(
         }
     }
 
-    /**
-     * Runs [work] unless an export, read or import already runs, or the dialog still asks about a
-     * read file. ConfirmImport clears that file before it calls this.
-     */
-    private fun runData(work: suspend () -> Unit) {
-        if (dataJob?.isActive == true || pending != null) return
-        dataJob = viewModelScope.launch { work() }
+    /** Starts the work of the "Your data" card's [intent], or drops the read file. */
+    private fun runData(intent: SettingsIntent) {
+        when (intent) {
+            is SettingsIntent.ExportTo -> if (canStart()) runs.export(intent.file)
+            is SettingsIntent.ImportFrom -> {
+                if (canStart()) dataJob = viewModelScope.launch { read(intent.file) }
+            }
+            SettingsIntent.ConfirmImport -> {
+                val file = pending
+                pending = null
+                if (file != null && canStart()) runs.import(file)
+            }
+            SettingsIntent.CancelImport -> pending = null
+            else -> Unit
+        }
     }
 
-    private suspend fun exportTo(file: String) {
-        val message =
-            when (data.export(file)) {
-                ExportResult.EXPORTED -> DataMessage.EXPORTED
-                ExportResult.FAILED -> DataMessage.EXPORT_FAILED
-            }
-        dispatch(SettingsIntent.DataEnded(message))
-    }
+    /**
+     * Whether a picked file may start its work: no read runs here, the dialog doesn't ask about a
+     * read file, and no export or import runs in [runs]. ConfirmImport clears that file before it
+     * calls this. A refused file leaves the rows busy, and the work that goes on frees them.
+     */
+    private fun canStart(): Boolean =
+        dataJob?.isActive != true && pending == null && runs.run.value != UserDataRun.Running
 
     private suspend fun read(file: String) {
         when (val read = data.read(file)) {
@@ -127,13 +146,50 @@ constructor(
         }
     }
 
-    private suspend fun import(file: PendingImport) {
-        val message =
-            when (data.import(file)) {
-                ImportResult.IMPORTED -> DataMessage.IMPORTED
-                ImportResult.FAILED -> DataMessage.IMPORT_FAILED
+    /**
+     * Follows [runs] and the screen's pending effects. A run keeps the rows busy. An end shows its
+     * message, and is reported shown to [runs] once its effect has left pendingEffects, so a
+     * ViewModel cleared before the screen showed it leaves it to the next one. A run whose end
+     * another ViewModel showed frees the rows when [runs] is idle again.
+     */
+    private fun followRuns() {
+        viewModelScope.launch {
+            runs.run.collect { run ->
+                when (run) {
+                    UserDataRun.Running -> {
+                        sawRunning = true
+                        dispatch(SettingsIntent.DataRunning(true))
+                    }
+                    is UserDataRun.Ended -> {
+                        sawRunning = false
+                        showEnd(run)
+                    }
+                    UserDataRun.Idle -> {
+                        if (sawRunning && dataJob?.isActive != true) {
+                            dispatch(SettingsIntent.DataRunning(false))
+                        }
+                        sawRunning = false
+                    }
+                }
             }
-        dispatch(SettingsIntent.DataEnded(message))
+        }
+        viewModelScope.launch {
+            pendingEffects.collect { effects ->
+                val ids = effects.mapTo(HashSet()) { it.id }
+                val gone = shownEnds.keys.filter { it !in ids }
+                for (id in gone) {
+                    shownEnds.remove(id)?.let(runs::shown)
+                }
+            }
+        }
+    }
+
+    /** Shows [ended]'s message, and remembers which pending effect shows it. */
+    private fun showEnd(ended: UserDataRun.Ended) {
+        val effect = SettingsEffect.ShowData(ended.end.message())
+        dispatch(SettingsIntent.DataEnded(effect.message))
+        // dispatch added the effect last, on this thread.
+        pendingEffects.value.lastOrNull { it.effect == effect }?.let { shownEnds[it.id] = ended }
     }
 
     // flatMapLatest is still marked experimental.
@@ -157,3 +213,12 @@ constructor(
         }
     }
 }
+
+/** The message of an export's or an import's [UserDataEnd]. */
+private fun UserDataEnd.message(): DataMessage =
+    when (this) {
+        UserDataEnd.EXPORTED -> DataMessage.EXPORTED
+        UserDataEnd.EXPORT_FAILED -> DataMessage.EXPORT_FAILED
+        UserDataEnd.IMPORTED -> DataMessage.IMPORTED
+        UserDataEnd.IMPORT_FAILED -> DataMessage.IMPORT_FAILED
+    }

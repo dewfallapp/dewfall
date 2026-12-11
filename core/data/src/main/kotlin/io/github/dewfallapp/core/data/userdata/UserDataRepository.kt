@@ -5,8 +5,9 @@ import java.io.OutputStream
 /**
  * The export of the user's data to a file the user picks, and its import from one, as the
  * data-export spec says. Files are content URIs as text, which are user data, so never log them.
- * Every function is main-safe and throws only CancellationException. See
- * docs/architecture.md#the-export-and-import.
+ * Every function is main-safe and throws only CancellationException. Screens start the export and
+ * the import through [UserDataRuns], which calls them one at a time and keeps how each ended, and
+ * call [read] themselves. See docs/architecture.md#the-export-and-import.
  */
 interface UserDataRepository {
     /**

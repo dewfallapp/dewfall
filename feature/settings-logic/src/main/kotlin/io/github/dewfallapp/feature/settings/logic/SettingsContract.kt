@@ -108,4 +108,10 @@ sealed interface SettingsIntent : MviIntent {
 
     /** An export, a read or an import ended, as [message] says. */
     data class DataEnded(val message: DataMessage) : SettingsIntent
+
+    /**
+     * Whether an export or an import that the app holds outside the screen is [running], such as
+     * one that an earlier ViewModel of the screen started. False when one ended with no result.
+     */
+    data class DataRunning(val running: Boolean) : SettingsIntent
 }
