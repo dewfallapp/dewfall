@@ -107,10 +107,17 @@ internal abstract class RunnerFixture {
     /** The reserves that each budget was asked with, in order. */
     protected val reserves = mutableListOf<Long>()
 
+    /**
+     * Called as each budget is asked for, with how many were asked for so far, this one included,
+     * so a test can change [room] at a given check, as a user who lowers the limit then does.
+     */
+    protected var onBudget: (Int) -> Unit = {}
+
     private val space =
         object : DownloadSpace {
             override suspend fun budgetFor(videoId: VideoId, reserve: Long): SpaceBudget {
                 reserves += reserve
+                onBudget(reserves.size)
                 return SpaceBudget { if (unreadable) -1 else room - reserve }
             }
         }

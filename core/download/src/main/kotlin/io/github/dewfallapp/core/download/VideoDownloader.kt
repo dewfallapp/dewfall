@@ -274,7 +274,9 @@ constructor(
      * Finishes the download, unless the app started it by itself and the storage limit, read again
      * after its last file, no longer leaves room for the thumbnail that `finish` saves, such as
      * when the user lowered the limit during the last range, or it can't be read. The download then
-     * keeps its files and waits for space. A thumbnail already on the phone needs no room.
+     * keeps its files and waits for space, after the row records the bytes on the phone, as at the
+     * other two stops, since a process that ended between the last bytes and their progress write
+     * leaves the row behind them. A thumbnail already on the phone needs no room.
      */
     private suspend fun finishWithinLimit(
         item: QueuedDownload,
@@ -284,6 +286,7 @@ constructor(
     ): Step {
         val needsRoom = item.byApp && !files.thumbnail(item.folder).isFile
         return if (needsRoom && budgetFor(item, plan, plan.size).left() < 0) {
+            queue.setProgress(item.videoId, files.bytesOnDisk(item.folder, plan))
             outcomes.waitForSpace(bytes.of(item))
         } else {
             finish(item, plan, report)

@@ -257,6 +257,43 @@ internal class StorageLimitRunTest : RunnerFixture() {
         }
 
     @Test
+    fun `the check before finish records the bytes on the phone before it waits`() = runTest {
+        // As a run that ended between the audio's last bytes and their progress write leaves it:
+        // both files complete, the row still at the video's bytes.
+        val chosen =
+            ChosenFormats(
+                ChosenFormat(136, "video/mp4", videoBytes),
+                ChosenFormat(251, "audio/webm", audioBytes),
+            )
+        queue.add(
+            FakeRow(
+                FIRST,
+                FIRST.value + "-folder",
+                chosen = chosen,
+                downloadedBytes = videoBytes,
+                thumbnails = THUMBNAILS,
+                byApp = true,
+            ),
+        )
+        videoFile().parentFile?.mkdirs()
+        videoFile().writeBytes(video)
+        audioFile().writeBytes(audio)
+        room = whole
+        // The two files' checks pass; the user lowers the limit before the check before finish,
+        // the third budget, which then leaves no room for the thumbnail.
+        onBudget = { asked -> if (asked == 3) room = videoBytes + audioBytes }
+
+        runApp()
+
+        assertEquals(3, reserves.size)
+        assertEquals(QueueState.WAITING, queue.row(FIRST).state)
+        assertEquals(listOf(FIRST), queue.spaceWaits)
+        assertEquals(listOf(videoBytes + audioBytes), queue.spaceWaitBytes)
+        assertEquals(videoBytes + audioBytes, queue.row(FIRST).downloadedBytes)
+        assertFalse(thumbnail(FIRST).exists())
+    }
+
+    @Test
     fun `a limit that becomes unreadable during the last file saves no thumbnail`() = runTest {
         room = whole
         waiting(FIRST, thumbnails = THUMBNAILS, byApp = true)
