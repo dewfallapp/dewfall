@@ -197,6 +197,33 @@ class OvernightWorkTest {
     }
 
     @Test
+    fun `a run that ends after its relaunch was set settles no try`() = runTest {
+        val log = Lines()
+        val tries = FakeTries(count = 2)
+        val schedule = FakeSchedule()
+        val end = RunEnd().apply { relaunch { true } }
+
+        val result =
+            overnightRun(
+                AnsweringChecker { CheckOutcome.FINISHED },
+                FakeAppDownloads(outcome = AppRunOutcome.WAITING),
+                FakeCheckEnded(),
+                NoCleanup(),
+                START,
+                NextTry(tries, schedule),
+                log.logger,
+                end,
+            )
+
+        assertEquals(ListenableWorker.Result.success(), result)
+        // The downloads' WAITING would ask for a try, but the relaunch already set the next run.
+        assertEquals(emptyList(), schedule.waits)
+        assertEquals(2, tries.count)
+        assertEquals(0, tries.writes)
+        assertEquals("App downloads ended outcome=WAITING", log.lines.last())
+    }
+
+    @Test
     fun `a failed check queues, isn't recorded, and asks for a try`() = runTest {
         val failures = CheckOutcome.entries - CheckOutcome.FINISHED - CheckOutcome.STOPPED
         for (outcome in failures) {

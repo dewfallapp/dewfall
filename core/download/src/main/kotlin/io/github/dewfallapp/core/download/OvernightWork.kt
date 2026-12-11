@@ -414,8 +414,8 @@ internal class OvernightWorker(
     private val log = logger.withTag("Overnight")
 
     override suspend fun doWork(): Result =
-        runWatched(id, jobWatch) {
-            overnightRun(checker, downloads, checkEnded, cleanup, clock.now(), nextTry, log)
+        runWatched(id, jobWatch) { end ->
+            overnightRun(checker, downloads, checkEnded, cleanup, clock.now(), nextTry, log, end)
         }
 }
 
@@ -425,7 +425,8 @@ internal class OvernightWorker(
  * queues the inbox's videos that never had a download, only after a check that ran and ended,
  * deletes the downloads that cleanup says are due, counting from [runStart] or the night's first
  * run, and runs the app's own downloads. Then [nextTry] decides whether the work tries again soon;
- * a cleanup that fails asks for no try. Every end is a success, so WorkManager's own backoff never
+ * a cleanup that fails asks for no try, and so does a run whose [end] went to the #288 relaunch,
+ * which already set the next run. Every end is a success, so WorkManager's own backoff never
  * counts, and a try moves the next run instead. A cancel, when WorkManager stops the worker, is
  * thrown on and asks for no try, so WorkManager runs the work again once its constraints hold, and
  * that run goes on where this one stopped. Nothing else escapes it. See the background-sync and
@@ -439,6 +440,7 @@ internal suspend fun overnightRun(
     runStart: Instant,
     nextTry: NextTry,
     log: Logger,
+    end: RunEnd = RunEnd(),
 ): ListenableWorker.Result {
     val night = startNight(cleanup, runStart, log)
     val check =
@@ -451,7 +453,7 @@ internal suspend fun overnightRun(
     val outcome = runDownloads(downloads, log)
     // A stop that came after the downloads ended is thrown on too, and asks for nothing.
     currentCoroutineContext().ensureActive()
-    settleTries(nextTry, check, outcome, log)
+    settleTries(nextTry, check, outcome, end, log)
     return ListenableWorker.Result.success()
 }
 
@@ -483,15 +485,20 @@ private suspend fun runCleanup(cleanup: Cleanup, night: CleanupRun.Overnight?, l
     }
 }
 
-/** Settles the run's try in NonCancellable, so nothing that throws there fails the work. */
+/**
+ * Settles the run's try in NonCancellable, so nothing that throws there fails the work, unless
+ * [end] went to the relaunch.
+ */
 @Suppress("TooGenericExceptionCaught")
 private suspend fun settleTries(
     nextTry: NextTry,
     check: CheckStep,
     outcome: AppRunOutcome?,
+    end: RunEnd,
     log: Logger,
 ) {
     withContext(NonCancellable) {
+        if (!end.settle()) return@withContext
         try {
             nextTry.settle(check, outcome, log)
         } catch (e: Exception) {

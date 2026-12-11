@@ -15,6 +15,8 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /**
  * How often the overnight watch asks for the work's job: more often than JoblessWorkCheck, so it
@@ -56,12 +58,14 @@ constructor(
 
     /**
      * Watches the run of work [workId] for its first [window], asking every [every], and after
-     * [JOB_MISSES] misses in a row sets the relaunch. Returns whether it set one, so the run must
-     * end. It acts at most once per process, so a check that a later WorkManager breaks costs one
-     * run's [RELAUNCH_WAIT] per process. It never sets a try's count: the relaunch is no try.
+     * [JOB_MISSES] misses in a row sets the relaunch, unless the run already settles its try, as
+     * [end] decides. Returns whether it set one, so the run must end. It acts at most once per
+     * process, so a check that a later WorkManager breaks costs one run's [RELAUNCH_WAIT] per
+     * process. It never sets a try's count: the relaunch is no try.
      */
     suspend fun relaunchSet(
         workId: UUID,
+        end: RunEnd = RunEnd(),
         window: Duration = JOB_WATCH_FOR,
         every: Duration = OVERNIGHT_JOB_CHECK_EVERY,
     ): Boolean {
@@ -71,7 +75,9 @@ constructor(
             delay(every)
             checksLeft--
             misses = if (hasJob(workId)) 0 else misses + 1
-            if (misses >= JOB_MISSES && acted.compareAndSet(false, true)) return relaunch()
+            if (misses >= JOB_MISSES) {
+                return end.relaunch { acted.compareAndSet(false, true) && relaunch() }
+            }
         }
         return false
     }
@@ -114,24 +120,48 @@ constructor(
 }
 
 /**
+ * The one end of an overnight run: the run's own settlement of its try, or the watch's relaunch,
+ * whichever comes first, so a run that ends while the relaunch is set neither counts a try nor
+ * moves the relaunch's time. A relaunch that wasn't set leaves the settlement to the run.
+ */
+internal class RunEnd {
+    private val lock = Mutex()
+    private var settling = false
+    private var relaunched = false
+
+    /** Runs [relaunch] unless the run already settles its try, and keeps whether it was set. */
+    suspend fun relaunch(relaunch: suspend () -> Boolean): Boolean = lock.withLock {
+        if (settling) false else relaunch().also { relaunched = it }
+    }
+
+    /** Whether the run may settle its try: not once the watch set a relaunch. */
+    suspend fun settle(): Boolean = lock.withLock {
+        if (!relaunched) settling = true
+        !relaunched
+    }
+}
+
+/**
  * Runs [steps], the overnight run of work [workId], beside [watch]. When the watch sets a relaunch,
  * it cancels the steps, which end as they do at a stop by Android: the check keeps its progress, a
  * download its bytes, and no try is settled. It then returns success, so WorkManager sets the work
  * ENQUEUED and schedules its job for the relaunch's time. Steps that ended before the cancel keep
- * their own result. A stop of the worker itself is thrown on. The watch ends with the steps.
- * [window] and [every] are the watch's, which tests set.
+ * their own result. The steps settle their try only when [RunEnd.settle] lets them, and steps that
+ * settle first keep the watch from acting. A stop of the worker itself is thrown on. The watch ends
+ * with the steps. [window] and [every] are the watch's, which tests set.
  */
 internal suspend fun runWatched(
     workId: UUID,
     watch: OvernightJobWatch,
     window: Duration = JOB_WATCH_FOR,
     every: Duration = OVERNIGHT_JOB_CHECK_EVERY,
-    steps: suspend () -> ListenableWorker.Result,
+    steps: suspend (RunEnd) -> ListenableWorker.Result,
 ): ListenableWorker.Result = coroutineScope {
-    val run = async { steps() }
+    val end = RunEnd()
+    val run = async { steps(end) }
     val relaunched = AtomicBoolean(false)
     val watching = launch {
-        if (watch.relaunchSet(workId, window, every)) {
+        if (watch.relaunchSet(workId, end, window, every)) {
             relaunched.set(true)
             run.cancel()
         }

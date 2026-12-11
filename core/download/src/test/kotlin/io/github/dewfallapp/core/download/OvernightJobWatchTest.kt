@@ -15,6 +15,7 @@ import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
@@ -22,6 +23,7 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 
 private val WORK = UUID.fromString("00000000-0000-0000-0000-000000000003")
 
@@ -40,13 +42,17 @@ private class Jobs(vararg answers: Boolean, private val then: Boolean = true) : 
     }
 }
 
-/** A schedule that records each wait, answers [sets], or throws [failure]. */
-private class Relaunches(private val sets: Boolean = true, private val failure: Exception? = null) :
-    TrySchedule {
+/** A schedule that records each wait, takes [takes], and answers [sets] or throws [failure]. */
+private class Relaunches(
+    private val sets: Boolean = true,
+    private val failure: Exception? = null,
+    private val takes: Duration = Duration.ZERO,
+) : TrySchedule {
     val waits = mutableListOf<Duration>()
 
     override suspend fun set(wait: Duration): Boolean {
         waits += wait
+        delay(takes)
         failure?.let { throw it }
         return sets
     }
@@ -266,5 +272,88 @@ class OvernightJobWatchTest {
 
         assertTrue(ended)
         assertEquals(ListenableWorker.Result.success(), worker.await())
+    }
+
+    @Test
+    fun `a run that settles first keeps its end, and leaves the watch its turn`() = runTest {
+        val relaunches = Relaunches()
+        val watch = watch(Jobs(then = false), relaunches)
+        var settles: Boolean? = null
+
+        val result =
+            runWatched(WORK, watch) { end ->
+                // The settlement starts at 3 seconds and still runs at the second miss, at 4.
+                withContext(NonCancellable) {
+                    delay(3.seconds)
+                    settles = end.settle()
+                    delay(5.seconds)
+                }
+                ListenableWorker.Result.retry()
+            }
+
+        assertEquals(true, settles)
+        assertEquals(ListenableWorker.Result.retry(), result)
+        assertEquals(emptyList(), relaunches.waits)
+        assertEquals(emptyList(), lines)
+        runWatched(WORK, watch) { Steps().run() }
+        assertEquals(listOf(15.minutes), relaunches.waits)
+    }
+
+    @Test
+    fun `a relaunch set first leaves the run nothing to settle`() = runTest {
+        val relaunches = Relaunches()
+        var settles: Boolean? = null
+
+        val result =
+            runWatched(WORK, watch(Jobs(then = false), relaunches)) { end ->
+                withContext(NonCancellable) {
+                    delay(5.seconds)
+                    settles = end.settle()
+                }
+                ListenableWorker.Result.retry()
+            }
+
+        assertEquals(false, settles)
+        assertEquals(ListenableWorker.Result.success(), result)
+        assertEquals(listOf(15.minutes), relaunches.waits)
+    }
+
+    @Test
+    fun `a settlement that comes while the relaunch is set waits for it, and settles nothing`() =
+        runTest {
+            // The relaunch starts at 4 seconds and is set at 7.
+            val relaunches = Relaunches(takes = 3.seconds)
+            var settles: Boolean? = null
+            var answeredAt = 0L
+
+            val result =
+                runWatched(WORK, watch(Jobs(then = false), relaunches)) { end ->
+                    withContext(NonCancellable) {
+                        delay(5.seconds)
+                        settles = end.settle()
+                        answeredAt = currentTime
+                    }
+                    ListenableWorker.Result.retry()
+                }
+
+            assertEquals(false, settles)
+            assertEquals(7_000, answeredAt)
+            assertEquals(ListenableWorker.Result.success(), result)
+            assertEquals(listOf(15.minutes), relaunches.waits)
+        }
+
+    @Test
+    fun `a relaunch that isn't set leaves the settlement to the run`() = runTest {
+        var settles: Boolean? = null
+
+        runWatched(WORK, watch(Jobs(then = false), Relaunches(sets = false))) { end ->
+            withContext(NonCancellable) {
+                delay(5.seconds)
+                settles = end.settle()
+            }
+            ListenableWorker.Result.retry()
+        }
+
+        assertEquals(true, settles)
     }
 }
