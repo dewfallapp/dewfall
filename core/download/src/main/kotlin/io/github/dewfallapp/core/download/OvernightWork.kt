@@ -396,7 +396,8 @@ internal fun isRecentCheck(endedMillis: Long, nowMillis: Long): Boolean =
  * queues the inbox's videos that never had a download, deletes the downloads that cleanup says are
  * due, and downloads, and WorkManager stops it when the phone is unplugged or leaves the unmetered
  * network, which cancels what runs. It is a plain job, with no foreground service and no
- * notification. See ADR 0012.
+ * notification. [jobWatch] ends a run that has no JobScheduler job, after WorkManager's race at a
+ * new process's start. See ADR 0012 and its note for #288.
  */
 internal class OvernightWorker(
     context: Context,
@@ -407,12 +408,15 @@ internal class OvernightWorker(
     private val cleanup: Cleanup,
     private val clock: Clock,
     private val nextTry: NextTry,
+    private val jobWatch: OvernightJobWatch,
     logger: Logger,
 ) : CoroutineWorker(context, params) {
     private val log = logger.withTag("Overnight")
 
     override suspend fun doWork(): Result =
-        overnightRun(checker, downloads, checkEnded, cleanup, clock.now(), nextTry, log)
+        runWatched(id, jobWatch) {
+            overnightRun(checker, downloads, checkEnded, cleanup, clock.now(), nextTry, log)
+        }
 }
 
 /**

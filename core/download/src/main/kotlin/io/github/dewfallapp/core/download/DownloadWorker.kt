@@ -140,6 +140,7 @@ internal constructor(
     private val cleanup: Cleanup,
     private val clock: Clock,
     private val nextTry: NextTry,
+    private val overnightJobWatch: OvernightJobWatch,
     private val logger: Logger,
 ) : WorkerFactory() {
     override fun createWorker(
@@ -167,6 +168,7 @@ internal constructor(
                     cleanup,
                     clock,
                     nextTry,
+                    overnightJobWatch,
                     logger,
                 )
             else -> null
