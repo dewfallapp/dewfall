@@ -73,6 +73,13 @@ class JoblessWorkCheckTest {
     }
 
     @Test
+    fun `the app's own jobs never count as the work's`() {
+        for (id in listOf(QUEUE_JOB_ID, FIRST_BACKUP_JOB_ID, SECOND_BACKUP_JOB_ID, NUDGE_JOB_ID)) {
+            assertFalse(namesWork(id, null, WORK))
+        }
+    }
+
+    @Test
     fun `a job without the extra counts only in WorkManager's range`() {
         assertTrue(namesWork(FIRST_WORK_JOB_ID, null, WORK))
         assertTrue(namesWork(LAST_WORK_JOB_ID, null, WORK))

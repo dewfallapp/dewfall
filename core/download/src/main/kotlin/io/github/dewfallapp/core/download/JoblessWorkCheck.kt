@@ -55,16 +55,31 @@ internal fun namesWork(jobId: Int, workSpecId: String?, workId: UUID): Boolean =
     }
 
 /**
+ * The JobScheduler namespace where WorkManager 2.12.0 schedules its jobs from Android 14 on, read
+ * from JobSchedulerExt.WORKMANAGER_NAMESPACE, which isn't public API. A work-runtime update must
+ * check it again, with the overnight work's hand check in docs/testing.md.
+ */
+private const val WORKMANAGER_NAMESPACE = "androidx.work.systemjobscheduler"
+
+/**
  * [WorkJobs] from JobScheduler's pending jobs, which list running jobs too: JobSchedulerService
- * keeps a job in its store until the job ends. It reads the app's default namespace, where
- * WorkManager schedules its jobs below Android 14, the only versions that watch.
+ * keeps a job in its store until the job ends. They are only the app's own jobs. It reads the
+ * namespace where WorkManager schedules its jobs: the app's default namespace below Android 14, and
+ * WorkManager's own from Android 14 on, which the default namespace's list leaves out. [namesWork]
+ * then keeps only the work's own job, so the app's jobs 54 to 57 never count.
  */
 internal class JobSchedulerWorkJobs @Inject constructor(@ApplicationContext context: Context) :
     WorkJobs {
     private val scheduler = context.getSystemService(JobScheduler::class.java)
 
     override fun hasJob(workId: UUID): Boolean {
-        for (job in scheduler.allPendingJobs) {
+        val workScheduler =
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                scheduler.forNamespace(WORKMANAGER_NAMESPACE)
+            } else {
+                scheduler
+            }
+        for (job in workScheduler.allPendingJobs) {
             if (namesWork(job.id, job.extras.getString(WORK_SPEC_ID_EXTRA), workId)) return true
         }
         return false

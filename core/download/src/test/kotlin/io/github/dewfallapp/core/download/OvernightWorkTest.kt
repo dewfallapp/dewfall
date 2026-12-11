@@ -12,6 +12,7 @@ import io.github.dewfallapp.core.logging.LogWriter
 import io.github.dewfallapp.core.logging.Logger
 import io.github.dewfallapp.core.model.CleanupRun
 import io.github.dewfallapp.core.model.UploadsCheck
+import java.util.UUID
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -25,6 +26,7 @@ import kotlin.time.Instant
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -162,6 +164,63 @@ class OvernightWorkTest {
             ),
             log.lines,
         )
+    }
+
+    @Test
+    fun `a relaunch during the downloads settles no try`() = runTest {
+        val log = Lines()
+        val tries = FakeTries(count = 2)
+        val schedule = FakeSchedule()
+        val downloads =
+            FakeAppDownloads(outcome = AppRunOutcome.WAITING, onRun = { awaitCancellation() })
+        val watch = OvernightJobWatch({ false }, schedule, log.logger)
+
+        val result =
+            runWatched(UUID.randomUUID(), watch) {
+                overnightRun(
+                    AnsweringChecker { CheckOutcome.FINISHED },
+                    downloads,
+                    FakeCheckEnded(),
+                    NoCleanup(),
+                    START,
+                    NextTry(tries, schedule),
+                    log.logger,
+                )
+            }
+
+        assertEquals(ListenableWorker.Result.success(), result)
+        // Only the relaunch's wait: the downloads' WAITING never reached NextTry.
+        assertEquals(listOf(RELAUNCH_WAIT), schedule.waits)
+        assertEquals(2, tries.count)
+        assertEquals(0, tries.writes)
+        assertEquals("App downloads stopped", log.lines.last())
+    }
+
+    @Test
+    fun `a run that ends after its relaunch was set settles no try`() = runTest {
+        val log = Lines()
+        val tries = FakeTries(count = 2)
+        val schedule = FakeSchedule()
+        val end = RunEnd().apply { relaunch { true } }
+
+        val result =
+            overnightRun(
+                AnsweringChecker { CheckOutcome.FINISHED },
+                FakeAppDownloads(outcome = AppRunOutcome.WAITING),
+                FakeCheckEnded(),
+                NoCleanup(),
+                START,
+                NextTry(tries, schedule),
+                log.logger,
+                end,
+            )
+
+        assertEquals(ListenableWorker.Result.success(), result)
+        // The downloads' WAITING would ask for a try, but the relaunch already set the next run.
+        assertEquals(emptyList(), schedule.waits)
+        assertEquals(2, tries.count)
+        assertEquals(0, tries.writes)
+        assertEquals("App downloads ended outcome=WAITING", log.lines.last())
     }
 
     @Test
