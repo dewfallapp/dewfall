@@ -24,15 +24,15 @@ When a download that the app started by itself stops to wait for space, as "The 
 - **THEN** they still say "Waiting for space", and the banner and the notification stay
 
 #### Scenario: Lowering, then raising, the limit
-- **WHEN** the app's downloads wait for space at a 10 GB limit, the user chooses 5 GB, then 8 GB
-- **THEN** they still say "Waiting for space", and the banner and the notification stay, because they didn't fit under 10 GB either
+- **WHEN** the app's downloads wait for space at a 20 GB limit, the user chooses 5 GB, then 10 GB
+- **THEN** they still say "Waiting for space", and the banner and the notification stay, because they didn't fit under 20 GB either
 
 #### Scenario: Raising the limit when the app can't record the end
 - **WHEN** the app's downloads wait for space at a 10 GB limit, the user chooses 20 GB in Settings, and the phone's database refuses the write that ends the wait
 - **THEN** they say "Waiting to download", the banner and the notification go, and the app ends the wait's record once a later write succeeds, with no second raise
 
 #### Scenario: A try at the raised limit that still finds no room
-- **WHEN** the app's downloads waited for space at a 10 GB limit, the user chose 12 GB, so the wait ended and "Downloads paused" went, and the next try still finds no room
+- **WHEN** the app's downloads waited for space at a 10 GB limit, the user chose 20 GB, so the wait ended and "Downloads paused" went, and the next try still finds no room
 - **THEN** a new wait begins, they say "Waiting for space" again, and "Downloads paused" shows again
 
 #### Scenario: Removing a download
