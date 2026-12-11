@@ -64,8 +64,8 @@ private inline fun <T> fileStep(block: () -> T): T =
  * as `@ImageCalls`, for the download's thumbnail and a subscribed channel's picture alike. It keeps
  * only a 200 answer whose type is an image, of at most [MAX_IMAGE_BYTES], within 30 seconds for the
  * whole call. It writes the answer in buffers into the `.part` file, checking for cancellation
- * between them, and then renames it. It never logs: each caller logs its own warning. The caller
- * checks the link's host first. See ADR 0011.
+ * between them, and then renames it. A failure or a cancellation deletes the `.part` file. It never
+ * logs: each caller logs its own warning. The caller checks the link's host first. See ADR 0011.
  */
 internal class ImageFileFetch(
     private val calls: Call.Factory,
@@ -74,7 +74,7 @@ internal class ImageFileFetch(
     /**
      * Requests [link], writes the image into [part] and renames it to [target]. Returns null when
      * the image is at [target], or why it isn't, with [part] deleted. A cancellation cancels the
-     * request and goes on to the caller.
+     * request, deletes [part] and goes on to the caller.
      */
     suspend fun save(link: String, part: File, target: File): ImageMiss? =
         withContext(dispatcher) {
@@ -82,6 +82,9 @@ internal class ImageFileFetch(
                 fetch(link, part, target)
                 null
             } catch (e: CancellationException) {
+                // The file's stream is closed by now. A plain delete, which doesn't suspend, runs
+                // even though the coroutine is cancelled.
+                part.delete()
                 throw e
             } catch (e: IOException) {
                 part.delete()
