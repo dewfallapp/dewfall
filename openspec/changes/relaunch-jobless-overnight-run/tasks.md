@@ -17,8 +17,8 @@
 
 ## 4. Checks
 
-- [ ] 4.1 Run every check of the pull request workflow: `./gradlew spotlessCheck detekt lint test testDebugScreenshotTestDefaultTestSuite assembleDebug` and `python3 scripts/scan_screenshot_tests.py`. Verify: all pass.
-- [ ] 4.2 Hand checks on emulator-5556, after the coordinator gives the slot: on Android 12L or 13 and on Android 14 or later, the race and the relaunch on the fix, the run with no job going on after an unplug on main, and on Android 14 or later a healthy run forced in WorkManager's namespace that logs no "Overnight work had no job", as design.md's "Hand checks" says. Verify: the log lines and `dumpsys jobscheduler` output, recorded in the pull request.
+- [x] 4.1 Run every check of the pull request workflow: `./gradlew spotlessCheck detekt lint test testDebugScreenshotTestDefaultTestSuite assembleDebug` and `python3 scripts/scan_screenshot_tests.py`. Verify: all pass.
+- [x] 4.2 Hand checks on emulator-5556, after the coordinator gives the slot: on Android 12L or 13 and on Android 14 or later, the race and the relaunch on the fix, the run with no job going on after an unplug on main, and on Android 14 or later a healthy run forced in WorkManager's namespace that logs no "Overnight work had no job", as design.md's "Hand checks" says. Verify: the log lines and `dumpsys jobscheduler` output, recorded in the pull request.
 
 ## Workflow follow-up
 
