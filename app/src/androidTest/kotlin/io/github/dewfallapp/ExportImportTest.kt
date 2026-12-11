@@ -164,6 +164,7 @@ class ExportImportTest {
         openSettings()
 
         export()
+        waitForActivityFocus()
         intended(
             allOf(
                 hasAction(Intent.ACTION_CREATE_DOCUMENT),
@@ -182,9 +183,11 @@ class ExportImportTest {
             limits.set(StorageLimit.DEFAULT)
         }
         pickFileToImport()
-        intended(hasAction(Intent.ACTION_OPEN_DOCUMENT))
         compose.onNode(hasText(counts(channels = CHANNELS.size))).assertExists()
         confirmImport()
+        // Checked once the dialog has closed: Intents keeps every intent since init.
+        waitForActivityFocus()
+        intended(hasAction(Intent.ACTION_OPEN_DOCUMENT))
 
         val subscribed = runBlocking { subscriptions.subscribedChannels().first() }
         assertEquals(
@@ -325,6 +328,20 @@ class ExportImportTest {
             resources.getQuantityString(SettingsR.plurals.settings_data_confirm_videos, 0, 0),
             resources.getQuantityString(SettingsR.plurals.settings_data_confirm_kept, 0, 0),
         )
+    }
+
+    /**
+     * Waits until the activity's window has focus, before an Espresso call such as `intended`.
+     * Espresso picks one root and then waits up to 10 s for that root's focus, and its default
+     * matcher takes a dialog only once the dialog has focus. So a call made just after a dialog
+     * shows can pick the activity's window, which gets no focus while the dialog is open (#354).
+     * See RootViewPicker and RootMatchers.DEFAULT in Espresso 3.7.0. Once the activity's window has
+     * focus, no dialog can match, and the window Espresso picks is ready.
+     */
+    private fun waitForActivityFocus() {
+        compose.waitUntil(SCREEN_TIMEOUT_MS) {
+            compose.runOnUiThread { compose.activity.hasWindowFocus() }
+        }
     }
 
     private fun waitFor(matcher: SemanticsMatcher) {
