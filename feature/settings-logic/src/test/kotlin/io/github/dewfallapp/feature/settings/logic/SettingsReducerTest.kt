@@ -164,6 +164,27 @@ class SettingsReducerTest {
     }
 
     @Test
+    fun `a run outside the screen makes the rows busy, with no message`() {
+        for (state in ALL_STATES) {
+            val next = reduce(state, SettingsIntent.DataRunning(true))
+
+            assertEquals(state.copy(dataBusy = true), next.state)
+            assertEquals(emptyList(), next.effects)
+        }
+    }
+
+    @Test
+    fun `a run outside the screen that no longer runs frees the rows, unless the dialog asks`() {
+        for (state in ALL_STATES) {
+            val next = reduce(state, SettingsIntent.DataRunning(false))
+
+            assertEquals(state.copy(dataBusy = state.confirm != null), next.state)
+            assertEquals(emptyList(), next.effects)
+        }
+        assertEquals(ASKING, reduce(ASKING, SettingsIntent.DataRunning(false)).state)
+    }
+
+    @Test
     fun `the settings' intents show no message`() {
         val intents =
             listOf(

@@ -1,5 +1,9 @@
 package io.github.dewfallapp.feature.settings.ui
 
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import io.github.dewfallapp.core.data.cleanup.CleanupSettingsRepository
 import io.github.dewfallapp.core.data.storage.StorageLimitRepository
 import io.github.dewfallapp.core.data.userdata.ExportResult
@@ -7,6 +11,8 @@ import io.github.dewfallapp.core.data.userdata.ImportRead
 import io.github.dewfallapp.core.data.userdata.ImportResult
 import io.github.dewfallapp.core.data.userdata.PendingImport
 import io.github.dewfallapp.core.data.userdata.UserDataRepository
+import io.github.dewfallapp.core.data.userdata.UserDataRun
+import io.github.dewfallapp.core.data.userdata.UserDataRuns
 import io.github.dewfallapp.core.model.CleanupSettings
 import io.github.dewfallapp.core.model.StorageLimit
 import io.github.dewfallapp.core.model.WatchedCleanup
@@ -22,11 +28,15 @@ import kotlin.test.assertEquals
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
@@ -89,7 +99,7 @@ private class FakeUserData(
     var exported: ExportResult = ExportResult.EXPORTED,
     var read: ImportRead = ImportRead.Ready(FakePending()),
     var imported: ImportResult = ImportResult.IMPORTED,
-    private val gate: CompletableDeferred<Unit>? = null,
+    var gate: CompletableDeferred<Unit>? = null,
 ) : UserDataRepository {
     val calls = mutableListOf<String>()
     val importedFiles = mutableListOf<PendingImport>()
@@ -115,6 +125,35 @@ private class FakeUserData(
 }
 
 /**
+ * A SettingsViewModel whose exports and imports run through a real UserDataRuns over [data], in the
+ * test's background scope as the app-wide scope.
+ */
+private fun TestScope.settingsViewModel(
+    limits: StorageLimitRepository,
+    cleanup: CleanupSettingsRepository,
+    data: UserDataRepository,
+) = SettingsViewModel(limits, cleanup, data, UserDataRuns(data, backgroundScope))
+
+/**
+ * A ViewModel that [store] holds, so the test can clear it as Android does when its activity is
+ * finished or destroyed for good.
+ */
+private fun storedViewModel(store: ViewModelStore, runs: UserDataRuns, data: FakeUserData) =
+    ViewModelProvider.create(
+            store,
+            viewModelFactory {
+                initializer {
+                    SettingsViewModel(
+                        FakeLimits(StorageLimit.GB_10),
+                        FakeCleanupSettings(),
+                        data,
+                        runs,
+                    )
+                }
+            },
+        )[SettingsViewModel::class]
+
+/**
  * Tests the work SettingsViewModel runs: the read of the limit and the cleanup settings while the
  * screen shows, and the one write of a choice. The reducer's own tests cover the state changes.
  */
@@ -134,7 +173,7 @@ class SettingsViewModelTest {
     @Test
     fun `nothing is read while the screen doesn't show`() = runTest {
         val viewModel =
-            SettingsViewModel(FakeLimits(StorageLimit.GB_20), FakeCleanupSettings(), FakeUserData())
+            settingsViewModel(FakeLimits(StorageLimit.GB_20), FakeCleanupSettings(), FakeUserData())
         runCurrent()
 
         assertEquals(SettingsState(), viewModel.state.value)
@@ -143,7 +182,7 @@ class SettingsViewModelTest {
     @Test
     fun `the stored limit fills the row`() = runTest {
         val viewModel =
-            SettingsViewModel(FakeLimits(StorageLimit.GB_20), FakeCleanupSettings(), FakeUserData())
+            settingsViewModel(FakeLimits(StorageLimit.GB_20), FakeCleanupSettings(), FakeUserData())
 
         backgroundScope.launch { viewModel.state.collect {} }
         runCurrent()
@@ -154,7 +193,7 @@ class SettingsViewModelTest {
     @Test
     fun `a new stored limit updates the row`() = runTest {
         val limits = FakeLimits(StorageLimit.GB_10)
-        val viewModel = SettingsViewModel(limits, FakeCleanupSettings(), FakeUserData())
+        val viewModel = settingsViewModel(limits, FakeCleanupSettings(), FakeUserData())
         backgroundScope.launch { viewModel.state.collect {} }
         runCurrent()
 
@@ -167,7 +206,7 @@ class SettingsViewModelTest {
     @Test
     fun `a choice closes the dialog, is saved once, and shows once the phone holds it`() = runTest {
         val limits = FakeLimits(StorageLimit.GB_10)
-        val viewModel = SettingsViewModel(limits, FakeCleanupSettings(), FakeUserData())
+        val viewModel = settingsViewModel(limits, FakeCleanupSettings(), FakeUserData())
         backgroundScope.launch { viewModel.state.collect {} }
         runCurrent()
 
@@ -186,7 +225,7 @@ class SettingsViewModelTest {
     fun `a choice that can't be saved leaves the row as the phone holds it`() = runTest {
         val limits = FakeLimits(StorageLimit.GB_10)
         limits.refuseWrites = true
-        val viewModel = SettingsViewModel(limits, FakeCleanupSettings(), FakeUserData())
+        val viewModel = settingsViewModel(limits, FakeCleanupSettings(), FakeUserData())
         backgroundScope.launch { viewModel.state.collect {} }
         runCurrent()
 
@@ -203,7 +242,7 @@ class SettingsViewModelTest {
     @Test
     fun `cancelling saves nothing`() = runTest {
         val limits = FakeLimits(StorageLimit.GB_10)
-        val viewModel = SettingsViewModel(limits, FakeCleanupSettings(), FakeUserData())
+        val viewModel = settingsViewModel(limits, FakeCleanupSettings(), FakeUserData())
         backgroundScope.launch { viewModel.state.collect {} }
         runCurrent()
 
@@ -220,7 +259,7 @@ class SettingsViewModelTest {
     @Test
     fun `the stored cleanup settings fill the card, and follow the phone`() = runTest {
         val cleanup = FakeCleanupSettings(CleanupSettings(WatchedCleanup.NEVER, true))
-        val viewModel = SettingsViewModel(FakeLimits(StorageLimit.GB_10), cleanup, FakeUserData())
+        val viewModel = settingsViewModel(FakeLimits(StorageLimit.GB_10), cleanup, FakeUserData())
         backgroundScope.launch { viewModel.state.collect {} }
         runCurrent()
         assertEquals(CleanupSettings(WatchedCleanup.NEVER, true), viewModel.state.value.cleanup)
@@ -236,7 +275,7 @@ class SettingsViewModelTest {
         runTest {
             val cleanup = FakeCleanupSettings()
             val viewModel =
-                SettingsViewModel(FakeLimits(StorageLimit.GB_10), cleanup, FakeUserData())
+                settingsViewModel(FakeLimits(StorageLimit.GB_10), cleanup, FakeUserData())
             backgroundScope.launch { viewModel.state.collect {} }
             runCurrent()
 
@@ -255,7 +294,7 @@ class SettingsViewModelTest {
     fun `a cleanup change that can't be saved leaves the card as the phone holds it`() = runTest {
         val cleanup = FakeCleanupSettings()
         cleanup.refuseWrites = true
-        val viewModel = SettingsViewModel(FakeLimits(StorageLimit.GB_10), cleanup, FakeUserData())
+        val viewModel = settingsViewModel(FakeLimits(StorageLimit.GB_10), cleanup, FakeUserData())
         backgroundScope.launch { viewModel.state.collect {} }
         runCurrent()
 
@@ -270,7 +309,7 @@ class SettingsViewModelTest {
     @Test
     fun `nothing is saved before the cleanup settings are read`() = runTest {
         val cleanup = FakeCleanupSettings()
-        val viewModel = SettingsViewModel(FakeLimits(StorageLimit.GB_10), cleanup, FakeUserData())
+        val viewModel = settingsViewModel(FakeLimits(StorageLimit.GB_10), cleanup, FakeUserData())
 
         // The screen isn't collecting, so nothing was read.
         viewModel.dispatch(SettingsIntent.ChooseWatched(WatchedCleanup.NEVER))
@@ -282,8 +321,10 @@ class SettingsViewModelTest {
 
     // The "Your data" card
 
-    private fun dataViewModel(data: FakeUserData) =
-        SettingsViewModel(FakeLimits(StorageLimit.GB_10), FakeCleanupSettings(), data)
+    private fun TestScope.dataViewModel(
+        data: FakeUserData,
+        runs: UserDataRuns = UserDataRuns(data, backgroundScope),
+    ) = SettingsViewModel(FakeLimits(StorageLimit.GB_10), FakeCleanupSettings(), data, runs)
 
     private fun SettingsViewModel.messages() = pendingEffects.value.map { it.effect }
 
@@ -426,6 +467,160 @@ class SettingsViewModelTest {
         runCurrent()
         viewModel.effectHandled(viewModel.pendingEffects.value.single().id)
 
+        assertEquals(emptyList(), viewModel.messages())
+    }
+
+    @Test
+    fun `a ViewModel cleared mid-export leaves its message to the next one`() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        val data = FakeUserData(gate = gate)
+        val runs = UserDataRuns(data, backgroundScope)
+        val first = ViewModelStore()
+        storedViewModel(first, runs, data).dispatch(SettingsIntent.ExportTo(FILE))
+        runCurrent()
+
+        first.clear()
+        gate.complete(Unit)
+        runCurrent()
+        val next = dataViewModel(data, runs)
+        runCurrent()
+
+        assertEquals(listOf("export $FILE"), data.calls)
+        assertEquals(listOf(SettingsEffect.ShowData(DataMessage.EXPORTED)), next.messages())
+        assertEquals(false, next.state.value.dataBusy)
+        assertEquals(1, runs.run.value.ends.size)
+
+        next.effectHandled(next.pendingEffects.value.single().id)
+        runCurrent()
+
+        assertEquals(UserDataRun(), runs.run.value)
+    }
+
+    @Test
+    fun `a message that waits while a new run starts still reaches the next ViewModel`() = runTest {
+        val data = FakeUserData(exported = ExportResult.FAILED)
+        val runs = UserDataRuns(data, backgroundScope)
+        val first = ViewModelStore()
+        val earlier = storedViewModel(first, runs, data)
+        earlier.dispatch(SettingsIntent.ExportTo(FILE))
+        runCurrent()
+        // The screen hasn't shown the failure yet, and the rows are free again.
+        assertEquals(
+            listOf(SettingsEffect.ShowData(DataMessage.EXPORT_FAILED)),
+            earlier.messages(),
+        )
+        val gate = CompletableDeferred<Unit>()
+        data.gate = gate
+        data.exported = ExportResult.EXPORTED
+        earlier.dispatch(SettingsIntent.ExportTo("content://other"))
+        runCurrent()
+
+        first.clear()
+        val next = dataViewModel(data, runs)
+        runCurrent()
+        assertEquals(
+            listOf(SettingsEffect.ShowData(DataMessage.EXPORT_FAILED)),
+            next.messages(),
+        )
+        assertTrue(next.state.value.dataBusy)
+        gate.complete(Unit)
+        runCurrent()
+
+        assertEquals(
+            listOf(
+                SettingsEffect.ShowData(DataMessage.EXPORT_FAILED),
+                SettingsEffect.ShowData(DataMessage.EXPORTED),
+            ),
+            next.messages(),
+        )
+        assertEquals(false, next.state.value.dataBusy)
+    }
+
+    @Test
+    fun `a new ViewModel while an earlier import runs keeps the rows busy and refuses a file`() =
+        runTest {
+            val data = FakeUserData()
+            val runs = UserDataRuns(data, backgroundScope)
+            val first = ViewModelStore()
+            val earlier = storedViewModel(first, runs, data)
+            earlier.dispatch(SettingsIntent.ImportFrom(FILE))
+            runCurrent()
+            // The read is done; the import waits on a gate.
+            val gate = CompletableDeferred<Unit>()
+            data.gate = gate
+            earlier.dispatch(SettingsIntent.ConfirmImport)
+            runCurrent()
+
+            first.clear()
+            val next = dataViewModel(data, runs)
+            runCurrent()
+            assertTrue(next.state.value.dataBusy)
+            next.dispatch(SettingsIntent.ExportTo("content://other"))
+            next.dispatch(SettingsIntent.ImportFrom("content://other"))
+            runCurrent()
+            assertEquals(listOf("read $FILE", "import"), data.calls)
+            assertTrue(next.state.value.dataBusy)
+
+            gate.complete(Unit)
+            runCurrent()
+
+            assertEquals(listOf(SettingsEffect.ShowData(DataMessage.IMPORTED)), next.messages())
+            assertEquals(false, next.state.value.dataBusy)
+        }
+
+    @Test
+    fun `a message the screen didn't report handled shows again in the next ViewModel`() = runTest {
+        val data = FakeUserData(imported = ImportResult.FAILED)
+        val runs = UserDataRuns(data, backgroundScope)
+        val first = ViewModelStore()
+        val earlier = storedViewModel(first, runs, data)
+        earlier.dispatch(SettingsIntent.ImportFrom(FILE))
+        runCurrent()
+        earlier.dispatch(SettingsIntent.ConfirmImport)
+        runCurrent()
+        assertEquals(
+            listOf(SettingsEffect.ShowData(DataMessage.IMPORT_FAILED)),
+            earlier.messages(),
+        )
+
+        first.clear()
+        val next = dataViewModel(data, runs)
+        runCurrent()
+
+        assertEquals(
+            listOf(SettingsEffect.ShowData(DataMessage.IMPORT_FAILED)),
+            next.messages(),
+        )
+    }
+
+    @Test
+    fun `a read's message never reaches the runs`() = runTest {
+        val data = FakeUserData(read = ImportRead.Newer)
+        val runs = UserDataRuns(data, backgroundScope)
+        val viewModel = dataViewModel(data, runs)
+
+        viewModel.dispatch(SettingsIntent.ImportFrom(FILE))
+        runCurrent()
+        viewModel.effectHandled(viewModel.pendingEffects.value.single().id)
+        runCurrent()
+
+        assertEquals(UserDataRun(), runs.run.value)
+    }
+
+    @Test
+    fun `a run that ends with no result frees the rows with no message`() = runTest {
+        val data = FakeUserData(gate = CompletableDeferred())
+        // The test's scheduler with a Job of its own, which the test cancels.
+        val scope = CoroutineScope(backgroundScope.coroutineContext + Job())
+        val viewModel = dataViewModel(data, UserDataRuns(data, scope))
+
+        viewModel.dispatch(SettingsIntent.ExportTo(FILE))
+        runCurrent()
+        assertTrue(viewModel.state.value.dataBusy)
+        scope.cancel()
+        runCurrent()
+
+        assertEquals(false, viewModel.state.value.dataBusy)
         assertEquals(emptyList(), viewModel.messages())
     }
 }

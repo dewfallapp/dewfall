@@ -13,7 +13,8 @@ import io.github.dewfallapp.core.mvi.Reducer
  * A picked file makes the "Your data" rows busy until its export or import ends. A picked file
  * while they are busy changes nothing, and the ViewModel ignores it too. A read file opens the
  * "Import data?" dialog, and the rows wait for the user's answer. Every end shows its message once,
- * as an effect, and frees the rows.
+ * as an effect, and frees the rows. An export or import that runs outside the screen keeps the rows
+ * busy until it no longer runs; the dialog, while it asks, keeps them busy too.
  */
 object SettingsReducer : Reducer<SettingsState, SettingsIntent, SettingsEffect> {
     override fun reduce(
@@ -26,6 +27,9 @@ object SettingsReducer : Reducer<SettingsState, SettingsIntent, SettingsEffect> 
             is SettingsIntent.ImportAsked -> Next(state.copy(confirm = intent.counts))
             SettingsIntent.ConfirmImport -> Next(state.copy(confirm = null))
             SettingsIntent.CancelImport -> Next(state.copy(dataBusy = false, confirm = null))
+            is SettingsIntent.DataRunning -> {
+                Next(state.copy(dataBusy = intent.running || state.confirm != null))
+            }
             is SettingsIntent.DataEnded -> {
                 Next(
                     state.copy(dataBusy = false, confirm = null),
@@ -60,6 +64,7 @@ object SettingsReducer : Reducer<SettingsState, SettingsIntent, SettingsEffect> 
             is SettingsIntent.ImportAsked,
             SettingsIntent.ConfirmImport,
             SettingsIntent.CancelImport,
-            is SettingsIntent.DataEnded -> state
+            is SettingsIntent.DataEnded,
+            is SettingsIntent.DataRunning -> state
         }
 }
