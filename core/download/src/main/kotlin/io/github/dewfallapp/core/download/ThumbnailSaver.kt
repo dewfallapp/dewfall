@@ -20,8 +20,8 @@ import okhttp3.Call
  * nothing when the download has no thumbnail links, or the link isn't a YouTube image link on
  * i.ytimg.com. It keeps only a 200 answer whose type is an image, of at most [MAX_IMAGE_BYTES], and
  * it never fails the download: it says whether a thumbnail is on the phone. A cancellation, such as
- * a pause, cancels the request and goes on to the caller. ImageFileFetch makes the request and
- * writes the file. See openspec/specs/downloads/spec.md and ADR 0011.
+ * a pause, cancels the request, deletes `thumbnail.part` and goes on to the caller. ImageFileFetch
+ * makes the request and writes the file. See openspec/specs/downloads/spec.md and ADR 0011.
  */
 internal class ThumbnailSaver
 @Inject

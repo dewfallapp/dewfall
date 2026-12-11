@@ -165,26 +165,30 @@ class ThumbnailSaverTest {
     }
 
     @Test
-    fun `a cancellation cancels the request and goes on to the caller`() = runTest {
-        val reading = CompletableDeferred<Unit>()
-        val cancelled = CompletableDeferred<Boolean>()
-        val images = FakeImages { _, chain -> stalledImage(chain, reading, cancelled) }
+    fun `a cancellation cancels the request, deletes the part file and goes on to the caller`() =
+        runTest {
+            val reading = CompletableDeferred<Unit>()
+            val cancelled = CompletableDeferred<Boolean>()
+            val images = FakeImages { _, chain -> stalledImage(chain, reading, cancelled) }
 
-        // Real time, so a request that is never cancelled fails the test instead of hanging it.
-        withContext(Dispatchers.Default) {
-            withTimeout(10.seconds) {
-                val save = async { saver(images).save(download()) }
-                reading.await()
-                save.cancel()
-                val thrown = runCatching { save.await() }.exceptionOrNull()
+            // Real time, so a request that is never cancelled fails the test instead of hanging it.
+            withContext(Dispatchers.Default) {
+                withTimeout(10.seconds) {
+                    val save = async { saver(images).save(download()) }
+                    reading.await()
+                    // The stalled answer is being read, so the part file is open.
+                    assertTrue(part.exists())
+                    save.cancel()
+                    val thrown = runCatching { save.await() }.exceptionOrNull()
 
-                assertTrue(thrown is CancellationException)
-                assertTrue(cancelled.await())
+                    assertTrue(thrown is CancellationException)
+                    assertTrue(cancelled.await())
+                }
             }
+            assertFalse(saved.exists())
+            assertFalse(part.exists())
+            assertTrue(lines.none { it.contains("Thumbnail not saved") })
         }
-        assertFalse(saved.exists())
-        assertTrue(lines.none { it.contains("Thumbnail not saved") })
-    }
 
     @Test
     fun `no log line holds a link or a path`() = runTest {

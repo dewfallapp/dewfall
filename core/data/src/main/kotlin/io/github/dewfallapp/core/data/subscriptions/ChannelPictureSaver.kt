@@ -36,7 +36,8 @@ interface ChannelPictureSaver {
 
     /**
      * Requests [link], writes the image into [part] and renames it to [target], and says how it
-     * ended. A cancellation cancels the request and goes on to the caller. Main-safe.
+     * ended. A cancellation cancels the request, deletes [part] and goes on to the caller.
+     * Main-safe.
      */
     suspend fun save(link: String, part: File, target: File): PictureSave
 }
