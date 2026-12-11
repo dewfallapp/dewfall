@@ -128,7 +128,7 @@ constructor(
      * calls this. A refused file leaves the rows busy, and the work that goes on frees them.
      */
     private fun canStart(): Boolean =
-        dataJob?.isActive != true && pending == null && runs.run.value != UserDataRun.Running
+        dataJob?.isActive != true && pending == null && !runs.run.value.running
 
     private suspend fun read(file: String) {
         when (val read = data.read(file)) {
@@ -147,29 +147,27 @@ constructor(
     }
 
     /**
-     * Follows [runs] and the screen's pending effects. A run keeps the rows busy. An end shows its
-     * message, and is reported shown to [runs] once its effect has left pendingEffects, so a
-     * ViewModel cleared before the screen showed it leaves it to the next one. A run whose end
-     * another ViewModel showed frees the rows when [runs] is idle again.
+     * Follows [runs] and the screen's pending effects. Each end that this ViewModel hasn't shown
+     * yet shows its message, oldest first, and is reported shown to [runs] once its effect has left
+     * pendingEffects, so a ViewModel cleared before the screen showed it leaves it to the next one.
+     * The ends come before the run, because DataEnded frees the rows: a run keeps them busy, and a
+     * run that this ViewModel saw frees them when it ends, also when another ViewModel showed its
+     * end.
      */
     private fun followRuns() {
         viewModelScope.launch {
             runs.run.collect { run ->
-                when (run) {
-                    UserDataRun.Running -> {
-                        sawRunning = true
-                        dispatch(SettingsIntent.DataRunning(true))
+                for (ended in run.ends) {
+                    if (ended !in shownEnds.values) showEnd(ended)
+                }
+                if (run.running) {
+                    sawRunning = true
+                    dispatch(SettingsIntent.DataRunning(true))
+                } else {
+                    if (sawRunning && dataJob?.isActive != true) {
+                        dispatch(SettingsIntent.DataRunning(false))
                     }
-                    is UserDataRun.Ended -> {
-                        sawRunning = false
-                        showEnd(run)
-                    }
-                    UserDataRun.Idle -> {
-                        if (sawRunning && dataJob?.isActive != true) {
-                            dispatch(SettingsIntent.DataRunning(false))
-                        }
-                        sawRunning = false
-                    }
+                    sawRunning = false
                 }
             }
         }

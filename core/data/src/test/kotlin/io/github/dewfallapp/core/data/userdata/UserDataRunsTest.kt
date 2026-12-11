@@ -3,7 +3,6 @@ package io.github.dewfallapp.core.data.userdata
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
-import kotlin.test.assertIs
 import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 import kotlinx.coroutines.CompletableDeferred
@@ -57,7 +56,7 @@ class UserDataRunsTest {
         UserDataRuns(data, scope)
 
     @Test
-    fun `a run goes from idle to running to its end, for each result`() = runTest {
+    fun `a run goes from not running to running to its end, for each result`() = runTest {
         val cases =
             listOf<Triple<GatedUserData, (UserDataRuns) -> Boolean, UserDataEnd>>(
                 Triple(GatedUserData(), { it.export(FILE) }, UserDataEnd.EXPORTED),
@@ -75,15 +74,16 @@ class UserDataRunsTest {
             )
         for ((data, start, end) in cases) {
             val runs = runs(data)
-            assertEquals(UserDataRun.Idle, runs.run.value)
+            assertEquals(UserDataRun(), runs.run.value)
 
             assertTrue(start(runs))
             runCurrent()
-            assertEquals(UserDataRun.Running, runs.run.value)
+            assertEquals(UserDataRun(running = true), runs.run.value)
 
             data.gate.complete(Unit)
             runCurrent()
-            assertEquals(end, assertIs<UserDataRun.Ended>(runs.run.value).end)
+            assertFalse(runs.run.value.running)
+            assertEquals(listOf(end), runs.run.value.ends.map { it.end })
         }
     }
 
@@ -101,7 +101,7 @@ class UserDataRunsTest {
             runCurrent()
 
             assertEquals(listOf("export $FILE"), data.calls)
-            assertIs<UserDataRun.Ended>(runs.run.value)
+            assertEquals(1, runs.run.value.ends.size)
         }
 
     @Test
@@ -114,34 +114,33 @@ class UserDataRunsTest {
         runCurrent()
         caller.cancel()
         runCurrent()
-        assertEquals(UserDataRun.Running, runs.run.value)
+        assertTrue(runs.run.value.running)
         data.gate.complete(Unit)
         runCurrent()
 
-        assertEquals(
-            UserDataEnd.IMPORTED,
-            assertIs<UserDataRun.Ended>(runs.run.value).end,
-        )
+        assertEquals(listOf(UserDataEnd.IMPORTED), runs.run.value.ends.map { it.end })
     }
 
     @Test
-    fun `shown forgets the end it names, and an older end changes nothing`() = runTest {
-        val data = GatedUserData()
-        val runs = runs(data)
-        data.gate.complete(Unit)
+    fun `shown forgets only the end it names, and an end it no longer holds changes nothing`() =
+        runTest {
+            val data = GatedUserData()
+            val runs = runs(data)
+            data.gate.complete(Unit)
 
-        runs.export(FILE)
-        runCurrent()
-        val first = assertIs<UserDataRun.Ended>(runs.run.value)
-        runs.shown(first)
-        assertEquals(UserDataRun.Idle, runs.run.value)
+            runs.export(FILE)
+            runCurrent()
+            runs.import(Pending)
+            runCurrent()
+            val (first, second) = runs.run.value.ends
+            runs.shown(first)
+            assertEquals(UserDataRun(ends = listOf(second)), runs.run.value)
 
-        runs.export(FILE)
-        runCurrent()
-        val second = assertIs<UserDataRun.Ended>(runs.run.value)
-        runs.shown(first)
-        assertEquals(second, runs.run.value)
-    }
+            runs.shown(first)
+            assertEquals(UserDataRun(ends = listOf(second)), runs.run.value)
+            runs.shown(second)
+            assertEquals(UserDataRun(), runs.run.value)
+        }
 
     @Test
     fun `two ends in a row are different values`() = runTest {
@@ -151,31 +150,38 @@ class UserDataRunsTest {
 
         runs.export(FILE)
         runCurrent()
-        val first = runs.run.value
         runs.export(FILE)
         runCurrent()
 
-        assertNotEquals(first, runs.run.value)
+        val (first, second) = runs.run.value.ends
+        assertEquals(first.end, second.end)
+        assertNotEquals(first, second)
     }
 
     @Test
-    fun `a run may start while an end waits to be shown`() = runTest {
+    fun `a run may start while an end waits to be shown, and keeps that end`() = runTest {
         val data = GatedUserData()
         val runs = runs(data)
         data.gate.complete(Unit)
         runs.export(FILE)
         runCurrent()
-        assertIs<UserDataRun.Ended>(runs.run.value)
+        val waiting = runs.run.value.ends
 
         data.gate = CompletableDeferred()
         assertTrue(runs.import(Pending))
         runCurrent()
+        assertEquals(UserDataRun(running = true, ends = waiting), runs.run.value)
 
-        assertEquals(UserDataRun.Running, runs.run.value)
+        data.gate.complete(Unit)
+        runCurrent()
+        assertEquals(
+            listOf(UserDataEnd.EXPORTED, UserDataEnd.IMPORTED),
+            runs.run.value.ends.map { it.end },
+        )
     }
 
     @Test
-    fun `a run whose scope is cancelled goes back to idle, not running`() = runTest {
+    fun `a run whose scope is cancelled stops running and adds no end`() = runTest {
         val data = GatedUserData()
         // The test's scheduler with a Job of its own, which the test cancels.
         val scope = CoroutineScope(backgroundScope.coroutineContext + Job())
@@ -183,12 +189,12 @@ class UserDataRunsTest {
 
         runs.export(FILE)
         runCurrent()
-        assertEquals(UserDataRun.Running, runs.run.value)
+        assertTrue(runs.run.value.running)
         scope.cancel()
         runCurrent()
 
         assertEquals(listOf("export $FILE"), data.calls)
-        assertEquals(UserDataRun.Idle, runs.run.value)
+        assertEquals(UserDataRun(), runs.run.value)
     }
 }
 

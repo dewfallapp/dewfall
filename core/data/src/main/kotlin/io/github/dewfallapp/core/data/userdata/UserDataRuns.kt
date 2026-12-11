@@ -8,21 +8,20 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-/** The export or import that [UserDataRuns] holds. */
-sealed interface UserDataRun {
-    /** Nothing runs, and no end waits to be shown. */
-    data object Idle : UserDataRun
-
-    /** An export or an import runs. */
-    data object Running : UserDataRun
-
+/**
+ * What [UserDataRuns] holds: whether an export or an import is [running], and the [ends] of runs
+ * that no screen has shown yet, oldest first. A new run leaves the ends that wait, so starting it
+ * never drops a message that wasn't shown.
+ */
+data class UserDataRun(val running: Boolean = false, val ends: List<Ended> = emptyList()) {
     /**
-     * The last run ended as [end], and no screen has shown it yet. [number] counts the runs, so two
-     * ends in a row are different values.
+     * A run that ended as [end]. [number] counts the runs, so two ends that read the same are
+     * different values.
      */
-    data class Ended(val end: UserDataEnd, val number: Long) : UserDataRun
+    data class Ended(val end: UserDataEnd, val number: Long)
 }
 
 /** How an export or an import that [UserDataRuns] ran ended. */
@@ -34,12 +33,13 @@ enum class UserDataEnd {
 }
 
 /**
- * Runs one export or import at a time in the app-wide scope, and keeps how it ended until a screen
- * has shown it, so the Settings screen shows the message also when its ViewModel was cleared while
- * the run went on, such as when Android destroyed the activity, and refuses a second run meanwhile,
- * as the data-export spec's "Export and import run one at a time" says. It follows UploadsChecker's
- * pattern: a call that starts the work and returns at once, on a singleton that holds the state.
- * The state is in memory only, so a process death drops a run and an end that wasn't shown.
+ * Runs one export or import at a time in the app-wide scope, and keeps how each ended until a
+ * screen has shown it, so the Settings screen shows the message also when its ViewModel was cleared
+ * while the run went on, such as when Android destroyed the activity, and refuses a second run
+ * meanwhile, as the data-export spec's "Export and import run one at a time" says. It follows
+ * UploadsChecker's pattern: a call that starts the work and returns at once, on a singleton that
+ * holds the state. The state is in memory only, so a process death drops a run and an end that
+ * wasn't shown.
  *
  * It logs nothing. The picked file's URI, which is user data, stays inside the running coroutine
  * and never goes into [run]. See docs/architecture.md#the-export-and-import and ADR 0007.
@@ -51,10 +51,10 @@ constructor(
     private val repository: UserDataRepository,
     @ApplicationScope private val scope: CoroutineScope,
 ) {
-    private val mutableRun = MutableStateFlow<UserDataRun>(UserDataRun.Idle)
+    private val mutableRun = MutableStateFlow(UserDataRun())
     private val runs = AtomicLong()
 
-    /** The run, or how the last one ended until [shown] is called with that end. */
+    /** Whether a run goes on, and each end until [shown] is called with it. */
     val run: StateFlow<UserDataRun> = mutableRun.asStateFlow()
 
     /** Starts exporting to [file], unless a run goes on. Whether it started. */
@@ -75,26 +75,29 @@ constructor(
 
     /**
      * Forgets [ended] once a screen has shown it. It does nothing when [run] no longer holds that
-     * end, so a late call never clears a newer run.
+     * end, so a late call changes nothing else.
      */
     fun shown(ended: UserDataRun.Ended) {
-        mutableRun.compareAndSet(ended, UserDataRun.Idle)
+        mutableRun.update { it.copy(ends = it.ends - ended) }
     }
 
     private fun start(work: suspend () -> UserDataEnd): Boolean {
         while (true) {
             val current = mutableRun.value
-            if (current == UserDataRun.Running) return false
-            if (mutableRun.compareAndSet(current, UserDataRun.Running)) break
+            if (current.running) return false
+            if (mutableRun.compareAndSet(current, current.copy(running = true))) break
         }
         scope.launch {
-            var ended: UserDataRun = UserDataRun.Idle
+            var ended: UserDataRun.Ended? = null
             try {
                 ended = UserDataRun.Ended(work(), runs.incrementAndGet())
             } finally {
                 // A run that ends without a result, such as when its scope is cancelled, frees the
-                // rows instead of leaving them busy for good.
-                mutableRun.value = ended
+                // rows instead of leaving them busy for good, and adds no end.
+                val end = ended
+                mutableRun.update {
+                    it.copy(running = false, ends = if (end == null) it.ends else it.ends + end)
+                }
             }
         }
         return true

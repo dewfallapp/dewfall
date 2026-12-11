@@ -111,7 +111,8 @@ sealed interface SettingsIntent : MviIntent {
 
     /**
      * Whether an export or an import that the app holds outside the screen is [running], such as
-     * one that an earlier ViewModel of the screen started. False when one ended with no result.
+     * one that an earlier ViewModel of the screen started. False once it ended, also with no
+     * result.
      */
     data class DataRunning(val running: Boolean) : SettingsIntent
 }

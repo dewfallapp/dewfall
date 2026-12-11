@@ -25,7 +25,6 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertIs
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import kotlinx.coroutines.CompletableDeferred
@@ -489,12 +488,52 @@ class SettingsViewModelTest {
         assertEquals(listOf("export $FILE"), data.calls)
         assertEquals(listOf(SettingsEffect.ShowData(DataMessage.EXPORTED)), next.messages())
         assertEquals(false, next.state.value.dataBusy)
-        assertIs<UserDataRun.Ended>(runs.run.value)
+        assertEquals(1, runs.run.value.ends.size)
 
         next.effectHandled(next.pendingEffects.value.single().id)
         runCurrent()
 
-        assertEquals(UserDataRun.Idle, runs.run.value)
+        assertEquals(UserDataRun(), runs.run.value)
+    }
+
+    @Test
+    fun `a message that waits while a new run starts still reaches the next ViewModel`() = runTest {
+        val data = FakeUserData(exported = ExportResult.FAILED)
+        val runs = UserDataRuns(data, backgroundScope)
+        val first = ViewModelStore()
+        val earlier = storedViewModel(first, runs, data)
+        earlier.dispatch(SettingsIntent.ExportTo(FILE))
+        runCurrent()
+        // The screen hasn't shown the failure yet, and the rows are free again.
+        assertEquals(
+            listOf(SettingsEffect.ShowData(DataMessage.EXPORT_FAILED)),
+            earlier.messages(),
+        )
+        val gate = CompletableDeferred<Unit>()
+        data.gate = gate
+        data.exported = ExportResult.EXPORTED
+        earlier.dispatch(SettingsIntent.ExportTo("content://other"))
+        runCurrent()
+
+        first.clear()
+        val next = dataViewModel(data, runs)
+        runCurrent()
+        assertEquals(
+            listOf(SettingsEffect.ShowData(DataMessage.EXPORT_FAILED)),
+            next.messages(),
+        )
+        assertTrue(next.state.value.dataBusy)
+        gate.complete(Unit)
+        runCurrent()
+
+        assertEquals(
+            listOf(
+                SettingsEffect.ShowData(DataMessage.EXPORT_FAILED),
+                SettingsEffect.ShowData(DataMessage.EXPORTED),
+            ),
+            next.messages(),
+        )
+        assertEquals(false, next.state.value.dataBusy)
     }
 
     @Test
@@ -565,7 +604,7 @@ class SettingsViewModelTest {
         viewModel.effectHandled(viewModel.pendingEffects.value.single().id)
         runCurrent()
 
-        assertEquals(UserDataRun.Idle, runs.run.value)
+        assertEquals(UserDataRun(), runs.run.value)
     }
 
     @Test
