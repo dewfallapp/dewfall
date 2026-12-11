@@ -66,3 +66,35 @@ When a download that the app started by itself stops to wait for space, as "The 
 #### Scenario: Downloading one now
 - **WHEN** 3 of the app's downloads say "Waiting for space", and the user taps "Pause" on the first of them on the Downloads screen, then "Resume"
 - **THEN** it becomes the user's download and runs at once, past the limit, and the other 2 still say "Waiting for space", with the banner and the notification
+
+### Requirement: A notification says when the app's own downloads wait for space
+When the app's own downloads begin to wait for space, the app SHALL post one notification in its "Downloads" channel, which makes no sound, with the title "Downloads paused" and, with the count of the app's own downloads that wait:
+- "Storage is full at your 10 GB limit. 3 new videos are waiting for space." when the space that downloads take is at or above the storage limit;
+- "Storage is nearly full at your 10 GB limit. 3 new videos are waiting for space." when it is below the limit;
+- "Dewfall can't check its storage right now. 3 new videos are waiting." while the space or the limit can't be read.
+
+With one video, the sentence SHALL be "1 new video is waiting for space." or "1 new video is waiting.". The first two SHALL offer "Raise limit", which opens the Settings screen, and "Manage downloads", which opens the Downloads screen. The third SHALL offer only "Manage downloads". A tap on the rest of the notification SHALL open the app. It SHALL name no video. When the user's lock screen hides sensitive notification content, the lock screen SHALL show only "Downloads paused". It SHALL go when the wait ends. Once the user swipes it away, it SHALL NOT show again until a later wait begins, and neither opening the app nor the app's later tries during the wait SHALL post it again. The app SHALL NOT ask for the notification permission, so Android shows it only when the user allows Dewfall's notifications.
+
+#### Scenario: Paused at the limit overnight
+- **WHEN** Dewfall's notifications are allowed, the limit is 10 GB, and the app's overnight run stops at the limit with 3 of its downloads waiting
+- **THEN** a silent notification says "Downloads paused" and "Storage is full at your 10 GB limit. 3 new videos are waiting for space.", with "Raise limit" and "Manage downloads"
+
+#### Scenario: Raise limit
+- **WHEN** the user taps the notification's "Raise limit"
+- **THEN** the app opens on the Settings screen, with "Settings" selected in the navigation bar
+
+#### Scenario: Manage downloads
+- **WHEN** the user taps the notification's "Manage downloads"
+- **THEN** the app opens on the Downloads screen, with "Downloads" selected in the navigation bar
+
+#### Scenario: The wait ends
+- **WHEN** the notification shows after the app's downloads met a 10 GB limit, and the user chooses 20 GB in Settings
+- **THEN** the notification goes
+
+#### Scenario: Swiped away
+- **WHEN** the user swipes the notification away, then opens the app while the app's downloads still wait for space
+- **THEN** the notification doesn't show again, and the inbox's storage banner still shows
+
+#### Scenario: The lock screen
+- **WHEN** the user's lock screen hides sensitive notification content, the phone is locked and the notification shows
+- **THEN** the lock screen shows "Downloads paused" with no limit and no count

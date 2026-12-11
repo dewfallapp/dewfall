@@ -23,6 +23,8 @@ None.
 
 - `downloads`: "The app says when its own downloads wait for space": which higher limit ends the wait, the retry, and what the app keeps.
 - `data-export`: "A higher limit from a file ends the wait for space": the same rule.
+- `downloads`: "A notification says when the app's own downloads wait for space": its scenario "The wait ends" names the limit the downloads met.
+- `inbox`: "The inbox says when the app's own downloads wait for space": its scenario "The wait ends" names the limit the downloads met.
 
 ## Impact
 
