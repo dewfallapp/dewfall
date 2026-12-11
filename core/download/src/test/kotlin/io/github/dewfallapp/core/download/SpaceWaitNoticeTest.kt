@@ -11,6 +11,8 @@ import io.github.dewfallapp.core.model.StorageLimit
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TestTimeSource
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -25,6 +27,8 @@ import kotlinx.coroutines.test.runTest
 
 private val THREE = SpaceWait(videos = 3, SpaceRoom.AtLimit(StorageLimit.GB_10))
 private val FOUR = SpaceWait(videos = 4, SpaceRoom.AtLimit(StorageLimit.GB_10))
+private val AT_10 = SpaceRoom.AtLimit(StorageLimit.GB_10)
+private val TWO = SpaceWait(videos = 2, SpaceRoom.AtLimit(StorageLimit.GB_10))
 
 private val NO_WAIT = SpaceWaitState(exists = false, holds = false, notified = false, wait = null)
 
@@ -76,14 +80,26 @@ private class FakeRecord(initial: SpaceWaitState) : SpaceWaitRecord {
     }
 }
 
-/** Records the posts and cancels. A test can make a post throw, as a refused one may. */
+/**
+ * Records the posts and cancels, and answers whether the notification shows from [showing]. A test
+ * can make a post or a read throw, as a refused one may.
+ */
 private class FakeNotifications : SpaceWaitNotifications {
     val changes = mutableListOf<String>()
     var failPosts = false
+    var showing = true
+    var failReads = false
+    var reads = 0
 
     override fun post(wait: SpaceWait) {
-        changes += "post ${wait.videos}"
+        changes += "post ${wait.videos} ${wait.room}"
         check(!failPosts) { "Android refused the notification" }
+    }
+
+    override fun shows(): Boolean {
+        reads++
+        check(!failReads) { "Android can't list the notifications" }
+        return showing
     }
 
     override fun cancel() {
@@ -95,13 +111,19 @@ private class FakeNotifications : SpaceWaitNotifications {
 @OptIn(ExperimentalCoroutinesApi::class)
 class SpaceWaitNoticeTest {
     private val notifications = FakeNotifications()
+    private val clock = TestTimeSource()
     private val lines = mutableListOf<String>()
     // Each line's first line: the message, without the error's summary under it.
     private val logger =
         Logger(LogWriter { _, _, text -> lines += text.lineSequence().first() }, LogLevel.DEBUG)
 
     private fun TestScope.notice(record: FakeRecord) =
-        SpaceWaitNotice(record, notifications, backgroundScope, logger).also { it.start() }
+        SpaceWaitNotice(record, notifications, backgroundScope, clock, logger).also { it.start() }
+
+    /** Lets the last post settle among the active notifications, so the next change reads. */
+    private fun settle() {
+        clock += 2.seconds
+    }
 
     @Test
     fun `a wait posts its notification once and records it`() =
@@ -112,33 +134,151 @@ class SpaceWaitNoticeTest {
             record.state.value = holding(THREE)
             runCurrent()
 
-            assertEquals(listOf("cancel", "post 3"), notifications.changes)
+            assertEquals(listOf("cancel", "post 3 $AT_10"), notifications.changes)
             assertEquals(listOf("markNotified 1"), record.writes)
             assertTrue(record.state.value.notified)
         }
 
     @Test
-    fun `a wait already notified posts nothing in a new process`() =
+    fun `a wait already notified posts nothing in a new process when its notification is gone`() =
         runTest(UnconfinedTestDispatcher()) {
+            notifications.showing = false
             val record = FakeRecord(holding(THREE, notified = true))
             notice(record)
             runCurrent()
 
             assertEquals(emptyList(), notifications.changes)
+            assertEquals(1, notifications.reads)
             assertEquals(emptyList(), record.writes)
         }
 
     @Test
-    fun `a try that keeps the wait, or a video that joins it, posts nothing again`() =
+    fun `a process start with the notification showing updates it once`() =
         runTest(UnconfinedTestDispatcher()) {
+            val record = FakeRecord(holding(THREE, notified = true))
+            notice(record)
+            runCurrent()
+
+            assertEquals(listOf("post 3 $AT_10"), notifications.changes)
+            assertEquals(1, notifications.reads)
+            assertEquals(emptyList(), record.writes)
+        }
+
+    @Test
+    fun `a try that keeps the wait posts nothing again`() =
+        runTest(UnconfinedTestDispatcher()) {
+            val record = FakeRecord(holding(THREE))
+            notice(record)
+            settle()
+
+            record.state.value = holding(THREE, notified = true)
+            runCurrent()
+
+            assertEquals(listOf("post 3 $AT_10"), notifications.changes)
+            assertEquals(0, notifications.reads)
+            assertEquals(listOf("markNotified 1"), record.writes)
+        }
+
+    @Test
+    fun `a video that joins the wait updates the notification that shows`() =
+        runTest(UnconfinedTestDispatcher()) {
+            val record = FakeRecord(holding(THREE))
+            notice(record)
+            settle()
+
+            record.state.value = holding(FOUR, notified = true)
+            runCurrent()
+
+            assertEquals(listOf("post 3 $AT_10", "post 4 $AT_10"), notifications.changes)
+            assertEquals(listOf("markNotified 1"), record.writes)
+        }
+
+    @Test
+    fun `a download now that lowers the count updates the notification that shows`() =
+        runTest(UnconfinedTestDispatcher()) {
+            val record = FakeRecord(holding(THREE))
+            notice(record)
+            settle()
+
+            record.state.value = holding(TWO, notified = true)
+            runCurrent()
+
+            assertEquals(listOf("post 3 $AT_10", "post 2 $AT_10"), notifications.changes)
+        }
+
+    @Test
+    fun `a lower limit updates the notification that shows`() =
+        runTest(UnconfinedTestDispatcher()) {
+            val record = FakeRecord(holding(THREE))
+            notice(record)
+            settle()
+
+            val atFive = SpaceRoom.AtLimit(StorageLimit.GB_5)
+            record.state.value = holding(SpaceWait(videos = 3, atFive), notified = true)
+            runCurrent()
+
+            assertEquals(listOf("post 3 $AT_10", "post 3 $atFive"), notifications.changes)
+        }
+
+    @Test
+    fun `storage that can't be checked any more updates the notification that shows`() =
+        runTest(UnconfinedTestDispatcher()) {
+            val record = FakeRecord(holding(THREE))
+            notice(record)
+            settle()
+
+            val unreadable = SpaceRoom.Unreadable
+            record.state.value = holding(SpaceWait(videos = 3, unreadable), notified = true)
+            runCurrent()
+
+            assertEquals(listOf("post 3 $AT_10", "post 3 $unreadable"), notifications.changes)
+        }
+
+    @Test
+    fun `a notification swiped away gets no update, at this change or the next`() =
+        runTest(UnconfinedTestDispatcher()) {
+            val record = FakeRecord(holding(THREE))
+            notice(record)
+            settle()
+            notifications.showing = false
+
+            record.state.value = holding(FOUR, notified = true)
+            runCurrent()
+            notifications.showing = true
+            record.state.value = holding(TWO, notified = true)
+            runCurrent()
+
+            assertEquals(listOf("post 3 $AT_10", "post 2 $AT_10"), notifications.changes)
+            assertEquals(2, notifications.reads)
+        }
+
+    @Test
+    fun `a change within a second of the post updates without reading`() =
+        runTest(UnconfinedTestDispatcher()) {
+            notifications.showing = false
             val record = FakeRecord(holding(THREE))
             notice(record)
 
             record.state.value = holding(FOUR, notified = true)
             runCurrent()
 
-            assertEquals(listOf("post 3"), notifications.changes)
-            assertEquals(listOf("markNotified 1"), record.writes)
+            assertEquals(listOf("post 3 $AT_10", "post 4 $AT_10"), notifications.changes)
+            assertEquals(0, notifications.reads)
+        }
+
+    @Test
+    fun `a read that throws is logged and updates nothing`() =
+        runTest(UnconfinedTestDispatcher()) {
+            val record = FakeRecord(holding(THREE))
+            notice(record)
+            settle()
+            notifications.failReads = true
+
+            record.state.value = holding(FOUR, notified = true)
+            runCurrent()
+
+            assertEquals(listOf("post 3 $AT_10"), notifications.changes)
+            assertEquals(listOf("Wait for space notification not changed"), lines)
         }
 
     @Test
@@ -150,7 +290,8 @@ class SpaceWaitNoticeTest {
             record.state.value = OVER
             runCurrent()
 
-            assertEquals(listOf("cancel", "cancel"), notifications.changes)
+            // The first state of the new process updates the notification that shows.
+            assertEquals(listOf("post 3 $AT_10", "cancel", "cancel"), notifications.changes)
             assertEquals(listOf("endIfOver 1"), record.writes)
             assertEquals(NO_WAIT, record.state.value)
         }
@@ -164,7 +305,8 @@ class SpaceWaitNoticeTest {
             record.state.value = NO_WAIT
             runCurrent()
 
-            assertEquals(listOf("cancel"), notifications.changes)
+            // The first state of the new process updates the notification that shows.
+            assertEquals(listOf("post 3 $AT_10", "cancel"), notifications.changes)
             assertEquals(emptyList(), record.writes)
         }
 
@@ -176,7 +318,7 @@ class SpaceWaitNoticeTest {
             notice(record)
             runCurrent()
 
-            assertEquals(listOf("post 3"), notifications.changes)
+            assertEquals(listOf("post 3 $AT_10"), notifications.changes)
             assertEquals(listOf("markNotified 1"), record.writes)
             assertEquals(listOf("Wait for space notification not changed"), lines)
         }
@@ -194,7 +336,7 @@ class SpaceWaitNoticeTest {
             advanceTimeBy(READ_AGAIN)
             runCurrent()
 
-            assertEquals(listOf("post 3"), notifications.changes)
+            assertEquals(listOf("post 3 $AT_10"), notifications.changes)
             assertEquals(listOf("markNotified 1"), record.writes)
         }
 
@@ -205,13 +347,13 @@ class SpaceWaitNoticeTest {
             notice(record)
             runCurrent()
 
-            assertEquals(listOf("post 3"), notifications.changes)
+            assertEquals(listOf("post 3 $AT_10"), notifications.changes)
             assertEquals(listOf("Wait for space not followed, read again later"), lines)
 
             advanceTimeBy(READ_AGAIN)
             runCurrent()
 
-            assertEquals(listOf("post 3"), notifications.changes)
+            assertEquals(listOf("post 3 $AT_10"), notifications.changes)
             assertEquals(listOf("markNotified 1", "markNotified 1"), record.writes)
             assertTrue(record.state.value.notified)
         }
@@ -239,7 +381,7 @@ class SpaceWaitNoticeTest {
             advanceTimeBy(READ_AGAIN)
             runCurrent()
 
-            assertEquals(listOf("post 3", "post 4"), notifications.changes)
+            assertEquals(listOf("post 3 $AT_10", "post 4 $AT_10"), notifications.changes)
             assertEquals(listOf("markNotified 1", "markNotified 2"), record.writes)
             assertTrue(record.state.value.notified)
         }
