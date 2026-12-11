@@ -10,5 +10,5 @@ One pull request, which closes #337 and archives this change as its last commit.
 
 ## 2. The checks and docs
 
-- [ ] 2.1 Hand check on emulator-5556: seed a wait, then "Download now" on one waiting row, lower the limit, and swipe the notification away then change the count; screenshots in the pull request
+- [x] 2.1 Hand check on emulator-5556: seed a wait, then "Download now" on one waiting row, lower the limit, and swipe the notification away then change the count; screenshots in the pull request
 - [x] 2.2 docs/architecture.md's "The wait for space"
