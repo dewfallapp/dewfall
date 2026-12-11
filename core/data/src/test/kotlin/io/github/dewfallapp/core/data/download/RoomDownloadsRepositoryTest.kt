@@ -616,6 +616,25 @@ class RoomDownloadsRepositoryTest {
         }
 
     @Test
+    fun `the rows stop waiting for space under a higher limit than the wait's downloads met`() =
+        runTest {
+            val app = row().copy(byApp = true)
+            val met = holding(1).copy(id = 1, limitBytes = StorageLimit.GB_10.bytes)
+            val dao = FakeDownloadDao(listOf(app), spaceWait = flowOf(met))
+            val waiting = DownloadStatus.Waiting(DownloadProgress(0, null), byApp = true)
+
+            val raised = repository(dao, backgroundScope, Limits(StorageLimit.GB_20))
+            assertEquals(waiting, raised.status(VideoId(app.videoId)).first())
+            assertNull(raised.spaceWait().first())
+
+            val same = repository(dao, backgroundScope, Limits(StorageLimit.GB_10))
+            assertEquals(
+                waiting.copy(forSpace = true),
+                same.status(VideoId(app.videoId)).first(),
+            )
+        }
+
+    @Test
     fun `the rows wait for space with no bytes recorded on any row, as the wait says`() = runTest {
         // After a cancel of the row that met the limit with no bytes, no row keeps bytes of
         // the wait, yet it holds.
@@ -629,31 +648,19 @@ class RoomDownloadsRepositoryTest {
     }
 }
 
+private val GB_10_BYTES = StorageLimit.GB_10.bytes
+
 // UnconfinedTestDispatcher is still marked experimental.
 @OptIn(ExperimentalCoroutinesApi::class)
 class RoomSpaceWaitRecordTest {
     private val root = Files.createTempDirectory("downloads").toFile()
     private val logger = Logger(LogWriter { _, _, _ -> }, LogLevel.DEBUG)
 
-    private fun record(dao: FakeDownloadDao, scope: CoroutineScope) =
-        RoomSpaceWaitRecord(
-            RoomDownloadsRepository(
-                dao,
-                dao,
-                object : DownloadScheduler {
-                    override fun start() = Unit
-                },
-                FixedClock(NOW),
-                { "folder-1" },
-                DownloadFiles(root),
-                scope,
-                UnconfinedTestDispatcher(),
-                Limits(StorageLimit.GB_10),
-                logger,
-            ),
-            dao,
-            scope,
-        )
+    private fun record(
+        dao: FakeDownloadDao,
+        scope: CoroutineScope,
+        limits: StorageLimitRepository = Limits(StorageLimit.GB_10),
+    ) = spaceWaitRecord(dao, limits, scope, root)
 
     @Test
     fun `the state says whether the wait exists, holds and was notified`() = runTest {
@@ -677,13 +684,69 @@ class RoomSpaceWaitRecordTest {
     }
 
     @Test
-    fun `its writes reach the database`() = runTest {
+    fun `its writes reach the database with the wait's ID, the end with the limit`() = runTest {
         val dao = FakeDownloadDao()
         val record = record(dao, backgroundScope)
 
-        record.markNotified()
-        record.endIfOver()
+        record.markNotified(5)
+        record.endIfOver(5)
 
-        assertEquals(listOf("markSpaceWaitNotified", "endSpaceWaitIfOver"), dao.calls)
+        assertEquals(
+            listOf("markSpaceWaitNotified 5", "endSpaceWaitIfOver 5 $GB_10_BYTES"),
+            dao.calls,
+        )
+    }
+
+    @Test
+    fun `an end while the limit can't be read ends only by the rows`() = runTest {
+        val dao = FakeDownloadDao()
+
+        record(dao, backgroundScope, Limits(null)).endIfOver(5)
+
+        assertEquals(listOf("endSpaceWaitIfOver 5 null"), dao.calls)
+    }
+
+    @Test
+    fun `the state carries the wait's ID`() = runTest {
+        val row = SpaceWaitRow(exists = true, holds = true, notified = false, 2, id = 7)
+        val dao = FakeDownloadDao(bytesInUse = flowOf(1), spaceWait = flowOf(row))
+
+        assertEquals(7, record(dao, backgroundScope).state().first().waitId)
+    }
+
+    @Test
+    fun `a wait under a higher limit than its downloads met no longer holds`() = runTest {
+        for ((limit, holds) in
+            listOf(
+                StorageLimit.GB_20 to false,
+                StorageLimit.GB_10 to true,
+                StorageLimit.GB_5 to true,
+                null to true,
+            )) {
+            val row =
+                SpaceWaitRow(
+                    exists = true,
+                    holds = true,
+                    notified = true,
+                    videos = 2,
+                    id = 1,
+                    limitBytes = GB_10_BYTES,
+                )
+            val dao = FakeDownloadDao(bytesInUse = flowOf(1), spaceWait = flowOf(row))
+
+            val state = record(dao, backgroundScope, Limits(limit)).state().first()
+
+            assertEquals(holds, state.holds, "at $limit")
+            assertTrue(state.exists)
+            assertEquals(holds, state.wait != null, "at $limit")
+        }
+    }
+
+    @Test
+    fun `a wait whose downloads met no readable limit holds under any limit`() = runTest {
+        val row = SpaceWaitRow(exists = true, holds = true, notified = true, 2, id = 1)
+        val dao = FakeDownloadDao(bytesInUse = flowOf(1), spaceWait = flowOf(row))
+
+        assertTrue(record(dao, backgroundScope, Limits(StorageLimit.GB_50)).state().first().holds)
     }
 }

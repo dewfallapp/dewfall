@@ -68,10 +68,10 @@ constructor(
 ) : DownloadsRepository {
     private val log = logger.withTag("Downloads")
 
-    // Whether the wait for space holds lives in `space_wait` and in every row's bytes, so the
-    // rows alone can't say it, as after a cancel of the row that met the limit with no bytes.
-    private val waitHolds: Flow<Boolean> =
-        downloadDao.spaceWait().map { it.holds }.distinctUntilChanged()
+    // Whether the wait for space holds lives in `space_wait`, in every row's bytes and in the
+    // limit, so the rows alone can't say it, as after a cancel of the row that met the limit with
+    // no bytes, or a raise whose end of the wait failed.
+    private val waitHolds: Flow<Boolean> = spaceWaitState().map { it.holds }.distinctUntilChanged()
 
     override fun statuses(): Flow<Map<VideoId, DownloadStatus>> =
         combine(downloadDao.downloads(), waitHolds) { rows, holds ->
@@ -90,9 +90,11 @@ constructor(
 
     /**
      * The wait for space as SpaceWaitRecord reads it: the wait's row, whether it holds, and while
-     * it does, what the screens show. The space in use and the limit are read only while it holds,
-     * so the progress writes of downloads that don't wait run no space queries for it. A read of
-     * the space in use that fails counts as unreadable, and is tried again every [READ_RETRY].
+     * it does, what the screens show. The space in use and the limit are read only while the rows
+     * say it holds, so the progress writes of downloads that don't wait run no space queries for
+     * it. A limit above the one the wait's downloads met makes it hold no more, as the user's raise
+     * does even when its end of the wait failed, so the notice ends it. A read of the space in use
+     * that fails counts as unreadable, and is tried again every [READ_RETRY].
      */
     // flatMapLatest is still marked experimental.
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -245,11 +247,15 @@ private fun SpaceWaitRow.toState(bytes: Long?, limit: StorageLimit?): SpaceWaitS
             bytes >= limit.bytes -> SpaceRoom.AtLimit(limit)
             else -> SpaceRoom.BelowLimit(limit)
         }
+    val met = limitBytes
+    val raised = limit != null && met != null && limit.bytes > met
+    val waitHolds = holds && !raised
     return SpaceWaitState(
         exists = exists,
-        holds = holds,
+        holds = waitHolds,
         notified = notified,
-        wait = if (holds) SpaceWait(videos, room) else null,
+        wait = if (waitHolds) SpaceWait(videos, room) else null,
+        waitId = id,
     )
 }
 

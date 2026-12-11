@@ -1,6 +1,7 @@
 package io.github.dewfallapp.core.data.download
 
 import io.github.dewfallapp.core.model.DownloadFailure
+import io.github.dewfallapp.core.model.StorageLimit
 import io.github.dewfallapp.core.model.Thumbnail
 import io.github.dewfallapp.core.model.VideoId
 import kotlinx.coroutines.flow.Flow
@@ -94,10 +95,11 @@ interface DownloadQueue {
 
     /**
      * Puts one of the app's running downloads back in the queue, with [youtubeTries] failed tries
-     * in a row, because it met the storage limit, and records the wait for space: it begins one
-     * when none holds, and keeps the one that does. See the downloads spec.
+     * in a row, because it met the storage limit [limit], null when the limit couldn't be read, and
+     * records the wait for space: it begins one when none holds, or when the one that holds met a
+     * lower limit, and keeps the one that does otherwise. See the downloads spec.
      */
-    suspend fun waitForSpace(videoId: VideoId, youtubeTries: Int): Boolean
+    suspend fun waitForSpace(videoId: VideoId, youtubeTries: Int, limit: StorageLimit?): Boolean
 
     /**
      * Fails a running download for [reason]. Without [keepBytes], its formats and bytes are

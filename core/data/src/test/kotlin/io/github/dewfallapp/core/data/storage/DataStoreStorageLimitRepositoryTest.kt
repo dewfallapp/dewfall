@@ -7,6 +7,8 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.mutablePreferencesOf
 import io.github.dewfallapp.core.data.download.FakeDownloadDao
+import io.github.dewfallapp.core.data.download.spaceWaitRecord
+import io.github.dewfallapp.core.database.SpaceWaitRow
 import io.github.dewfallapp.core.logging.LogLevel
 import io.github.dewfallapp.core.logging.LogWriter
 import io.github.dewfallapp.core.logging.Logger
@@ -17,6 +19,7 @@ import kotlin.io.path.createTempDirectory
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -57,6 +60,17 @@ private class FakeStore(
         return transform(state.value).also { state.value = it }
     }
 }
+
+/** A wait for space that holds, whose downloads met [limit]. */
+private fun heldAt(limit: StorageLimit) =
+    SpaceWaitRow(
+        exists = true,
+        holds = true,
+        notified = true,
+        videos = 2,
+        id = 1,
+        limitBytes = limit.bytes,
+    )
 
 // runCurrent and advanceTimeBy are still marked experimental.
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -201,7 +215,7 @@ class DataStoreStorageLimitRepositoryTest {
 
         repository.set(StorageLimit.GB_20)
 
-        assertEquals(listOf("endSpaceWait"), dao.calls)
+        assertEquals(listOf("endSpaceWaitUnder ${StorageLimit.GB_20.bytes}"), dao.calls)
     }
 
     @Test
@@ -213,7 +227,7 @@ class DataStoreStorageLimitRepositoryTest {
         assertEquals(emptyList(), dao.calls)
 
         repository.set(StorageLimit.GB_10)
-        assertEquals(listOf("endSpaceWait"), dao.calls)
+        assertEquals(listOf("endSpaceWaitUnder ${StorageLimit.GB_10.bytes}"), dao.calls)
     }
 
     @Test
@@ -235,6 +249,52 @@ class DataStoreStorageLimitRepositoryTest {
 
         assertEquals(StorageLimit.GB_20, repository.limit.first())
         assertTrue(lines.any { it.startsWith("Wait for space not ended") })
+    }
+
+    @Test
+    fun `a raise whose end of the wait fails ends it later, with no second raise`() = runTest {
+        val wait = MutableStateFlow(heldAt(StorageLimit.GB_10))
+        val failing = FakeDownloadDao(waitRow = wait, failedEnds = 1)
+        val repository = DataStoreStorageLimitRepository(FakeStore(), this, failing, logger)
+        val record = spaceWaitRecord(failing, repository, backgroundScope, folder)
+
+        repository.set(StorageLimit.GB_20)
+
+        // The end failed, so the row is still there, but it no longer holds under 20 GB.
+        assertTrue(lines.any { it.startsWith("Wait for space not ended") })
+        val state = record.state().first()
+        assertTrue(state.exists)
+        assertFalse(state.holds)
+
+        // What SpaceWaitNotice does at such a state ends it, with no second raise.
+        record.endIfOver(checkNotNull(state.waitId))
+
+        assertFalse(wait.value.exists)
+        assertEquals(
+            listOf(
+                "endSpaceWaitUnder ${StorageLimit.GB_20.bytes}",
+                "endSpaceWaitIfOver 1 ${StorageLimit.GB_20.bytes}",
+            ),
+            failing.calls,
+        )
+    }
+
+    @Test
+    fun `a raise not above the limit the wait's downloads met leaves the wait`() = runTest {
+        val wait = MutableStateFlow(heldAt(StorageLimit.GB_10))
+        val dao = FakeDownloadDao(waitRow = wait)
+        val store = FakeStore()
+        val repository = DataStoreStorageLimitRepository(store, this, dao, logger)
+        val record = spaceWaitRecord(dao, repository, backgroundScope, folder)
+        // The user lowered the limit to 5 GB during the wait.
+        repository.set(StorageLimit.GB_5)
+
+        repository.set(StorageLimit.GB_10)
+
+        assertTrue(wait.value.exists)
+        assertTrue(record.state().first().holds)
+        record.endIfOver(1)
+        assertTrue(wait.value.exists)
     }
 
     @Test

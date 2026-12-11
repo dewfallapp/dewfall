@@ -65,7 +65,9 @@ internal interface SpaceWaitNotifications {
  * because the app-wide scope has no exception handler. A post or a removal of the notification that
  * fails is only logged, as [show] says. A post whose record failed isn't posted again when the read
  * starts again: only the record is tried again, so a notification that the user swiped away
- * meanwhile stays away. See docs/architecture.md#the-wait-for-space.
+ * meanwhile stays away. The record names the wait by its ID, so a late or retried record never
+ * marks a wait that began since, which then posts its own. See
+ * docs/architecture.md#the-wait-for-space.
  */
 @Singleton
 class SpaceWaitNotice
@@ -81,10 +83,11 @@ internal constructor(
     private val following = scope.launch(start = CoroutineStart.LAZY) { follow() }
 
     /**
-     * Whether this wait's notification was posted but its record failed, so the next try only
-     * records it. Only [act] reads and writes it, and the collector runs [act] one call at a time.
+     * The ID of the wait whose notification was posted but whose record failed, so the next try for
+     * that wait only records it, and a later wait still posts. Only [act] reads and writes it, and
+     * the collector runs [act] one call at a time.
      */
-    private var postedUnrecorded = false
+    private var postedFor: Long? = null
 
     /** Starts following the wait, at the process's start. */
     fun start() {
@@ -107,22 +110,23 @@ internal constructor(
 
     private suspend fun act(state: SpaceWaitState) {
         val wait = state.wait
+        val waitId = state.waitId
         when {
-            state.holds && wait != null -> {
+            state.holds && wait != null && waitId != null -> {
                 if (!state.notified) {
-                    if (!postedUnrecorded) show { notifications.post(wait) }
-                    postedUnrecorded = true
-                    record.markNotified()
+                    if (postedFor != waitId) show { notifications.post(wait) }
+                    postedFor = waitId
+                    record.markNotified(waitId)
                 }
-                postedUnrecorded = false
+                postedFor = null
             }
             state.exists && !state.holds -> {
-                postedUnrecorded = false
+                postedFor = null
                 show { notifications.cancel() }
-                record.endIfOver()
+                if (waitId != null) record.endIfOver(waitId)
             }
             !state.exists -> {
-                postedUnrecorded = false
+                postedFor = null
                 show { notifications.cancel() }
             }
         }

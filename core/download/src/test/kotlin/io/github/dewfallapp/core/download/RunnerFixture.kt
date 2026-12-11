@@ -11,6 +11,7 @@ import io.github.dewfallapp.core.logging.Logger
 import io.github.dewfallapp.core.model.AudioFormat
 import io.github.dewfallapp.core.model.Decoding
 import io.github.dewfallapp.core.model.DownloadProgress
+import io.github.dewfallapp.core.model.StorageLimit
 import io.github.dewfallapp.core.model.StreamLinks
 import io.github.dewfallapp.core.model.Thumbnail
 import io.github.dewfallapp.core.model.VideoFormat
@@ -77,6 +78,17 @@ internal object AllDecode : FormatDecoding {
     override fun audioDecodes(format: AudioFormat) = true
 }
 
+/**
+ * A budget that leaves what [left] gives, and names [limit] as the limit it compared, as
+ * LimitedDownloadSpace's does once its `left()` ran.
+ */
+internal fun budgetOf(limit: StorageLimit? = StorageLimit.DEFAULT, left: () -> Long) =
+    object : SpaceBudget {
+        override fun left() = left()
+
+        override fun limitRead() = limit
+    }
+
 /** The runner with fakes for everything it uses, which the runner tests share. */
 internal abstract class RunnerFixture {
     protected val video = fileOf(250 * 1024)
@@ -104,6 +116,9 @@ internal abstract class RunnerFixture {
      */
     protected var unreadable = false
 
+    /** The limit that each budget names, unless [unreadable], when it names none. */
+    protected var limit = StorageLimit.DEFAULT
+
     /** The reserves that each budget was asked with, in order. */
     protected val reserves = mutableListOf<Long>()
 
@@ -118,7 +133,11 @@ internal abstract class RunnerFixture {
             override suspend fun budgetFor(videoId: VideoId, reserve: Long): SpaceBudget {
                 reserves += reserve
                 onBudget(reserves.size)
-                return SpaceBudget { if (unreadable) -1 else room - reserve }
+                return object : SpaceBudget {
+                    override fun left() = if (unreadable) -1 else room - reserve
+
+                    override fun limitRead() = if (unreadable) null else limit
+                }
             }
         }
 

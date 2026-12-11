@@ -8,6 +8,7 @@ import io.github.dewfallapp.core.database.DownloadQueueDao
 import io.github.dewfallapp.core.database.DownloadState
 import io.github.dewfallapp.core.database.VideoEntity
 import io.github.dewfallapp.core.model.DownloadFailure
+import io.github.dewfallapp.core.model.StorageLimit
 import io.github.dewfallapp.core.model.VideoId
 import io.github.dewfallapp.core.model.VideoKind
 import javax.inject.Inject
@@ -78,8 +79,14 @@ constructor(
     override suspend fun backToWaiting(videoId: VideoId, youtubeTries: Int): Boolean =
         externalScope.write(clock) { queueDao.backToWaiting(videoId.value, youtubeTries, it) }
 
-    override suspend fun waitForSpace(videoId: VideoId, youtubeTries: Int): Boolean =
-        externalScope.write(clock) { queueDao.waitForSpace(videoId.value, youtubeTries, it) }
+    override suspend fun waitForSpace(
+        videoId: VideoId,
+        youtubeTries: Int,
+        limit: StorageLimit?,
+    ): Boolean =
+        externalScope.write(clock) {
+            queueDao.waitForSpace(videoId.value, youtubeTries, limit?.bytes, it)
+        }
 
     override suspend fun fail(
         videoId: VideoId,

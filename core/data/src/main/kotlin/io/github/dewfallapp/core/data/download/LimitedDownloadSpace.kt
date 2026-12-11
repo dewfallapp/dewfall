@@ -70,11 +70,29 @@ constructor(
                     "Download space unreadable, no room for the app's own downloads",
                     error = e,
                 )
-                return SpaceBudget { UNREADABLE }
+                null
             }
-        return SpaceBudget {
+        return LimitBudget(others, reserve)
+    }
+
+    /**
+     * The budget over the limit in memory, less [others], the other downloads' space, null when it
+     * couldn't be read, and [reserve]. It remembers the limit that its last [left] read, which a
+     * space that can't be read still reports, so only unreadable settings leave a wait no limit.
+     */
+    private inner class LimitBudget(private val others: Long?, private val reserve: Long) :
+        SpaceBudget {
+        @Volatile private var read: StorageLimit? = null
+
+        override fun left(): Long {
             val limit = (limitNow.value as? LimitNow.Read)?.limit
-            if (limit == null) UNREADABLE else limit.bytes - others - reserve
+            read = limit
+            return when {
+                limit == null || others == null -> UNREADABLE
+                else -> limit.bytes - others - reserve
+            }
         }
+
+        override fun limitRead(): StorageLimit? = read
     }
 }

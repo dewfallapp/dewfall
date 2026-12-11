@@ -13,6 +13,9 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.runner.RunWith
 
+/** The limit, in bytes, that the tests' downloads meet unless a test names another. */
+private const val LIMIT = 10_000L
+
 /** The downloads spec's wait for space, as the tables keep it. */
 @RunWith(AndroidJUnit4::class)
 class SpaceWaitDaoTest {
@@ -35,17 +38,28 @@ class SpaceWaitDaoTest {
         )
     }
 
-    /** Runs the app's download of video [n] to [bytes] and meets the limit there. */
-    private suspend fun meetLimit(n: Int, bytes: Long = 0) {
+    /**
+     * Runs the app's download of video [n] to [bytes] and meets the limit of [limit] bytes there,
+     * or one that couldn't be read when it is null.
+     */
+    private suspend fun meetLimit(n: Int, bytes: Long = 0, limit: Long? = LIMIT) {
         app.markAppDownloading(videoId(n), TUESDAY)
         queue.setProgress(videoId(n), bytes, TUESDAY)
-        queue.waitForSpace(videoId(n), youtubeTries = 0, TUESDAY)
+        queue.waitForSpace(videoId(n), youtubeTries = 0, limit, TUESDAY)
     }
 
     /** Claims the waiting download of video [n] for the app's run again. */
     private suspend fun claim(n: Int) = app.markAppDownloading(videoId(n), WEDNESDAY)
 
-    private suspend fun wait() = downloads.spaceWait().first()
+    /** The wait as the screens read it, without its ID and limit, which tests of those read. */
+    private suspend fun wait() = downloads.spaceWait().first().copy(id = null, limitBytes = null)
+
+    /** The wait's row as the database holds it, with its ID and limit. */
+    private suspend fun waitRow() = downloads.spaceWait().first()
+
+    /** Marks the wait that the database holds now notified, as the notice does after a post. */
+    private suspend fun markNotified() =
+        downloads.markSpaceWaitNotified(requireNotNull(waitRow().id))
 
     @Test
     fun noWaitAtFirst() = runTest {
@@ -60,7 +74,7 @@ class SpaceWaitDaoTest {
         app.markAppDownloading(videoId(3), TUESDAY)
         queue.setProgress(videoId(3), 300, TUESDAY)
 
-        assertEquals(1, queue.waitForSpace(videoId(3), youtubeTries = 2, WEDNESDAY))
+        assertEquals(1, queue.waitForSpace(videoId(3), youtubeTries = 2, LIMIT, WEDNESDAY))
 
         val row = downloads.row(videoId(3))!!
         assertEquals(DownloadState.WAITING, row.state)
@@ -75,7 +89,7 @@ class SpaceWaitDaoTest {
     fun aLaterTryWithNoNewBytesKeepsTheWait() = runTest {
         queueForApp(1)
         meetLimit(1, bytes = 100)
-        downloads.markSpaceWaitNotified()
+        markNotified()
 
         meetLimit(1, bytes = 100)
 
@@ -86,7 +100,7 @@ class SpaceWaitDaoTest {
     fun aNewerRowThatMeetsTheLimitJoinsTheWait() = runTest {
         queueForApp(1)
         meetLimit(1, bytes = 100)
-        downloads.markSpaceWaitNotified()
+        markNotified()
         queueForApp(2)
 
         meetLimit(2, bytes = 50)
@@ -146,7 +160,7 @@ class SpaceWaitDaoTest {
         assertTrue(downloads.request(waiting(videoId(1), WEDNESDAY)))
 
         assertEquals(SpaceWaitRow(exists = true, holds = false, notified = false, 0), wait())
-        downloads.endSpaceWaitIfOver()
+        downloads.endSpaceWaitIfOver(limitBytes = null)
         assertEquals(SpaceWaitRow(exists = false, holds = false, notified = false, 0), wait())
     }
 
@@ -180,7 +194,7 @@ class SpaceWaitDaoTest {
         downloads.pause(videoId(1), WEDNESDAY)
 
         assertEquals(SpaceWaitRow(exists = true, holds = false, notified = false, 0), wait())
-        downloads.endSpaceWaitIfOver()
+        downloads.endSpaceWaitIfOver(limitBytes = null)
         queueForApp(2)
 
         assertEquals(SpaceWaitRow(exists = false, holds = false, notified = false, 1), wait())
@@ -190,10 +204,10 @@ class SpaceWaitDaoTest {
     fun meetingTheLimitAfterAWaitEndedBeginsANewOne() = runTest {
         queueForApp(1, 2)
         meetLimit(1)
-        downloads.markSpaceWaitNotified()
+        markNotified()
         downloads.pause(videoId(1), WEDNESDAY)
         downloads.remove(videoId(2))
-        downloads.endSpaceWaitIfOver()
+        downloads.endSpaceWaitIfOver(limitBytes = null)
         queueForApp(3)
 
         meetLimit(3)
@@ -205,7 +219,7 @@ class SpaceWaitDaoTest {
     fun aNewWaitOverAStaleOneKeepsTheNewRowsBytes() = runTest {
         queueForApp(1, 2)
         meetLimit(1, bytes = 100)
-        downloads.markSpaceWaitNotified()
+        markNotified()
         claim(1)
         queue.setProgress(videoId(1), 150, WEDNESDAY)
 
@@ -227,12 +241,12 @@ class SpaceWaitDaoTest {
             downloads.endSpaceWait()
             queueForApp(1)
             meetLimit(1, bytes = 100)
-            downloads.markSpaceWaitNotified()
+            markNotified()
             claim(1)
             queue.setProgress(videoId(1), 180, WEDNESDAY)
-            if (endedInBetween) downloads.endSpaceWaitIfOver()
+            if (endedInBetween) downloads.endSpaceWaitIfOver(limitBytes = null)
 
-            queue.waitForSpace(videoId(1), youtubeTries = 0, WEDNESDAY)
+            queue.waitForSpace(videoId(1), youtubeTries = 0, LIMIT, WEDNESDAY)
 
             assertEquals(180, downloads.row(videoId(1))?.spaceWaitBytes)
             assertEquals(
@@ -249,7 +263,7 @@ class SpaceWaitDaoTest {
         app.markAppDownloading(videoId(1), TUESDAY)
         downloads.pause(videoId(1), TUESDAY)
 
-        assertEquals(0, queue.waitForSpace(videoId(1), youtubeTries = 0, TUESDAY))
+        assertEquals(0, queue.waitForSpace(videoId(1), youtubeTries = 0, LIMIT, TUESDAY))
 
         assertEquals(DownloadState.PAUSED, downloads.row(videoId(1))?.state)
         assertFalse(wait().exists)
@@ -260,7 +274,7 @@ class SpaceWaitDaoTest {
         downloads.request(waiting(videoId(1)))
         queue.claimNext(TUESDAY)
 
-        assertEquals(1, queue.waitForSpace(videoId(1), youtubeTries = 0, TUESDAY))
+        assertEquals(1, queue.waitForSpace(videoId(1), youtubeTries = 0, LIMIT, TUESDAY))
 
         assertEquals(DownloadState.WAITING, downloads.row(videoId(1))?.state)
         assertFalse(wait().exists)
@@ -342,7 +356,7 @@ class SpaceWaitDaoTest {
     fun aRowQueuedAfterTheWaitStoppedHoldingDoesNotBringItBack() = runTest {
         queueForApp(1)
         meetLimit(1, bytes = 100)
-        downloads.markSpaceWaitNotified()
+        markNotified()
         downloads.pause(videoId(1), WEDNESDAY)
         assertTrue(wait().exists)
         assertFalse(wait().holds)
@@ -400,8 +414,165 @@ class SpaceWaitDaoTest {
         queueForApp(1)
         meetLimit(1)
 
-        downloads.endSpaceWaitIfOver()
+        downloads.endSpaceWaitIfOver(limitBytes = null)
 
         assertTrue(wait().holds)
+    }
+
+    @Test
+    fun aWaitAfterAnEndedOneGetsAnotherId() = runTest {
+        queueForApp(1)
+        meetLimit(1)
+        val first = requireNotNull(waitRow().id)
+        downloads.endSpaceWait()
+
+        meetLimit(1)
+
+        val second = requireNotNull(waitRow().id)
+        // AUTOINCREMENT: the only row's ID isn't given again after it was deleted.
+        assertTrue(second > first, "$second after $first")
+    }
+
+    @Test
+    fun aLateMarkOfAnEndedWaitLeavesTheNewOneUnnotified() = runTest {
+        queueForApp(1)
+        meetLimit(1)
+        val ended = requireNotNull(waitRow().id)
+        downloads.endSpaceWait()
+        meetLimit(1)
+
+        assertEquals(0, downloads.markSpaceWaitNotified(ended))
+
+        assertFalse(waitRow().notified)
+        assertEquals(1, downloads.markSpaceWaitNotified(requireNotNull(waitRow().id)))
+        assertTrue(waitRow().notified)
+    }
+
+    @Test
+    fun aWaitKeepsTheLimitItsDownloadsMet() = runTest {
+        queueForApp(1, 2)
+        meetLimit(2, limit = LIMIT)
+
+        assertEquals(LIMIT, waitRow().limitBytes)
+    }
+
+    @Test
+    fun aTryAtALowerOrEqualLimitKeepsTheWaitAndItsLimit() = runTest {
+        queueForApp(1, 2)
+        meetLimit(2)
+        markNotified()
+        val id = waitRow().id
+
+        meetLimit(1, limit = LIMIT)
+        meetLimit(1, limit = LIMIT / 2)
+        meetLimit(1, limit = null)
+
+        assertEquals(id, waitRow().id)
+        assertEquals(LIMIT, waitRow().limitBytes)
+        assertTrue(waitRow().notified)
+        assertTrue(waitRow().holds)
+    }
+
+    @Test
+    fun aTryAtAHigherLimitBeginsANewUnnotifiedWait() = runTest {
+        queueForApp(1, 2)
+        meetLimit(2)
+        markNotified()
+        val id = requireNotNull(waitRow().id)
+
+        meetLimit(1, limit = LIMIT * 2)
+
+        val row = waitRow()
+        assertTrue(requireNotNull(row.id) > id)
+        assertEquals(LIMIT * 2, row.limitBytes)
+        assertFalse(row.notified)
+        assertTrue(row.holds)
+        // The old wait's bytes are gone with it; only the new try's row keeps its own.
+        assertNull(downloads.row(videoId(2))?.spaceWaitBytes)
+        assertEquals(0, downloads.row(videoId(1))?.spaceWaitBytes)
+    }
+
+    @Test
+    fun aTryThatReadsALimitRecordsItOnAWaitThatHadNone() = runTest {
+        queueForApp(1, 2)
+        meetLimit(2, limit = null)
+        val id = waitRow().id
+        assertNull(waitRow().limitBytes)
+
+        meetLimit(1, limit = LIMIT)
+
+        assertEquals(id, waitRow().id)
+        assertEquals(LIMIT, waitRow().limitBytes)
+    }
+
+    @Test
+    fun aRaiseEndsOnlyAWaitUnderTheNewLimit() = runTest {
+        queueForApp(1)
+        meetLimit(1, limit = LIMIT * 2)
+
+        // A try recorded this wait at the raised limit, after the settings were written.
+        downloads.endSpaceWaitUnder(LIMIT * 2)
+        assertTrue(waitRow().holds)
+
+        downloads.endSpaceWaitUnder(LIMIT * 2 + 1)
+        assertFalse(waitRow().exists)
+        assertNull(downloads.row(videoId(1))?.spaceWaitBytes)
+    }
+
+    @Test
+    fun aRaiseEndsAWaitWhoseDownloadsMetNoReadableLimit() = runTest {
+        queueForApp(1)
+        meetLimit(1, limit = null)
+
+        downloads.endSpaceWaitUnder(1)
+
+        assertFalse(waitRow().exists)
+    }
+
+    @Test
+    fun anEndIfOverEndsAWaitUnderAHigherLimitOnly() = runTest {
+        queueForApp(1)
+        meetLimit(1)
+
+        for (limit in listOf(LIMIT, LIMIT / 2, null)) {
+            downloads.endSpaceWaitIfOver(limit)
+            assertTrue(waitRow().holds, "at $limit")
+        }
+
+        downloads.endSpaceWaitIfOver(LIMIT + 1)
+        assertFalse(waitRow().exists)
+        assertNull(downloads.row(videoId(1))?.spaceWaitBytes)
+    }
+
+    @Test
+    fun anEndIfOverOfAnEndedWaitKeepsTheNewOne() = runTest {
+        queueForApp(1)
+        meetLimit(1)
+        val ended = requireNotNull(waitRow().id)
+        downloads.endSpaceWait()
+        // A new wait meets a lower limit, after the retry read a higher one for the ended wait.
+        meetLimit(1, bytes = 100, limit = LIMIT / 2)
+        val current = requireNotNull(waitRow().id)
+
+        downloads.endSpaceWaitIfOver(ended, LIMIT * 2)
+
+        assertEquals(current, waitRow().id)
+        assertTrue(waitRow().holds)
+        assertEquals(100L, downloads.row(videoId(1))?.spaceWaitBytes)
+
+        downloads.endSpaceWaitIfOver(current, LIMIT * 2)
+
+        assertFalse(waitRow().exists)
+        assertNull(downloads.row(videoId(1))?.spaceWaitBytes)
+    }
+
+    @Test
+    fun anEndIfOverKeepsAWaitWhoseDownloadsMetNoReadableLimit() = runTest {
+        queueForApp(1)
+        meetLimit(1, limit = null)
+
+        downloads.endSpaceWaitIfOver(LIMIT * 5)
+
+        assertTrue(waitRow().holds)
     }
 }

@@ -501,7 +501,7 @@ A download that the user taps SHALL run whatever the storage limit, even when it
 - **THEN** it writes nothing and waits for space
 
 ### Requirement: The app says when its own downloads wait for space
-When a download that the app started by itself stops to wait for space, as "The storage limit stops the app's own downloads" says, the app's own downloads SHALL wait for space until one of these happens: a download of the app's that met the limit writes new bytes; one of the app's own downloads finishes; the user chooses a higher storage limit in Settings; a download that holds bytes is cancelled or removed, by the user, by the app's cleanup, or by the app because its video left the inbox, which frees room; or none of the app's own downloads is left to wait. Pausing, resuming or the failure of the download that met the limit, or cancelling it while it holds no bytes, SHALL NOT end the wait for the others. The app's later tries of its downloads, the same night or on a later night, SHALL NOT end the wait or begin a new one while they find no room, and neither SHALL a lower limit or a cancel of a download with no bytes. While they wait for space, each download that the app queued by itself and that waits SHALL say "Waiting for space" with the `pause_circle` glyph instead of "Waiting to download", the inbox SHALL show its storage banner, as the inbox spec says, and the app SHALL post the notification that "A notification says when the app's own downloads wait for space" describes. A download that the user asked for SHALL never say "Waiting for space". The app SHALL keep on the phone only that a wait holds, whether its notification was posted, and the bytes of the downloads that met the limit then, and SHALL NOT log them. A wait that ended SHALL stay ended: a video that the app queues later SHALL NOT bring it back.
+When a download that the app started by itself stops to wait for space, as "The storage limit stops the app's own downloads" says, the app's own downloads SHALL wait for space until one of these happens: a download of the app's that met the limit writes new bytes; one of the app's own downloads finishes; the user chooses in Settings a storage limit higher than the highest one that the app's downloads met during the wait, or any higher limit when none of them could read the limit; a download that holds bytes is cancelled or removed, by the user, by the app's cleanup, or by the app because its video left the inbox, which frees room; or none of the app's own downloads is left to wait. Pausing, resuming or the failure of the download that met the limit, or cancelling it while it holds no bytes, SHALL NOT end the wait for the others. The app's later tries of its downloads, the same night or on a later night, SHALL NOT end the wait or begin a new one while they find no room, and neither SHALL a lower limit, a higher one that isn't above the highest limit that the app's downloads met during the wait, or a cancel of a download with no bytes. After the user chose a limit above that one, which ends the wait, a try that still finds no room SHALL begin a new wait, even when the app couldn't yet record the old one's end. While the storage limit for downloads is above the highest one that the app's downloads met during the wait, the wait SHALL count as ended, even before the app could record its end: the rows, the banner and the notification SHALL stop saying that the downloads wait, and the app SHALL try again to record the end, at the latest every 30 seconds while the app's process runs and at its next start, with no second raise. While they wait for space, each download that the app queued by itself and that waits SHALL say "Waiting for space" with the `pause_circle` glyph instead of "Waiting to download", the inbox SHALL show its storage banner, as the inbox spec says, and the app SHALL post the notification that "A notification says when the app's own downloads wait for space" describes. A download that the user asked for SHALL never say "Waiting for space". The app SHALL keep on the phone only that a wait holds, a number that tells the wait from every other, whether its notification was posted, the highest storage limit that the app's downloads met during the wait, and the bytes of the downloads that met the limit then, and SHALL NOT log them. A wait that ended SHALL stay ended: a video that the app queues later SHALL NOT bring it back.
 
 #### Scenario: At the limit overnight
 - **WHEN** the limit is 10 GB, downloads take 10.2 GB, and the app's overnight run meets the first of its 3 queued videos
@@ -522,6 +522,18 @@ When a download that the app started by itself stops to wait for space, as "The 
 #### Scenario: Lowering the limit
 - **WHEN** the app's downloads wait for space at a 10 GB limit and the user chooses 5 GB
 - **THEN** they still say "Waiting for space", and the banner and the notification stay
+
+#### Scenario: Lowering, then raising, the limit
+- **WHEN** the app's downloads wait for space at a 20 GB limit, the user chooses 5 GB, then 10 GB
+- **THEN** they still say "Waiting for space", and the banner and the notification stay, because they didn't fit under 20 GB either
+
+#### Scenario: Raising the limit when the app can't record the end
+- **WHEN** the app's downloads wait for space at a 10 GB limit, the user chooses 20 GB in Settings, and the phone's database refuses the write that ends the wait
+- **THEN** they say "Waiting to download", the banner and the notification go, and the app ends the wait's record once a later write succeeds, with no second raise
+
+#### Scenario: A try at the raised limit that still finds no room
+- **WHEN** the app's downloads waited for space at a 10 GB limit, the user chose 20 GB, so the wait ended and "Downloads paused" went, and the next try still finds no room
+- **THEN** a new wait begins, they say "Waiting for space" again, and "Downloads paused" shows again
 
 #### Scenario: Removing a download
 - **WHEN** the app's downloads wait for space and the user removes a finished download
@@ -576,7 +588,7 @@ With one video, the sentence SHALL be "1 new video is waiting for space." or "1 
 - **THEN** the app opens on the Downloads screen, with "Downloads" selected in the navigation bar
 
 #### Scenario: The wait ends
-- **WHEN** the notification shows and the user chooses a higher limit in Settings
+- **WHEN** the notification shows after the app's downloads met a 10 GB limit, and the user chooses 20 GB in Settings
 - **THEN** the notification goes
 
 #### Scenario: Swiped away

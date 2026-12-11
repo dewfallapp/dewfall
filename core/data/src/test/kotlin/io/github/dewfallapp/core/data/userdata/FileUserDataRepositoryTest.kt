@@ -14,12 +14,15 @@ import io.github.dewfallapp.core.data.cleanup.DataStoreCleanupSettingsRepository
 import io.github.dewfallapp.core.data.cleanup.FakeCleanupSettings
 import io.github.dewfallapp.core.data.database.FixedClock
 import io.github.dewfallapp.core.data.download.FakeDownloadDao
+import io.github.dewfallapp.core.data.download.spaceWaitRecord
+import io.github.dewfallapp.core.data.storage.DataStoreStorageLimitRepository
 import io.github.dewfallapp.core.data.storage.STORAGE_LIMIT_GB
 import io.github.dewfallapp.core.data.storage.StorageLimitRepository
 import io.github.dewfallapp.core.data.takeout.DocumentOpener
 import io.github.dewfallapp.core.database.ChannelEntity
 import io.github.dewfallapp.core.database.DownloadHistoryEntity
 import io.github.dewfallapp.core.database.KeptVideoEntity
+import io.github.dewfallapp.core.database.SpaceWaitRow
 import io.github.dewfallapp.core.database.SubscriptionRow
 import io.github.dewfallapp.core.database.UserDataDao
 import io.github.dewfallapp.core.database.UserDataRows
@@ -614,7 +617,7 @@ class FileUserDataRepositoryTest {
         assertEquals("after_a_week", settings[DELETE_WATCHED])
         assertEquals(true, settings[CLEAR_UNWATCHED])
         // 20 GB is higher than the default 10 GB, so the wait for space ends.
-        assertEquals(listOf("endSpaceWait"), downloadDao.calls)
+        assertEquals(listOf("endSpaceWaitUnder ${StorageLimit.GB_20.bytes}"), downloadDao.calls)
         assertEquals(
             listOf(
                 "Dewfall.UserData Import file read channels=1 watchStates=1 kept=1 hadDownload=1",
@@ -638,7 +641,51 @@ class FileUserDataRepositoryTest {
         )
 
         assertEquals(20, store.data.first()[STORAGE_LIMIT_GB])
-        assertEquals(listOf("endSpaceWait"), downloadDao.calls)
+        assertEquals(listOf("endSpaceWaitUnder ${StorageLimit.GB_20.bytes}"), downloadDao.calls)
+    }
+
+    @Test
+    fun `an import whose end of the wait fails ends it later, with no second import`() = runTest {
+        val store = MemoryStore()
+        store.updateData { mutablePreferencesOf(STORAGE_LIMIT_GB to 10) }
+        val wait =
+            MutableStateFlow(
+                SpaceWaitRow(
+                    exists = true,
+                    holds = true,
+                    notified = true,
+                    videos = 2,
+                    id = 1,
+                    limitBytes = StorageLimit.GB_10.bytes,
+                ),
+            )
+        val downloadDao = FakeDownloadDao(waitRow = wait, failedEnds = 1)
+        val limits = DataStoreStorageLimitRepository(store, backgroundScope, downloadDao, logger)
+        val record = spaceWaitRecord(downloadDao, limits, backgroundScope, folder)
+        val repository = repository(downloadDao = downloadDao, store = store)
+
+        assertEquals(
+            ImportResult.IMPORTED,
+            repository.import(FilePendingImport(fileData(FILE_SETTINGS))),
+        )
+
+        // The end failed, so the row is still there, but it no longer holds under 20 GB.
+        assertTrue(lines.any { it.startsWith("Dewfall.UserData Wait for space not ended") })
+        val state = record.state().first()
+        assertTrue(state.exists)
+        assertFalse(state.holds)
+
+        // What SpaceWaitNotice does at such a state ends it, with no second import.
+        record.endIfOver(checkNotNull(state.waitId))
+
+        assertFalse(wait.value.exists)
+        assertEquals(
+            listOf(
+                "endSpaceWaitUnder ${StorageLimit.GB_20.bytes}",
+                "endSpaceWaitIfOver 1 ${StorageLimit.GB_20.bytes}",
+            ),
+            downloadDao.calls,
+        )
     }
 
     @Test
@@ -757,7 +804,7 @@ class FileUserDataRepositoryTest {
         assertEquals("after_a_week", settings[DELETE_WATCHED])
         assertEquals(true, settings[CLEAR_UNWATCHED])
         // 20 GB is higher than the default 10 GB, so the wait for space still ends.
-        assertEquals(listOf("endSpaceWait"), downloadDao.calls)
+        assertEquals(listOf("endSpaceWaitUnder ${StorageLimit.GB_20.bytes}"), downloadDao.calls)
         assertEquals(listOf("Dewfall.UserData Import couldn't save the data"), lines)
     }
 

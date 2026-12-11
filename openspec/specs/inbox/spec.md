@@ -479,7 +479,7 @@ With one video, the sentence SHALL be "1 new video is waiting for space." or "1 
 - **THEN** the Downloads screen shows, with "Downloads" selected in the navigation bar
 
 #### Scenario: The wait ends
-- **WHEN** the banner shows, the user chooses 20 GB in Settings, then goes back to the inbox
+- **WHEN** the banner shows after the app's downloads met a 10 GB limit, the user chooses 20 GB in Settings, then goes back to the inbox
 - **THEN** the banner is gone
 
 #### Scenario: A check's banner first

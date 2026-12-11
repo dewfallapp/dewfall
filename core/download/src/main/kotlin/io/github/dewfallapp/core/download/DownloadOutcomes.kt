@@ -6,6 +6,7 @@ import io.github.dewfallapp.core.data.download.QueuedDownload
 import io.github.dewfallapp.core.logging.LogField
 import io.github.dewfallapp.core.logging.Logger
 import io.github.dewfallapp.core.model.DownloadFailure
+import io.github.dewfallapp.core.model.StorageLimit
 import io.github.dewfallapp.core.model.YouTubeError
 import java.io.IOException
 import javax.inject.Inject
@@ -47,11 +48,12 @@ constructor(
      * A download the app started by itself whose next file, or next range, could take the space
      * past the storage limit: it keeps its bytes and its tries, waits, and the run ends, as the
      * downloads spec's "The storage limit stops the app's own downloads" says. The queue records
-     * the wait for space, which the rows, the inbox and a notification tell the user about.
+     * the wait for space, with [limit], the limit that the download met, which the rows, the inbox
+     * and a notification tell the user about.
      */
-    suspend fun waitForSpace(item: QueuedDownload): Step {
+    suspend fun waitForSpace(item: QueuedDownload, limit: StorageLimit?): Step {
         log.info("Download waits for space")
-        queue.waitForSpace(item.videoId, item.youtubeTries)
+        queue.waitForSpace(item.videoId, item.youtubeTries, limit)
         return Step.WAIT_FOR_SPACE
     }
 

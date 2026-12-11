@@ -167,9 +167,10 @@ constructor(
                     index++
                 } catch (_: BudgetReached) {
                     // The stop can come before a progress write, so the row first records the
-                    // bytes on the phone, which the other downloads' space is counted from.
+                    // bytes on the phone, which the other downloads' space is counted from. Only a
+                    // download with a budget can reach it.
                     queue.setProgress(item.videoId, files.bytesOnDisk(item.folder, plan))
-                    step = outcomes.waitForSpace(bytes.of(item))
+                    step = outcomes.waitForSpace(bytes.of(item), budget?.limitRead())
                 } catch (_: LinkRefused) {
                     val onDisk = files.bytesOnDisk(item.folder, plan)
                     if (refreshedAt == onDisk) {
@@ -285,9 +286,10 @@ constructor(
         report: RunReport,
     ): Step {
         val needsRoom = item.byApp && !files.thumbnail(item.folder).isFile
-        return if (needsRoom && budgetFor(item, plan, plan.size).left() < 0) {
+        val budget = if (needsRoom) budgetFor(item, plan, plan.size) else null
+        return if (budget != null && budget.left() < 0) {
             queue.setProgress(item.videoId, files.bytesOnDisk(item.folder, plan))
-            outcomes.waitForSpace(bytes.of(item))
+            outcomes.waitForSpace(bytes.of(item), budget.limitRead())
         } else {
             finish(item, plan, report)
         }
@@ -311,7 +313,7 @@ constructor(
                 budget.left() < files.startNeeds(item.folder, plan[index], writer.rangeBytes) -> {
                 // As at a stop during a file, the row first records the bytes on the phone.
                 queue.setProgress(item.videoId, files.bytesOnDisk(item.folder, plan))
-                outcomes.waitForSpace(bytes.of(item))
+                outcomes.waitForSpace(bytes.of(item), budget.limitRead())
             }
             outOfSpace(item, plan.drop(index)) ->
                 outcomes.failed(item, DownloadFailure.NO_SPACE, keepBytes = true)

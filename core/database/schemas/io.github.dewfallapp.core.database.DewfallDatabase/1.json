@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 1,
-    "identityHash": "94773e5c2f27ac12b18e11191daef806",
+    "identityHash": "15e75cad133b449a17b72f8a6cc40ea9",
     "entities": [
       {
         "tableName": "channels",
@@ -391,7 +391,7 @@
       },
       {
         "tableName": "space_wait",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER NOT NULL, `notified` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `notified` INTEGER NOT NULL, `limit_bytes` INTEGER)",
         "fields": [
           {
             "fieldPath": "id",
@@ -404,10 +404,15 @@
             "columnName": "notified",
             "affinity": "INTEGER",
             "notNull": true
+          },
+          {
+            "fieldPath": "limitBytes",
+            "columnName": "limit_bytes",
+            "affinity": "INTEGER"
           }
         ],
         "primaryKey": {
-          "autoGenerate": false,
+          "autoGenerate": true,
           "columnNames": [
             "id"
           ]
@@ -416,7 +421,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '94773e5c2f27ac12b18e11191daef806')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '15e75cad133b449a17b72f8a6cc40ea9')"
     ]
   }
 }

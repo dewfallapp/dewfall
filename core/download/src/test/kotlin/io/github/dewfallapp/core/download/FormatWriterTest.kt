@@ -1,6 +1,5 @@
 package io.github.dewfallapp.core.download
 
-import io.github.dewfallapp.core.data.download.SpaceBudget
 import java.io.File
 import java.nio.file.Files
 import kotlin.test.Test
@@ -300,7 +299,7 @@ class FormatWriterTest {
             val media = FakeMedia(bytes)
 
             assertFailsWith<BudgetReached> {
-                writer.write(LINK, part, null, media.calls, SpaceBudget { RANGE + 1 }) { _, _ -> }
+                writer.write(LINK, part, null, media.calls, budgetOf { RANGE + 1 }) { _, _ -> }
             }
 
             assertEquals(listOf<String?>("bytes=0-102399"), media.ranges)
@@ -313,7 +312,7 @@ class FormatWriterTest {
         val media = FakeMedia(bytes)
         val length = bytes.size.toLong()
 
-        writer.write(LINK, part, length, media.calls, SpaceBudget { length }) { _, _ -> }
+        writer.write(LINK, part, length, media.calls, budgetOf { length }) { _, _ -> }
 
         assertContentEquals(bytes, part.readBytes())
     }
@@ -325,7 +324,7 @@ class FormatWriterTest {
             val media = FakeMedia(bytes) { _, chain -> status(chain, 200, bytes) }
 
             assertFailsWith<BudgetReached> {
-                writer.write(LINK, part, null, media.calls, SpaceBudget { RANGE + 1 }) { _, _ -> }
+                writer.write(LINK, part, null, media.calls, budgetOf { RANGE + 1 }) { _, _ -> }
             }
 
             assertEquals(RANGE + 1, part.length())
@@ -337,7 +336,7 @@ class FormatWriterTest {
         val bytes = fileOf(250 * 1024)
         val media = FakeMedia(bytes) { _, chain -> status(chain, 200, bytes) }
 
-        writer.write(LINK, part, null, media.calls, SpaceBudget { 1_000_000 }) { _, _ -> }
+        writer.write(LINK, part, null, media.calls, budgetOf { 1_000_000 }) { _, _ -> }
 
         assertContentEquals(bytes, part.readBytes())
     }
@@ -349,7 +348,7 @@ class FormatWriterTest {
         val length = bytes.size.toLong()
 
         assertFailsWith<BudgetReached> {
-            writer.write(LINK, part, length, media.calls, SpaceBudget { RANGE + 1 }) { _, _ -> }
+            writer.write(LINK, part, length, media.calls, budgetOf { RANGE + 1 }) { _, _ -> }
         }
 
         assertEquals(RANGE + 1, part.length())
@@ -362,7 +361,7 @@ class FormatWriterTest {
         var left = 1_000_000L
 
         assertFailsWith<BudgetReached> {
-            writer.write(LINK, part, null, media.calls, SpaceBudget { left }) { written, _ ->
+            writer.write(LINK, part, null, media.calls, budgetOf { left }) { written, _ ->
                 // The user lowers the limit once the first 64 KiB are on the phone.
                 if (written >= 64 * 1024) left = written
             }

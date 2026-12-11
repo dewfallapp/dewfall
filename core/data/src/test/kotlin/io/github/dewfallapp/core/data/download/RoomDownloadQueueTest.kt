@@ -9,6 +9,7 @@ import io.github.dewfallapp.core.database.DownloadState
 import io.github.dewfallapp.core.database.SpaceWaitEntity
 import io.github.dewfallapp.core.database.VideoEntity
 import io.github.dewfallapp.core.model.DownloadFailure
+import io.github.dewfallapp.core.model.StorageLimit
 import io.github.dewfallapp.core.model.Thumbnail
 import io.github.dewfallapp.core.model.VideoId
 import io.github.dewfallapp.core.model.VideoKind
@@ -115,8 +116,13 @@ private class FakeDownloadQueueDao(
 
     override suspend fun finish(videoId: String, bytes: Long, now: Instant) = error("Not used")
 
-    override suspend fun waitForSpace(videoId: String, youtubeTries: Int, now: Instant): Int {
-        calls += "waitForSpace $videoId $youtubeTries $now"
+    override suspend fun waitForSpace(
+        videoId: String,
+        youtubeTries: Int,
+        limitBytes: Long?,
+        now: Instant,
+    ): Int {
+        calls += "waitForSpace $videoId $youtubeTries $limitBytes $now"
         return 1
     }
 
@@ -138,6 +144,10 @@ private class FakeDownloadQueueDao(
     override suspend fun clearSpaceWaitBytes() = error("Not used")
 
     override suspend fun recordSpaceWaitBytes(videoId: String) = error("Not used")
+
+    override suspend fun spaceWaitUnderLimit(limitBytes: Long?) = error("Not used")
+
+    override suspend fun recordSpaceWaitLimit(limitBytes: Long?) = error("Not used")
 }
 
 /**
@@ -271,10 +281,11 @@ class RoomDownloadQueueTest {
 
         assertEquals(
             true,
-            queue(dao, backgroundScope).waitForSpace(VideoId("aaaaaaaaaaa"), youtubeTries = 2),
+            queue(dao, backgroundScope)
+                .waitForSpace(VideoId("aaaaaaaaaaa"), youtubeTries = 2, StorageLimit.GB_5),
         )
 
-        assertEquals(listOf("waitForSpace aaaaaaaaaaa 2 $NOW"), dao.calls)
+        assertEquals(listOf("waitForSpace aaaaaaaaaaa 2 5000000000 $NOW"), dao.calls)
     }
 
     @Test

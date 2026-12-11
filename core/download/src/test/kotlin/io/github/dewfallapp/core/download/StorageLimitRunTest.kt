@@ -5,6 +5,7 @@ import io.github.dewfallapp.core.data.download.ChosenFormats
 import io.github.dewfallapp.core.data.download.DownloadFileKind
 import io.github.dewfallapp.core.data.download.QueueState
 import io.github.dewfallapp.core.model.DownloadFailure
+import io.github.dewfallapp.core.model.StorageLimit
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -51,6 +52,7 @@ internal class StorageLimitRunTest : RunnerFixture() {
     fun `the app's own download that doesn't fit writes nothing, waits, and ends the run`() =
         runTest {
             room = whole - 1
+            limit = StorageLimit.GB_20
             waiting(FIRST, byApp = true)
             waiting(SECOND, byApp = true)
 
@@ -64,8 +66,10 @@ internal class StorageLimitRunTest : RunnerFixture() {
             assertEquals(QueueState.WAITING, queue.row(SECOND).state)
             assertEquals(1, linkCalls)
             assertTrue("Download waits for space" in lines)
-            // The queue records the wait for space, which the screens and the notice read.
+            // The queue records the wait for space, which the screens and the notice read, with
+            // the limit that the stop before the file met.
             assertEquals(listOf(FIRST), queue.spaceWaits)
+            assertEquals(listOf<StorageLimit?>(StorageLimit.GB_20), queue.spaceWaitLimits)
         }
 
     @Test
@@ -124,6 +128,7 @@ internal class StorageLimitRunTest : RunnerFixture() {
         sizesKnown = false
         // Room for the audio, the thumbnail and one and a half ranges of the video.
         room = audioBytes + MAX_IMAGE_BYTES + RANGE + RANGE / 2
+        limit = StorageLimit.GB_5
         waiting(FIRST, byApp = true)
 
         runApp()
@@ -132,6 +137,8 @@ internal class StorageLimitRunTest : RunnerFixture() {
         assertEquals(RANGE, videoPart().length())
         assertTrue("Download waits for space" in lines)
         assertEquals(listOf(FIRST), queue.spaceWaits)
+        // The stop during the file passes the limit that the writer's budget met.
+        assertEquals(listOf<StorageLimit?>(StorageLimit.GB_5), queue.spaceWaitLimits)
     }
 
     @Test
@@ -246,10 +253,13 @@ internal class StorageLimitRunTest : RunnerFixture() {
                 // The user lowers the limit to the files alone as the last range ends.
                 if (progress.downloadedBytes >= videoBytes + audioBytes) {
                     room = videoBytes + audioBytes
+                    limit = StorageLimit.GB_5
                 }
             }
 
             assertEquals(QueueState.WAITING, queue.row(FIRST).state)
+            // The check before finish passes the lowered limit it met.
+            assertEquals(listOf<StorageLimit?>(StorageLimit.GB_5), queue.spaceWaitLimits)
             assertTrue(videoFile().exists())
             assertTrue(audioFile().exists())
             assertFalse(thumbnail(FIRST).exists())
@@ -303,6 +313,8 @@ internal class StorageLimitRunTest : RunnerFixture() {
         }
 
         assertEquals(QueueState.WAITING, queue.row(FIRST).state)
+        // A limit that couldn't be read is none.
+        assertEquals(listOf<StorageLimit?>(null), queue.spaceWaitLimits)
         assertFalse(thumbnail(FIRST).exists())
     }
 

@@ -321,7 +321,7 @@ class AppDownloadsQueryTest {
         // 3 runs, meets the limit with 100 bytes and waits; 1 waits with none.
         app.markAppDownloading(videoId(3), WEDNESDAY)
         queue.setProgress(videoId(3), 100, WEDNESDAY)
-        queue.waitForSpace(videoId(3), youtubeTries = 0, WEDNESDAY)
+        queue.waitForSpace(videoId(3), youtubeTries = 0, limitBytes = 10_000, WEDNESDAY)
 
         // 1, which holds no bytes, leaves the inbox: the wait goes on.
         watch.markWatched(videoId(1), WEDNESDAY)
