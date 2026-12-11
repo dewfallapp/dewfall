@@ -151,6 +151,18 @@ abstract class DownloadDao {
         if (!spaceWaitHolds() || spaceWaitUnderLimit(limitBytes)) endSpaceWait()
     }
 
+    @Query("SELECT EXISTS (SELECT 1 FROM space_wait WHERE id = :id)")
+    abstract suspend fun spaceWaitIs(id: Long): Boolean
+
+    /**
+     * Ends the wait [id] as [endSpaceWaitIfOver] does, and only that wait: a wait that began since,
+     * after [limitBytes] was read, goes on, even when it met a lower limit.
+     */
+    @Transaction
+    open suspend fun endSpaceWaitIfOver(id: Long, limitBytes: Long?) {
+        if (spaceWaitIs(id)) endSpaceWaitIfOver(limitBytes)
+    }
+
     /**
      * Ends the wait for space after the user chose a limit of [limitBytes]: only a wait whose
      * downloads met a lower limit, or none they could read. A wait that a try recorded at this

@@ -123,7 +123,7 @@ internal constructor(
             state.exists && !state.holds -> {
                 postedFor = null
                 show { notifications.cancel() }
-                record.endIfOver()
+                if (waitId != null) record.endIfOver(waitId)
             }
             !state.exists -> {
                 postedFor = null

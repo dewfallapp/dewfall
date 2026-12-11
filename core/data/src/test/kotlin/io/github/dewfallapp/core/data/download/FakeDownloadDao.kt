@@ -180,11 +180,21 @@ internal class FakeDownloadDao(
     override suspend fun endSpaceWaitIfOver(limitBytes: Long?) {
         calls += "endSpaceWaitIfOver $limitBytes"
         failIfAsked()
-        waitRow?.update {
-            val met = it.limitBytes
-            val raised = limitBytes != null && met != null && limitBytes > met
-            if (it.exists && (!it.holds || raised)) NO_SPACE_WAIT else it
-        }
+        waitRow?.update { it.endedIfOver(limitBytes) }
+    }
+
+    override suspend fun spaceWaitIs(id: Long) = error("Not used")
+
+    override suspend fun endSpaceWaitIfOver(id: Long, limitBytes: Long?) {
+        calls += "endSpaceWaitIfOver $id $limitBytes"
+        failIfAsked()
+        waitRow?.update { if (it.id == id) it.endedIfOver(limitBytes) else it }
+    }
+
+    private fun SpaceWaitRow.endedIfOver(limitBytes: Long?): SpaceWaitRow {
+        val met = this.limitBytes
+        val raised = limitBytes != null && met != null && limitBytes > met
+        return if (exists && (!holds || raised)) NO_SPACE_WAIT else this
     }
 
     override suspend fun endSpaceWaitUnder(limitBytes: Long) {

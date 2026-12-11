@@ -676,13 +676,13 @@ class FileUserDataRepositoryTest {
         assertFalse(state.holds)
 
         // What SpaceWaitNotice does at such a state ends it, with no second import.
-        record.endIfOver()
+        record.endIfOver(checkNotNull(state.waitId))
 
         assertFalse(wait.value.exists)
         assertEquals(
             listOf(
                 "endSpaceWaitUnder ${StorageLimit.GB_20.bytes}",
-                "endSpaceWaitIfOver ${StorageLimit.GB_20.bytes}",
+                "endSpaceWaitIfOver 1 ${StorageLimit.GB_20.bytes}",
             ),
             downloadDao.calls,
         )

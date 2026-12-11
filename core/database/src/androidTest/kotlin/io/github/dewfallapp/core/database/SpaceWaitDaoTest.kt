@@ -545,6 +545,28 @@ class SpaceWaitDaoTest {
     }
 
     @Test
+    fun anEndIfOverOfAnEndedWaitKeepsTheNewOne() = runTest {
+        queueForApp(1)
+        meetLimit(1)
+        val ended = requireNotNull(waitRow().id)
+        downloads.endSpaceWait()
+        // A new wait meets a lower limit, after the retry read a higher one for the ended wait.
+        meetLimit(1, bytes = 100, limit = LIMIT / 2)
+        val current = requireNotNull(waitRow().id)
+
+        downloads.endSpaceWaitIfOver(ended, LIMIT * 2)
+
+        assertEquals(current, waitRow().id)
+        assertTrue(waitRow().holds)
+        assertEquals(100L, downloads.row(videoId(1))?.spaceWaitBytes)
+
+        downloads.endSpaceWaitIfOver(current, LIMIT * 2)
+
+        assertFalse(waitRow().exists)
+        assertNull(downloads.row(videoId(1))?.spaceWaitBytes)
+    }
+
+    @Test
     fun anEndIfOverKeepsAWaitWhoseDownloadsMetNoReadableLimit() = runTest {
         queueForApp(1)
         meetLimit(1, limit = null)

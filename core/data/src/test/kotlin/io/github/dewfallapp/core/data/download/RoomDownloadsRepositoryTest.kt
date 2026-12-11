@@ -684,27 +684,26 @@ class RoomSpaceWaitRecordTest {
     }
 
     @Test
-    fun `its writes reach the database, the mark with the wait's ID, the end with the limit`() =
-        runTest {
-            val dao = FakeDownloadDao()
-            val record = record(dao, backgroundScope)
+    fun `its writes reach the database with the wait's ID, the end with the limit`() = runTest {
+        val dao = FakeDownloadDao()
+        val record = record(dao, backgroundScope)
 
-            record.markNotified(5)
-            record.endIfOver()
+        record.markNotified(5)
+        record.endIfOver(5)
 
-            assertEquals(
-                listOf("markSpaceWaitNotified 5", "endSpaceWaitIfOver $GB_10_BYTES"),
-                dao.calls,
-            )
-        }
+        assertEquals(
+            listOf("markSpaceWaitNotified 5", "endSpaceWaitIfOver 5 $GB_10_BYTES"),
+            dao.calls,
+        )
+    }
 
     @Test
     fun `an end while the limit can't be read ends only by the rows`() = runTest {
         val dao = FakeDownloadDao()
 
-        record(dao, backgroundScope, Limits(null)).endIfOver()
+        record(dao, backgroundScope, Limits(null)).endIfOver(5)
 
-        assertEquals(listOf("endSpaceWaitIfOver null"), dao.calls)
+        assertEquals(listOf("endSpaceWaitIfOver 5 null"), dao.calls)
     }
 
     @Test

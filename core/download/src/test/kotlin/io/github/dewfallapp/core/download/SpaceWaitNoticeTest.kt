@@ -28,6 +28,10 @@ private val FOUR = SpaceWait(videos = 4, SpaceRoom.AtLimit(StorageLimit.GB_10))
 
 private val NO_WAIT = SpaceWaitState(exists = false, holds = false, notified = false, wait = null)
 
+/** A wait 1 whose row is still there but no longer holds. */
+private val OVER =
+    SpaceWaitState(exists = true, holds = false, notified = true, wait = null, waitId = 1)
+
 private fun holding(wait: SpaceWait, notified: Boolean = false, waitId: Long = 1) =
     SpaceWaitState(exists = true, holds = true, notified = notified, wait = wait, waitId = waitId)
 
@@ -62,13 +66,13 @@ private class FakeRecord(initial: SpaceWaitState) : SpaceWaitRecord {
         state.update { if (it.waitId == waitId) it.copy(notified = true) else it }
     }
 
-    override suspend fun endIfOver() {
-        writes += "endIfOver"
+    override suspend fun endIfOver(waitId: Long) {
+        writes += "endIfOver $waitId"
         if (failedEnds > 0) {
             failedEnds--
             throw IllegalStateException("The database can't be written")
         }
-        state.update { if (it.exists && !it.holds) NO_WAIT else it }
+        state.update { if (it.waitId == waitId && it.exists && !it.holds) NO_WAIT else it }
     }
 }
 
@@ -143,12 +147,11 @@ class SpaceWaitNoticeTest {
             val record = FakeRecord(holding(THREE, notified = true))
             notice(record)
 
-            record.state.value =
-                SpaceWaitState(exists = true, holds = false, notified = true, wait = null)
+            record.state.value = OVER
             runCurrent()
 
             assertEquals(listOf("cancel", "cancel"), notifications.changes)
-            assertEquals(listOf("endIfOver"), record.writes)
+            assertEquals(listOf("endIfOver 1"), record.writes)
             assertEquals(NO_WAIT, record.state.value)
         }
 
@@ -244,18 +247,18 @@ class SpaceWaitNoticeTest {
     @Test
     fun `an end of a wait that no longer holds that fails is tried again after 30 seconds`() =
         runTest(UnconfinedTestDispatcher()) {
-            val over = SpaceWaitState(exists = true, holds = false, notified = true, wait = null)
+            val over = OVER
             val record = FakeRecord(over).apply { failedEnds = 1 }
             notice(record)
             runCurrent()
 
-            assertEquals(listOf("endIfOver"), record.writes)
+            assertEquals(listOf("endIfOver 1"), record.writes)
             assertEquals(over, record.state.value)
 
             advanceTimeBy(READ_AGAIN)
             runCurrent()
 
-            assertEquals(listOf("endIfOver", "endIfOver"), record.writes)
+            assertEquals(listOf("endIfOver 1", "endIfOver 1"), record.writes)
             assertEquals(NO_WAIT, record.state.value)
         }
 }

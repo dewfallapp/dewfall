@@ -267,13 +267,13 @@ class DataStoreStorageLimitRepositoryTest {
         assertFalse(state.holds)
 
         // What SpaceWaitNotice does at such a state ends it, with no second raise.
-        record.endIfOver()
+        record.endIfOver(checkNotNull(state.waitId))
 
         assertFalse(wait.value.exists)
         assertEquals(
             listOf(
                 "endSpaceWaitUnder ${StorageLimit.GB_20.bytes}",
-                "endSpaceWaitIfOver ${StorageLimit.GB_20.bytes}",
+                "endSpaceWaitIfOver 1 ${StorageLimit.GB_20.bytes}",
             ),
             failing.calls,
         )
@@ -293,7 +293,7 @@ class DataStoreStorageLimitRepositoryTest {
 
         assertTrue(wait.value.exists)
         assertTrue(record.state().first().holds)
-        record.endIfOver()
+        record.endIfOver(1)
         assertTrue(wait.value.exists)
     }
 

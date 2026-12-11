@@ -37,7 +37,7 @@ A wait is over by the limit when the limit for downloads can be read, `limit_byt
 The rule lives where an existing wait's fate is decided:
 
 - RoomDownloadsRepository's `spaceWaitState()`, which already reads the limit while the SQL says the wait holds, sets `holds` to false for a wait over by the limit. The rows' `waitHolds` reads the same flow, so the rows, the banner, the storage card and the notice agree.
-- RoomSpaceWaitRecord's `endIfOver()` reads the limit for downloads and calls `DownloadDao.endSpaceWaitIfOver(limitBytes)`, one transaction that ends the wait when the SQL says it no longer holds or it is over by that limit.
+- RoomSpaceWaitRecord's `endIfOver(waitId)` reads the limit for downloads and calls `DownloadDao.endSpaceWaitIfOver(id, limitBytes)`, one transaction that ends the wait when its row is still the wait `id` and the SQL says it no longer holds or it is over by that limit. So a wait that began after the limit was read, such as one that met a lower limit, goes on (from CodeRabbit's review of the pull request).
 - DownloadQueueDao's `waitForSpace` ends an old wait that the SQL says no longer holds, or whose `limit_bytes` is under the limit this try met, before it inserts. So a try at a raised limit that still finds no room begins a new wait, unnotified, and its notification posts, instead of joining one already notified.
 
 AppDownloadDao's `queueForApp` and the other transactions keep the SQL rule alone: none of them can make a wait over by the limit hold again, and the notice ends it.

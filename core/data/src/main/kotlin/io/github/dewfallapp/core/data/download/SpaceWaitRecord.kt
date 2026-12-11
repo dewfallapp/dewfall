@@ -40,10 +40,10 @@ interface SpaceWaitRecord {
     suspend fun markNotified(waitId: Long)
 
     /**
-     * Ends the wait if its row exists but it no longer holds, by the rows or by the storage limit,
-     * so it stays ended.
+     * Ends the wait [waitId] if its row exists but it no longer holds, by the rows or by the
+     * storage limit, so it stays ended. A wait that began since goes on.
      */
-    suspend fun endIfOver()
+    suspend fun endIfOver(waitId: Long)
 }
 
 internal class RoomSpaceWaitRecord
@@ -60,11 +60,11 @@ constructor(
         externalScope.async { downloadDao.markSpaceWaitNotified(waitId) }.await()
     }
 
-    override suspend fun endIfOver() {
+    override suspend fun endIfOver(waitId: Long) {
         externalScope
             .async {
                 val limit = limits.limitForDownloads.first()
-                downloadDao.endSpaceWaitIfOver(limit?.bytes)
+                downloadDao.endSpaceWaitIfOver(waitId, limit?.bytes)
             }
             .await()
     }
