@@ -22,12 +22,12 @@ Three pull requests, as design.md's "The pull requests" says. The first two say 
 
 - [x] 3.1 Add `afterDownload` and call it from VideoDownloader's `finish` after `queue.finish`, catching everything but a cancellation, with tests in core/download: a finished download asks for a save and stays DOWNLOADED when the save fails or throws, a cancel during the save leaves the download finished, and the app's own run saves before its next claim; verify `./gradlew :core:download:testDebugUnitTest` passes
 - [x] 3.2 Add `retryWaiting` and the overnight step after the downloads, with tests: the step's order in the run, each waiting save tried in order, the stop at NETWORK, BLOCKED and BROKEN, a video-specific failure going on, the 6-try limit, a failing step not failing the run or its tries, and a stop thrown on; verify `./gradlew :core:data:testDebugUnitTest :core:download:testDebugUnitTest` passes
-- [ ] 3.3 Add ADR 0012's dated note on the step, quoting question 6 and its answer, PRIVACY.md's sentence on the save after a download and the overnight tries, docs/architecture.md's overnight work and download parts, and docs/testing.md's hand check; point every link to openspec/changes/save-subtitles/specs/ at the archived openspec/specs/ path, in docs/architecture.md, SubtitlesDao's KDoc and PR 2's code, in the archive commit; verify the links resolve
+- [x] 3.3 Add ADR 0012's dated note on the step, quoting question 6 and its answer, PRIVACY.md's sentence on the save after a download and the overnight tries, docs/architecture.md's overnight work and download parts, and docs/testing.md's hand check; point every link to openspec/changes/save-subtitles/specs/ at the archived openspec/specs/ path, in docs/architecture.md, SubtitlesDao's KDoc and PR 2's code, in the archive commit; verify the links resolve
 - [x] 3.4 Hand check on emulator-5556, Android 10 and 17, with a debug build and the real YouTube layer: a tapped download saves its subtitles, a waiting save from an offline mark is saved by an overnight run started by hand while charging is emulated, removing the download keeps them, and the log holds none of their text; read the rows from the pulled database file; record the results in the pull request
 
 ## 4. Checks
 
-- [ ] 4.1 Before each pull request, run every check of the pull request workflow: `./gradlew spotlessCheck detekt lint test testDebugScreenshotTestDefaultTestSuite assembleDebug` and `python3 scripts/scan_screenshot_tests.py`, and the pre-push gate; verify all pass
+- [x] 4.1 Before each pull request, run every check of the pull request workflow: `./gradlew spotlessCheck detekt lint test testDebugScreenshotTestDefaultTestSuite assembleDebug` and `python3 scripts/scan_screenshot_tests.py`, and the pre-push gate; verify all pass
 
 ## Workflow follow-up
 

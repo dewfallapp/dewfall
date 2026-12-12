@@ -14,10 +14,7 @@ import androidx.room3.Update
 import io.github.dewfallapp.core.model.Thumbnail
 import kotlin.time.Instant
 
-/**
- * Where a video's subtitle save stands. See
- * openspec/changes/save-subtitles/specs/transcript-search/spec.md.
- */
+/** Where a video's subtitle save stands. See openspec/specs/transcript-search/spec.md. */
 enum class SubtitlesState {
     /** The lines of one track are saved, with the video's details. */
     SAVED,

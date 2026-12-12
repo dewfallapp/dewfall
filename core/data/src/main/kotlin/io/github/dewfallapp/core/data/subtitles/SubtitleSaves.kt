@@ -4,8 +4,7 @@ import io.github.dewfallapp.core.model.VideoId
 
 /**
  * Saves a video's subtitles on the phone, so later searches can find what was said in it. See
- * openspec/changes/save-subtitles/specs/transcript-search/spec.md and
- * docs/architecture.md#saving-subtitles.
+ * openspec/specs/transcript-search/spec.md and docs/architecture.md#saving-subtitles.
  */
 interface SubtitleSaves {
     /**

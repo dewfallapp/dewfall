@@ -151,7 +151,7 @@ The subscriptions, the saved videos, the watch state and the ID and name of the 
 
 #### Scenario: Saving and reading
 - **WHEN** a subscription, a video or a watch state is saved or read
-- **THEN** nothing about it is written to the app's log, and no request leaves the phone because of the save or the read
+- **THEN** nothing about it is written to the app's log, and no request leaves the phone because of the save or the read, except that marking a video watched may save its subtitles, through the YouTube layer, as the transcript-search spec's "Dewfall saves a video's subtitles when it is marked watched" says
 
 #### Scenario: Exporting
 - **WHEN** the user exports their data to a file
