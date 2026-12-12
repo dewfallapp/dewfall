@@ -153,16 +153,19 @@ abstract class SubtitlesDao {
 
     /**
      * Saves [lines], each of [row]'s video, in their order, and [row], which must be saved, in one
-     * transaction, so all of them land or none. The video's old lines go first. The row exists,
-     * because [want] wrote it, so it is updated in place: replacing it would delete it first, and
-     * the foreign key would then delete the lines just inserted.
+     * transaction, so all of them land or none: first the row, then the video's old lines are
+     * deleted, then the new ones inserted. The row exists, because [want] wrote it, so it is
+     * updated in place: replacing it would delete it first, and the foreign key would delete its
+     * lines.
      */
     @Transaction
     open suspend fun save(row: VideoSubtitlesEntity, lines: List<SubtitleLineEntity>) {
         require(row.state == SubtitlesState.SAVED) { "Only a saved row goes with lines" }
+        // The row first, so a save without the wanted row fails on this check, whether or not it
+        // has lines, and not on the lines' foreign key.
+        check(update(row) == 1) { "The video's row is missing" }
         deleteLines(row.videoId)
         insertLines(lines)
-        check(update(row) == 1) { "The video's row is missing" }
     }
 
     /**

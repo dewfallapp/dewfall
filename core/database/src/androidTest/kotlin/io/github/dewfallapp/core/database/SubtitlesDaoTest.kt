@@ -53,11 +53,16 @@ class SubtitlesDaoTest {
             triedAt = MONDAY,
         )
 
-    private fun line(startMs: Long, text: String, videoId: String = video, endMs: Long = 0) =
+    private fun line(
+        startMs: Long,
+        text: String,
+        videoId: String = video,
+        endMs: Long = startMs + 2_000,
+    ) =
         SubtitleLineEntity(
             videoId = videoId,
             startMs = startMs,
-            endMs = if (endMs == 0L) startMs + 2_000 else endMs,
+            endMs = endMs,
             text = text,
         )
 
@@ -185,6 +190,9 @@ class SubtitlesDaoTest {
     @Test
     fun aSaveNeedsTheWantedRow() = runTest {
         assertFailsWith<IllegalStateException> { subtitles.save(saved(), emptyList()) }
+        assertFailsWith<IllegalStateException> {
+            subtitles.save(saved(), listOf(line(1_000, "No row for me")))
+        }
 
         assertNull(subtitles.state(video))
     }
