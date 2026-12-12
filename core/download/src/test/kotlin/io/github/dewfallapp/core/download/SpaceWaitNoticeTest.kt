@@ -281,6 +281,24 @@ class SpaceWaitNoticeTest {
         }
 
     @Test
+    fun `a swipe right after an update is seen at the next change`() =
+        runTest(UnconfinedTestDispatcher()) {
+            val record = FakeRecord(holding(THREE))
+            notice(record)
+            settle()
+            record.state.value = holding(FOUR, notified = true)
+            runCurrent()
+
+            // Swiped within a second of the update: an update starts no grace, so it reads.
+            notifications.showing = false
+            record.state.value = holding(TWO, notified = true)
+            runCurrent()
+
+            assertEquals(listOf("post 3 $AT_10", "update 4 $AT_10"), notifications.changes)
+            assertEquals(2, notifications.reads)
+        }
+
+    @Test
     fun `a change within a second of the post updates without reading`() =
         runTest(UnconfinedTestDispatcher()) {
             notifications.showing = false

@@ -35,8 +35,10 @@ internal const val SPACE_WAIT_NOTIFICATION_ID = 2002
 internal val READ_AGAIN = 30.seconds
 
 /**
- * How long after its own post the notice counts the notification as showing without reading,
- * because Android lists a post among the active notifications a little after `notify` returns.
+ * How long after its post of a new wait's notification the notice counts it as showing without
+ * reading, because Android lists a post among the active notifications a little after `notify`
+ * returns. An update replaces a notification that Android already lists, so it starts no such wait,
+ * and a swipe right after it is seen.
  */
 internal val LISTED_AFTER = 1.seconds
 
@@ -83,9 +85,9 @@ internal interface SpaceWaitNotifications {
  * marks a wait that began since, which then posts its own. While a notified wait holds and its ID,
  * count, limit or sentence differs from what the notice last posted or updated, as at the first
  * state after a process start, it updates the notification in place if it still shows, once per
- * change. It counts the notification as showing within [LISTED_AFTER] of its own post, and as not
- * showing after a read that throws, so a notification that the user swiped away never comes back
- * during the wait. See docs/architecture.md#the-wait-for-space.
+ * change. It counts the notification as showing within [LISTED_AFTER] of its post for a new wait,
+ * and as not showing after a read that throws, so a notification that the user swiped away never
+ * comes back during the wait. See docs/architecture.md#the-wait-for-space.
  */
 @Singleton
 class SpaceWaitNotice
@@ -114,7 +116,10 @@ internal constructor(
      */
     private var shown: Pair<Long, SpaceWait>? = null
 
-    /** When the notice last posted, or null before its first post in this process. */
+    /**
+     * When the notice last posted a new wait's notification, or null before its first such post in
+     * this process. An update doesn't change it.
+     */
     private var lastPost: TimeMark? = null
 
     /** Starts following the wait, at the process's start. */
@@ -164,7 +169,7 @@ internal constructor(
     }
 
     private fun post(waitId: Long, wait: SpaceWait, update: Boolean) {
-        lastPost = time.markNow()
+        if (!update) lastPost = time.markNow()
         shown = waitId to wait
         show { notifications.post(wait, update) }
     }
@@ -175,10 +180,10 @@ internal constructor(
     }
 
     /**
-     * Whether the notification still shows: within [LISTED_AFTER] of the notice's own post it
-     * counts as showing without a read. A read that fails is logged and counts as not showing, so a
-     * notification that the user swiped away isn't brought back. The notification then keeps its
-     * words until the wait's next change, which reads again.
+     * Whether the notification still shows: within [LISTED_AFTER] of the notice's post for a new
+     * wait it counts as showing without a read. A read that fails is logged and counts as not
+     * showing, so a notification that the user swiped away isn't brought back. The notification
+     * then keeps its words until the wait's next change, which reads again.
      */
     private fun stillShows(): Boolean {
         if (lastPost?.let { it.elapsedNow() < LISTED_AFTER } == true) return true
@@ -235,20 +240,16 @@ constructor(
 
     /**
      * The time that the notification that shows was posted with, so an update keeps its time and
-     * its place in the shade, or now when none shows. A read that fails also gives now, so the
-     * update still goes out. A new wait's post doesn't read it, so the notification of an earlier
-     * wait that a failed removal left showing doesn't lend the new one its time.
+     * its place in the shade, or now when Android doesn't list it yet. A read that fails throws, so
+     * the notice logs it and skips the update rather than give the notification a new time. A new
+     * wait's post doesn't read it, so the notification of an earlier wait that a failed removal
+     * left showing doesn't lend the new one its time.
      */
-    @Suppress("TooGenericExceptionCaught")
-    private fun shownAt(): Long {
-        val active =
-            try {
-                manager.activeNotifications.firstOrNull { it.id == SPACE_WAIT_NOTIFICATION_ID }
-            } catch (_: RuntimeException) {
-                null
-            }
-        return active?.notification?.`when` ?: System.currentTimeMillis()
-    }
+    private fun shownAt(): Long =
+        manager.activeNotifications
+            .firstOrNull { it.id == SPACE_WAIT_NOTIFICATION_ID }
+            ?.notification
+            ?.`when` ?: System.currentTimeMillis()
 
     override fun cancel() {
         manager.cancel(SPACE_WAIT_NOTIFICATION_ID)
