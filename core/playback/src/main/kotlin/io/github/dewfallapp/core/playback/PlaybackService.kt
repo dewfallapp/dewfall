@@ -185,8 +185,8 @@ class PlaybackService : MediaSessionService() {
 
     /**
      * Fetches new links for the current item after YouTube refused one, and goes on with them, or
-     * with its downloaded files if they can play by now. A downloaded item gets no HTTP status, so
-     * it never comes here.
+     * with its downloaded files when they are all on the phone at that moment, as chooseTag
+     * decides. A downloaded item gets no HTTP status, so it never comes here.
      */
     private fun refreshLinks(errorCode: Int) {
         val item = player.currentMediaItem

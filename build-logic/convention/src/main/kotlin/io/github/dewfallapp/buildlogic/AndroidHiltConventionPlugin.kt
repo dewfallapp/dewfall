@@ -22,7 +22,7 @@ class AndroidHiltConventionPlugin : Plugin<Project> {
                 add("implementation", libs.findLibrary("hilt-android").get())
                 // In an Android module, ksp covers the main source set only. Tests that use Hilt
                 // add the compiler to kspTest or kspAndroidTest.
-                // https://github.com/google/ksp/blob/2.3.12/README.md#single-platform-jvm--android
+                // https://github.com/google/ksp/blob/2.3.14/README.md#single-platform-jvm--android
                 add("ksp", libs.findLibrary("hilt-compiler").get())
             }
         }

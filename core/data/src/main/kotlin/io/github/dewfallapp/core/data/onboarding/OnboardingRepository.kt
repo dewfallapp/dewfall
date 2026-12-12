@@ -9,7 +9,9 @@ import kotlinx.coroutines.flow.Flow
 interface OnboardingRepository {
     /**
      * Whether the user tapped Finish or "Skip for now" on any launch. It is false until then, and
-     * false when the settings can't be read, so the worst case is onboarding once more.
+     * false when the settings can't be read, so the worst case is onboarding once more. Only an
+     * IOException, which is how the settings store reports a read it can't do, counts as
+     * unreadable, and any other exception is thrown to the collector.
      */
     val ended: Flow<Boolean>
 

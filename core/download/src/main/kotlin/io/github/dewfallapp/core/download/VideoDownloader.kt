@@ -356,7 +356,7 @@ private fun DownloadFiles.needed(folder: String, plan: List<PlannedFile>): Long 
 /**
  * The bytes still to come of [file] for the download in [folder], or 0 when YouTube didn't give its
  * size. The budget reserves it for the later files, so a later file of unknown size reserves
- * nothing, and meets the limit when it starts, through startNeeds, and range by range.
+ * nothing, and is checked when it starts, through startNeeds, and then range by range.
  */
 private fun DownloadFiles.knownRest(folder: String, file: PlannedFile): Long =
     file.format.bytes?.let { (it - bytesOf(folder, file)).coerceAtLeast(0) } ?: 0

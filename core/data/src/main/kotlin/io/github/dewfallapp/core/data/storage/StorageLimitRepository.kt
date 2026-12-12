@@ -11,14 +11,18 @@ interface StorageLimitRepository {
     /**
      * The limit, for the screens: the default, 10 GB, until the user chooses one, and while the
      * settings can't be read, so a screen always has a limit to show. It emits again when the user
-     * chooses another, and when the settings can be read again.
+     * chooses another, and when the settings can be read again. Only an IOException, which is how
+     * the settings store reports a read it can't do, counts as unreadable: any other exception is
+     * thrown to the collector.
      */
     val limit: Flow<StorageLimit>
 
     /**
      * The limit, for the download engine: as [limit], but null while the settings can't be read, so
      * the downloads the app starts by itself wait instead of passing a limit the user may have
-     * lowered. It goes on after a failed read, so a later read or change still reaches it.
+     * lowered. It goes on after a failed read, so a later read or change still reaches it. Only an
+     * IOException, which is how the settings store reports a read it can't do, counts as
+     * unreadable: any other exception is thrown to the collector.
      */
     val limitForDownloads: Flow<StorageLimit?>
 

@@ -237,7 +237,7 @@ constructor(
 
     /**
      * Asks for the run after a boot, and says false when Android refuses or the launch throws, such
-     * as when the user denied RUN_USER_INITIATED_JOBS, so a backup still goes on with the download.
+     * as when RUN_USER_INITIATED_JOBS is hard-denied, so a backup still goes on with the download.
      */
     @Suppress("TooGenericExceptionCaught")
     private suspend fun launchAfterBoot(): Boolean =

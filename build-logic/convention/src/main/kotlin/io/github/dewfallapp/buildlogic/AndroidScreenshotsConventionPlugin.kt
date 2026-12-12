@@ -62,8 +62,9 @@ class AndroidScreenshotsConventionPlugin : Plugin<Project> {
         const val SUITE = "screenshotTest"
 
         /**
-         * AGP 9.5.1 names the suite's tasks testDebugScreenshotTestDefaultTestSuite and
-         * updateDebugScreenshotTestDefaultTestSuite.
+         * AGP 9.5.3 names the suite's tasks testDebugScreenshotTestDefaultTestSuite and
+         * updateDebugScreenshotTestDefaultTestSuite, as `./gradlew help --task` showed on December
+         * 12, 2026.
          */
         const val TASK_SUFFIX = "ScreenshotTestDefaultTestSuite"
     }

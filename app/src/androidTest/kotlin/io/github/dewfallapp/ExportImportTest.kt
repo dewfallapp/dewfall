@@ -336,7 +336,8 @@ class ExportImportTest {
      * matcher takes a dialog only once the dialog has focus. So a call made just after a dialog
      * shows can pick the activity's window, which gets no focus while the dialog is open (#354).
      * See RootViewPicker and RootMatchers.DEFAULT in Espresso 3.7.0. Once the activity's window has
-     * focus, no dialog can match, and the window Espresso picks is ready.
+     * focus, no dialog has it, so none matches through the dialog branch, and the activity's
+     * window, which the subwindow branch matches, is ready when Espresso picks it.
      */
     private fun waitForActivityFocus() {
         compose.waitUntil(SCREEN_TIMEOUT_MS) {
