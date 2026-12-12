@@ -63,10 +63,13 @@ private const val NO_CHECK_WATCH_MS = 5_000L
  * user-initiated job by Android arms the check alarm, and a stop by the user doesn't, and pauses
  * the download. AssetMedia holds the download's media request on FakeNetwork's latch, so the run is
  * still downloading when the test stops job 54 with `cmd jobscheduler stop`, whose `-s` and `-i`
- * set the stop reasons, as the hand checks did. The test reads the check alarm's PendingIntent, not
- * `dumpsys alarm`, whose output is no stable interface, and checks that none exists before the
- * stop, so the one it finds was armed by the stop. MainActivity shows first, so the app is visible
- * when the download is scheduled, as a user-initiated job needs. See ADR 0010's note on #307 and
+ * set the stop reasons, as the hand checks did. The command returns before the app handles the
+ * stop, so the test keeps the request held until the stop's effect shows, the pause or the alarm,
+ * and the download can't finish first. The writer's call resumes at the cancel, so neither waits
+ * for the held request. The test reads the check alarm's PendingIntent, not `dumpsys alarm`, whose
+ * output is no stable interface, and checks that none exists before the stop, so the one it finds
+ * was armed by the stop. MainActivity shows first, so the app is visible when the download is
+ * scheduled, as a user-initiated job needs. See ADR 0010's note on #307 and
  * docs/testing.md#emulator-tests.
  */
 @HiltAndroidTest
@@ -107,9 +110,9 @@ class StopArmsCheckTest {
 
     /**
      * Starts the test video's download, held on its media request, and stops job 54 with
-     * [arguments], the stop reasons, once the download shows as downloading. Then it lets the held
-     * request go, so the stopped run ends, and returns what jobscheduler printed, for a failure's
-     * message.
+     * [arguments], the stop reasons, once the download shows as downloading. It returns what
+     * jobscheduler printed, for a failure's message, and leaves the request held, which the test
+     * lets go once the stop's effect shows, and the cleanup in any case.
      */
     private suspend fun downloadThenStop(arguments: String): String {
         assertNull(checkIntent(context), "A check alarm existed before the stop")
@@ -119,9 +122,7 @@ class StopArmsCheckTest {
             downloads.status(TestVideo.id).first { it is DownloadStatus.Downloading }
         }
 
-        val answer = shell("cmd jobscheduler stop $arguments ${context.packageName} $QUEUE_JOB_ID")
-        hold.countDown()
-        return answer
+        return shell("cmd jobscheduler stop $arguments ${context.packageName} $QUEUE_JOB_ID")
     }
 
     /** Runs [command] as the shell user, as `adb shell` does, and returns what it printed. */
@@ -146,6 +147,7 @@ class StopArmsCheckTest {
                 }
             }
         assertNotNull(armed, "No check alarm after the stop, which jobscheduler answered: $answer")
+        hold.countDown()
     }
 
     @Test
@@ -157,6 +159,7 @@ class StopArmsCheckTest {
                 downloads.status(TestVideo.id).first { it is DownloadStatus.Paused }
             }
         assertNotNull(paused, "Not paused after the stop, which jobscheduler answered: $answer")
+        hold.countDown()
         // The stopped run arms the alarm, if it does, as it ends, just after it pauses the
         // download, so the test watches for a while rather than look once.
         val watchEnd = System.currentTimeMillis() + NO_CHECK_WATCH_MS
