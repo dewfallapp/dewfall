@@ -5,6 +5,15 @@ plugins {
 
 android {
     namespace = "io.github.dewfallapp.core.download"
+
+    defaultConfig {
+        // The download engine's tests of its workers run on an emulator or a phone, with
+        // WorkManager's test helpers. See docs/testing.md#download-engine-tests.
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        // AndroidX Test's runner has a usage tracker that is off unless a test turns it on. This
+        // keeps it off.
+        testInstrumentationRunnerArguments["disableAnalytics"] = "true"
+    }
 }
 
 dependencies {
@@ -22,4 +31,9 @@ dependencies {
     // For OkHttp's Call.Factory type, which the media requests come as.
     implementation(libs.okhttp)
     implementation(libs.kotlinx.coroutines.core)
+
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.androidx.test.ext.junit)
+    androidTestImplementation(libs.androidx.work.testing)
+    androidTestImplementation(libs.kotlin.test.junit)
 }

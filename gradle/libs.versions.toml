@@ -160,7 +160,8 @@ kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serializa
 
 # The emulator tests in :app's androidTest: Compose's test rules, AndroidX Test's runner and JUnit 4
 # runner class, and Hilt's test support, which swaps the YouTube layer for fakes. :core:database's
-# androidTest, the DAO tests, uses the runner and the JUnit 4 runner class too. None of them ships.
+# androidTest, the DAO tests, and :core:download's, the download engine's tests, use the runner and
+# the JUnit 4 runner class too. None of them ships.
 # The maintainer approved them on November 21, 2026, for #46. See docs/testing.md#emulator-tests and
 # docs/testing.md#database-tests.
 androidx-compose-ui-test-junit4 = { module = "androidx.compose.ui:ui-test-junit4" }
@@ -170,6 +171,10 @@ androidx-test-espresso-core = { module = "androidx.test.espresso:espresso-core",
 # Answers the system file picker in TakeoutImportTest, an emulator test. Test only, never ships.
 androidx-test-espresso-intents = { module = "androidx.test.espresso:espresso-intents", version.ref = "androidxTestEspresso" }
 hilt-android-testing = { module = "com.google.dagger:hilt-android-testing", version.ref = "hilt" }
+# WorkManager's test helpers, such as TestListenableWorkerBuilder, in :core:download's androidTest.
+# Test only, never ships. The same version as work-runtime, so Renovate moves them together. See
+# docs/testing.md#download-engine-tests.
+androidx-work-testing = { module = "androidx.work:work-testing", version.ref = "work" }
 
 # The @PreviewTest annotation for screenshot tests. dewfall.android.screenshots adds it to the
 # screenshot test suite, whose engine has the same version. See docs/testing.md#screenshot-tests.
