@@ -91,8 +91,8 @@ private class FakeNotifications : SpaceWaitNotifications {
     var failReads = false
     var reads = 0
 
-    override fun post(wait: SpaceWait) {
-        changes += "post ${wait.videos} ${wait.room}"
+    override fun post(wait: SpaceWait, update: Boolean) {
+        changes += (if (update) "update " else "post ") + "${wait.videos} ${wait.room}"
         check(!failPosts) { "Android refused the notification" }
     }
 
@@ -159,7 +159,7 @@ class SpaceWaitNoticeTest {
             notice(record)
             runCurrent()
 
-            assertEquals(listOf("post 3 $AT_10"), notifications.changes)
+            assertEquals(listOf("update 3 $AT_10"), notifications.changes)
             assertEquals(1, notifications.reads)
             assertEquals(emptyList(), record.writes)
         }
@@ -189,7 +189,7 @@ class SpaceWaitNoticeTest {
             record.state.value = holding(FOUR, notified = true)
             runCurrent()
 
-            assertEquals(listOf("post 3 $AT_10", "post 4 $AT_10"), notifications.changes)
+            assertEquals(listOf("post 3 $AT_10", "update 4 $AT_10"), notifications.changes)
             assertEquals(listOf("markNotified 1"), record.writes)
         }
 
@@ -203,7 +203,7 @@ class SpaceWaitNoticeTest {
             record.state.value = holding(TWO, notified = true)
             runCurrent()
 
-            assertEquals(listOf("post 3 $AT_10", "post 2 $AT_10"), notifications.changes)
+            assertEquals(listOf("post 3 $AT_10", "update 2 $AT_10"), notifications.changes)
         }
 
     @Test
@@ -217,7 +217,7 @@ class SpaceWaitNoticeTest {
             record.state.value = holding(SpaceWait(videos = 3, atFive), notified = true)
             runCurrent()
 
-            assertEquals(listOf("post 3 $AT_10", "post 3 $atFive"), notifications.changes)
+            assertEquals(listOf("post 3 $AT_10", "update 3 $atFive"), notifications.changes)
         }
 
     @Test
@@ -231,7 +231,36 @@ class SpaceWaitNoticeTest {
             record.state.value = holding(SpaceWait(videos = 3, unreadable), notified = true)
             runCurrent()
 
-            assertEquals(listOf("post 3 $AT_10", "post 3 $unreadable"), notifications.changes)
+            assertEquals(listOf("post 3 $AT_10", "update 3 $unreadable"), notifications.changes)
+        }
+
+    @Test
+    fun `a notified wait with a new ID updates the notification that shows`() =
+        runTest(UnconfinedTestDispatcher()) {
+            val record = FakeRecord(holding(THREE, waitId = 1))
+            notice(record)
+            settle()
+
+            // Another process ended wait 1, began wait 2 with the same words and posted for it.
+            record.state.value = holding(THREE, notified = true, waitId = 2)
+            runCurrent()
+
+            assertEquals(listOf("post 3 $AT_10", "update 3 $AT_10"), notifications.changes)
+            assertEquals(1, notifications.reads)
+        }
+
+    @Test
+    fun `room that goes below the same limit updates the notification that shows`() =
+        runTest(UnconfinedTestDispatcher()) {
+            val record = FakeRecord(holding(THREE))
+            notice(record)
+            settle()
+
+            val near = SpaceRoom.BelowLimit(StorageLimit.GB_10)
+            record.state.value = holding(SpaceWait(videos = 3, near), notified = true)
+            runCurrent()
+
+            assertEquals(listOf("post 3 $AT_10", "update 3 $near"), notifications.changes)
         }
 
     @Test
@@ -244,11 +273,10 @@ class SpaceWaitNoticeTest {
 
             record.state.value = holding(FOUR, notified = true)
             runCurrent()
-            notifications.showing = true
             record.state.value = holding(TWO, notified = true)
             runCurrent()
 
-            assertEquals(listOf("post 3 $AT_10", "post 2 $AT_10"), notifications.changes)
+            assertEquals(listOf("post 3 $AT_10"), notifications.changes)
             assertEquals(2, notifications.reads)
         }
 
@@ -262,7 +290,7 @@ class SpaceWaitNoticeTest {
             record.state.value = holding(FOUR, notified = true)
             runCurrent()
 
-            assertEquals(listOf("post 3 $AT_10", "post 4 $AT_10"), notifications.changes)
+            assertEquals(listOf("post 3 $AT_10", "update 4 $AT_10"), notifications.changes)
             assertEquals(0, notifications.reads)
         }
 
@@ -291,7 +319,7 @@ class SpaceWaitNoticeTest {
             runCurrent()
 
             // The first state of the new process updates the notification that shows.
-            assertEquals(listOf("post 3 $AT_10", "cancel", "cancel"), notifications.changes)
+            assertEquals(listOf("update 3 $AT_10", "cancel", "cancel"), notifications.changes)
             assertEquals(listOf("endIfOver 1"), record.writes)
             assertEquals(NO_WAIT, record.state.value)
         }
@@ -306,7 +334,7 @@ class SpaceWaitNoticeTest {
             runCurrent()
 
             // The first state of the new process updates the notification that shows.
-            assertEquals(listOf("post 3 $AT_10", "cancel"), notifications.changes)
+            assertEquals(listOf("update 3 $AT_10", "cancel"), notifications.changes)
             assertEquals(emptyList(), record.writes)
         }
 

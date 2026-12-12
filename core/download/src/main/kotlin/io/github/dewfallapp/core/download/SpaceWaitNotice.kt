@@ -56,9 +56,10 @@ interface AppScreens {
 /** Posts, reads and takes away the wait for space's notification. */
 internal interface SpaceWaitNotifications {
     /**
-     * Posts the notification for [wait], or replaces the one that shows, keeping the time it shows.
+     * Posts the notification for [wait]. As an [update], it replaces the one that shows and keeps
+     * the time it shows; otherwise it shows now, as a new wait's notification does.
      */
-    fun post(wait: SpaceWait)
+    fun post(wait: SpaceWait, update: Boolean)
 
     /** Whether the notification is among the app's active notifications. */
     fun shows(): Boolean
@@ -141,11 +142,11 @@ internal constructor(
         when {
             state.holds && wait != null && waitId != null -> {
                 if (!state.notified) {
-                    if (postedFor != waitId) post(waitId, wait)
+                    if (postedFor != waitId) post(waitId, wait, update = false)
                     postedFor = waitId
                     record.markNotified(waitId)
                 } else if (shown != waitId to wait) {
-                    if (stillShows()) post(waitId, wait)
+                    if (stillShows()) post(waitId, wait, update = true)
                     shown = waitId to wait
                 }
                 postedFor = null
@@ -162,10 +163,10 @@ internal constructor(
         }
     }
 
-    private fun post(waitId: Long, wait: SpaceWait) {
+    private fun post(waitId: Long, wait: SpaceWait, update: Boolean) {
         lastPost = time.markNow()
         shown = waitId to wait
-        show { notifications.post(wait) }
+        show { notifications.post(wait, update) }
     }
 
     private fun forget() {
@@ -223,9 +224,10 @@ constructor(
 ) : SpaceWaitNotifications {
     private val manager = context.getSystemService(NotificationManager::class.java)
 
-    override fun post(wait: SpaceWait) {
+    override fun post(wait: SpaceWait, update: Boolean) {
         createDownloadsChannel(context, manager)
-        manager.notify(SPACE_WAIT_NOTIFICATION_ID, notification(wait, shownAt()))
+        val shownAt = if (update) shownAt() else System.currentTimeMillis()
+        manager.notify(SPACE_WAIT_NOTIFICATION_ID, notification(wait, shownAt))
     }
 
     override fun shows(): Boolean =
@@ -234,7 +236,8 @@ constructor(
     /**
      * The time that the notification that shows was posted with, so an update keeps its time and
      * its place in the shade, or now when none shows. A read that fails also gives now, so the
-     * update still goes out.
+     * update still goes out. A new wait's post doesn't read it, so the notification of an earlier
+     * wait that a failed removal left showing doesn't lend the new one its time.
      */
     @Suppress("TooGenericExceptionCaught")
     private fun shownAt(): Long {
