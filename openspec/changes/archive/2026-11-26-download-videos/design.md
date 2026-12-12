@@ -2,12 +2,12 @@
 
 ## Context
 
-Phase 6 adds manual downloads, and Phase 7 reuses the same code from an overnight job that runs only on Wi-Fi while charging ([roadmap](../../../docs/roadmap.md#phase-7-overnight-downloads-and-cleanup)). AGENTS.md says download logic must not depend on any screen being open. This change is #54, the first Phase 6 task, so it decides the engine that #55 to #58 and Phase 7 build on, and ADR 0010 records it.
+Phase 6 adds manual downloads, and Phase 7 reuses the same code from an overnight job that runs only on Wi-Fi while charging ([roadmap](../../../../docs/roadmap.md#phase-7-overnight-downloads-and-cleanup)). AGENTS.md says download logic must not depend on any screen being open. This change is #54, the first Phase 6 task, so it decides the engine that #55 to #58 and Phase 7 build on, and ADR 0010 records it.
 
 What exists today:
 
-- The YouTube layer's `streamLinks(videoId)` gives the video's progressive formats, each a single file that HTTP range requests read, plus an HLS manifest for live streams ([architecture: Stream links](../../../docs/architecture.md#stream-links)). With NewPipeExtractor v0.27.1, a video's sound and picture are separate files, and the links expire after some hours.
-- MediaRequests, the layer's client for googlevideo.com, which `:core:data` hands out as `@ProgressiveMediaCalls`. Each request is a POST with `x\0`, numbered with `rn`, with the visionOS client's User-Agent, only over HTTPS to googlevideo.com, with every redirect's host checked ([architecture: Network access](../../../docs/architecture.md#network-access)). Downloads use the same client, so they keep the same rules.
+- The YouTube layer's `streamLinks(videoId)` gives the video's progressive formats, each a single file that HTTP range requests read, plus an HLS manifest for live streams ([architecture: Stream links](../../../../docs/architecture.md#stream-links)). With NewPipeExtractor v0.27.1, a video's sound and picture are separate files, and the links expire after some hours.
+- MediaRequests, the layer's client for googlevideo.com, which `:core:data` hands out as `@ProgressiveMediaCalls`. Each request is a POST with `x\0`, numbered with `rn`, with the visionOS client's User-Agent, only over HTTPS to googlevideo.com, with every redirect's host checked ([architecture: Network access](../../../../docs/architecture.md#network-access)). Downloads use the same client, so they keep the same rules.
 - FormatChoice in `:core:model` picks the formats to play, and Decoders in `:core:playback` says what the phone decodes.
 - The database has no downloads table, and the app has no WorkManager.
 
@@ -55,7 +55,7 @@ Three ways were compared.
 FormatWriter downloads one format to `<name>.part`:
 
 - It starts at the file's current length and asks for `bytes=<start>-<end>` in ranges of 10 MiB, the size yt-dlp uses for YouTube's HTTPS formats (`CHUNK_SIZE = 10 << 20` in [yt_dlp/extractor/youtube/_video.py at 2026.11.23](https://github.com/yt-dlp/yt-dlp/blob/2026.11.23/yt_dlp/extractor/youtube/_video.py)), and appends each answer's body. Each format gets a new `@ProgressiveMediaCalls` factory, so its requests number from 0, as each media source's do in the player.
-- It expects 206 with a Content-Range that starts where it asked. A 200 for a range that starts at 0 is accepted: with no length from YouTube it is the whole file, and with a length a short 200 only ends that range, and the next one goes on from its end. A 200 for a range that starts later, and any other answer that isn't 403 or 410, is UnexpectedAnswer, an IOException. 403 and 410 are LinkRefused, which the runner answers with new links, as the player does ([architecture: Errors](../../../docs/architecture.md#errors)).
+- It expects 206 with a Content-Range that starts where it asked. A 200 for a range that starts at 0 is accepted: with no length from YouTube it is the whole file, and with a length a short 200 only ends that range, and the next one goes on from its end. A 200 for a range that starts later, and any other answer that isn't 403 or 410, is UnexpectedAnswer, an IOException. 403 and 410 are LinkRefused, which the runner answers with new links, as the player does ([architecture: Errors](../../../../docs/architecture.md#errors)).
 - It stops at the format's length from StreamLinks, or, when YouTube gave none, at the total in a Content-Range, or at a 416 past the end. A short answer never ends a file of known length, and with an asterisk for the total it doesn't end one of unknown length either.
 - It reads the body in 64 KiB buffers, never a whole range into memory, because Android 17 ends apps that use too much memory ([Android 17 behavior changes](https://developer.android.com/about/versions/17/behavior-changes-all)).
 - It checks for cancellation between buffers, so a pause or a stop ends it within one buffer, and the bytes already written stay.

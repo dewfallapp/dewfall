@@ -53,7 +53,7 @@ The facts below come from the [work-runtime 2.12.0 sources jar](https://dl.googl
 
 - [The app's downloads pause for about 15 minutes after each race] → Only a process end during a run starts the race, and today the cost can be the rest of the night.
 - [A process killed before the watch acts, or frozen before it acts] → Keeps today's cost, which the spec's "MAY" allows. The next start of the process, by the app, the boot receiver or another of the app's jobs, schedules the work again through WorkManager's cleanUp.
-- [The run's steps finish while the relaunch is being set] → The worker still returns success, and the work runs again 15 minutes later instead of after its try or period. That run finds this period's check and nothing to download, or goes on with what waits. The window is a moment within the run's first minute.
+- [The run's steps finish while the relaunch is being set] → The run's settlement of its try and the watch's relaunch share one end, RunEnd, decided under one lock, so whichever comes first is the run's end. A run that settles its try first keeps the watch from setting the relaunch, and a relaunch that was set keeps the run from counting a try or moving the relaunch's time. RunEnd came after this design, from CodeRabbit's review of the pull request, and ADR 0012's note on #288 describes it.
 - [WorkManager's internals change] → The namespace name, the extra's key and the race itself rest on 2.12.0. docs/testing.md's hand check repeats on each work-runtime update, as ADR 0010's note for #283 asks for the tapped download.
 - [A healthy run that the check misreads] → A check that throws counts as a job, and decision 4 bounds the cost of a check that reads nothing.
 
