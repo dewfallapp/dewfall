@@ -581,11 +581,22 @@ class RoomSubtitleSavesTest {
     @Test
     fun `a cancelled caller still leaves the launched try running`() = runTest {
         val dao = FakeSubtitlesDao()
-        val saves = saves(dao, savingRemote(), videos = FakeVideoDao(inboxVideo()))
+        val gate = CompletableDeferred<Unit>()
+        val remote =
+            FakeRemote(
+                tracks = mutableListOf(YouTubeResult.Success(listOf(track("en")))),
+                lines = mutableListOf(YouTubeResult.Success(LINES)),
+                gate = gate,
+            )
+        val saves = saves(dao, remote, videos = FakeVideoDao(inboxVideo()))
 
         val caller = launch { saves.afterWatched(VIDEO) }
         runCurrent()
+        // The try waits at the gate while the caller is cancelled, so a try that ran in the
+        // caller's job would be cancelled with it.
+        assertEquals(listOf("tracks"), remote.calls)
         caller.cancel()
+        gate.complete(Unit)
         runCurrent()
 
         assertEquals(SubtitlesState.SAVED, dao.rows.getValue(ID).state)
