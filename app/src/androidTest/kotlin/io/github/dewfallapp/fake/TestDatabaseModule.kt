@@ -17,6 +17,7 @@ import io.github.dewfallapp.core.database.DownloadDao
 import io.github.dewfallapp.core.database.DownloadFolderDao
 import io.github.dewfallapp.core.database.DownloadQueueDao
 import io.github.dewfallapp.core.database.KeptVideoDao
+import io.github.dewfallapp.core.database.SubtitlesDao
 import io.github.dewfallapp.core.database.UserDataDao
 import io.github.dewfallapp.core.database.VideoDao
 import io.github.dewfallapp.core.database.WatchStateDao
@@ -69,6 +70,9 @@ object TestDatabaseModule {
 
     @Provides
     fun provideUserDataDao(database: DewfallDatabase): UserDataDao = database.userDataDao()
+
+    @Provides
+    fun provideSubtitlesDao(database: DewfallDatabase): SubtitlesDao = database.subtitlesDao()
 
     @Provides fun provideClock(): Clock = Clock.System
 

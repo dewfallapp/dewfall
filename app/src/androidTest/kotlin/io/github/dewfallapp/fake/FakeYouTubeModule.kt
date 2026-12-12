@@ -101,7 +101,10 @@ object FakeYouTubeModule {
             }
         }
 
-    /** Search then play never reads subtitles. */
+    /**
+     * Every video answers that its subtitles are unavailable, so a watch mark in a test saves none
+     * and reaches no YouTube.
+     */
     @Provides
     fun provideSubtitles(): SubtitlesRemoteDataSource =
         object : SubtitlesRemoteDataSource {
