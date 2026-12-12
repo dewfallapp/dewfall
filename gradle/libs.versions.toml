@@ -171,7 +171,8 @@ androidx-test-espresso-core = { module = "androidx.test.espresso:espresso-core",
 # Answers the system file picker in TakeoutImportTest, an emulator test. Test only, never ships.
 androidx-test-espresso-intents = { module = "androidx.test.espresso:espresso-intents", version.ref = "androidxTestEspresso" }
 hilt-android-testing = { module = "com.google.dagger:hilt-android-testing", version.ref = "hilt" }
-# WorkManager's test helpers, such as TestListenableWorkerBuilder, in :core:download's androidTest.
+# WorkManager's test helpers, such as TestListenableWorkerBuilder, in :core:download's and :app's
+# androidTest.
 # Test only, never ships. The same version as work-runtime, so Renovate moves them together. See
 # docs/testing.md#download-engine-tests.
 androidx-work-testing = { module = "androidx.work:work-testing", version.ref = "work" }

@@ -1,9 +1,6 @@
 package io.github.dewfallapp
 
-import android.app.AlarmManager
-import android.app.PendingIntent
 import android.app.job.JobScheduler
-import android.content.Intent
 import android.os.Build
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -13,7 +10,6 @@ import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
 import io.github.dewfallapp.core.data.download.DownloadFiles
 import io.github.dewfallapp.core.data.download.DownloadsRepository
-import io.github.dewfallapp.core.download.DownloadCheckReceiver
 import io.github.dewfallapp.core.model.DownloadStatus
 import io.github.dewfallapp.fake.FakeNetwork
 import io.github.dewfallapp.fake.TestVideo
@@ -39,12 +35,6 @@ import org.junit.runner.RunWith
  * FIRST_BACKUP_JOB_ID and SECOND_BACKUP_JOB_ID, which are internal there.
  */
 private val BACKUP_JOB_IDS = listOf(55, 56)
-
-/**
- * The request code of the check alarm that a run which asks to run again sets on Android 14 and
- * later: `:core:download`'s CHECK_REQUEST_CODE, which is internal there.
- */
-private const val CHECK_REQUEST_CODE = 57
 
 /** How often a wait for JobScheduler's state looks again. */
 private const val POLL_MS = 200L
@@ -96,34 +86,11 @@ class DownloadTest {
     fun cleanUp() {
         context.getSystemService(JobScheduler::class.java).cancelAll()
         WorkManager.getInstance(context).cancelAllWork().result.get()
-        cancelCheck()
+        cancelCheck(context)
         files.root.deleteRecursively()
     }
 
     private val jobs = context.getSystemService(JobScheduler::class.java)
-
-    /**
-     * The check alarm's PendingIntent, or null when none exists. The tests run in the app's
-     * process, so it is the app's own.
-     */
-    private fun checkIntent(): PendingIntent? =
-        PendingIntent.getBroadcast(
-            context,
-            CHECK_REQUEST_CODE,
-            Intent(context, DownloadCheckReceiver::class.java),
-            PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE,
-        )
-
-    /**
-     * Cancels the check alarm and its PendingIntent, which neither AlarmManager's cancel nor a
-     * delivered alarm ends, so a later check finds only its own.
-     */
-    private fun cancelCheck() {
-        checkIntent()?.let {
-            context.getSystemService(AlarmManager::class.java).cancel(it)
-            it.cancel()
-        }
-    }
 
     /**
      * Waits until [done] says true of JobScheduler's state or of the check alarm, polling, for a
@@ -194,12 +161,12 @@ class DownloadTest {
         // blocks a download, so the run asks to run again and no change of network starts the
         // next one: only the job's backoff does, which the check alarm makes JobScheduler keep.
         // Another test class may have left a check alarm, so what the wait finds is this run's.
-        cancelCheck()
+        cancelCheck(context)
         network.setReachable(false)
         downloads.download(TestVideo.summary)
         awaitStatus(DOWNLOAD_TIMEOUT_MS) { it is DownloadStatus.Waiting }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            awaitJobs { checkIntent() != null }
+            awaitJobs { checkIntent(context) != null }
         }
 
         network.setReachable(true)

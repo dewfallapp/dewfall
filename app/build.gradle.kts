@@ -103,6 +103,9 @@ dependencies {
     // Answers the system file picker with a made-up file in TakeoutImportTest.
     androidTestImplementation(libs.androidx.test.espresso.intents)
     androidTestImplementation(libs.hilt.android.testing)
+    // TestListenableWorkerBuilder, with which WorkerFactoryTest builds the workers through the
+    // app's own factory.
+    androidTestImplementation(libs.androidx.work.testing)
     androidTestImplementation(libs.kotlin.test.junit)
     // The test rule's dispatcher. See SearchThenPlayTest.
     androidTestImplementation(libs.kotlinx.coroutines.test)

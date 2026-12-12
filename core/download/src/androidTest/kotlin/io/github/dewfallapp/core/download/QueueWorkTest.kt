@@ -106,7 +106,7 @@ class QueueWorkTest {
     /**
      * Lets work [id] start run [attempts], and returns it once it backs off after that run. Before
      * a run after the first, WorkManager hands the work back to TestScheduler, which the test can't
-     * see, and TestScheduler drops a call that comes before that, so the call repeats until the
+     * see, and TestScheduler forgets a call that comes before that, so the call repeats until the
      * factory has made the run's worker. From then on it only waits for the run to end, so however
      * long the run takes, no later call starts another one.
      */
