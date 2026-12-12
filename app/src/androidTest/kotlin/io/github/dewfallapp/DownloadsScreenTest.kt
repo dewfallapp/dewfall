@@ -3,9 +3,11 @@ package io.github.dewfallapp
 import android.app.job.JobScheduler
 import android.os.Bundle
 import android.os.Parcel
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeUiTestConfig
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
@@ -236,10 +238,13 @@ class DownloadsScreenTest {
         openDownloads()
 
         // What a screen reader reads: the heading and the amount against the default limit, in
-        // words, in one node, whose description says them, with no message, because the space is
-        // below the limit.
+        // words, as the description of one node, with no message, because the space is below the
+        // limit. The node holds no text of its own, and no node holds the amount with its slash,
+        // because a screen reader would read that text after the description.
         val card = context.getString(DownloadsR.string.downloads_storage_card, storage, spoken)
-        waitFor(hasText(storage) and hasText(shown) and hasContentDescription(card))
+        waitFor(hasContentDescription(card))
+        compose.onNode(hasContentDescription(card)).assert(noText())
+        compose.onAllNodes(hasText(shown)).assertCountEquals(0)
         compose.onNode(hasText(raiseLimit)).assertDoesNotExist()
     }
 
@@ -248,9 +253,9 @@ class DownloadsScreenTest {
         // A row that says it keeps 10 GB, the default limit, so the card is at the limit.
         keep(TestVideo.summary, DownloadState.DOWNLOADED, recordedBytes = 10_000_000_000)
         openDownloads()
-        waitFor(hasText(limitReached, substring = true))
         // What a screen reader reads at the limit: the heading, the amount in words and the
-        // message, as the card's one description, and "Raise limit" as a control of its own.
+        // message, as the description of the card's one node, which holds no text of its own, and
+        // "Raise limit" as a control of its own, apart from that node.
         val amount = context.getString(CoreUiR.string.core_ui_size_gb, numberText(10))
         val spoken = context.getString(DownloadsR.string.downloads_storage_spoken, amount, amount)
         val card =
@@ -261,13 +266,21 @@ class DownloadsScreenTest {
                 limitReached,
             )
         waitFor(hasContentDescription(card))
-        compose.onNode(hasText(raiseLimit) and hasClickAction()).assert(!hasText(storage))
+        compose.onNode(hasContentDescription(card)).assert(noText())
+        compose.onAllNodes(hasText(limitReached, substring = true)).assertCountEquals(0)
+        compose
+            .onNode(hasText(raiseLimit) and hasClickAction())
+            .assert(!hasText(storage) and !hasContentDescription(card))
 
         compose.onNode(hasText(raiseLimit) and hasClickAction()).performClick()
 
         waitFor(hasText(settingsLabel) and isSelectable() and isSelected())
         waitFor(hasText(limitTitle, substring = true))
     }
+
+    /** A node with no text, such as one whose own description replaces its children's. */
+    private fun noText(): SemanticsMatcher =
+        SemanticsMatcher.keyNotDefined(SemanticsProperties.Text)
 
     /** [number] in the phone's own number format, as the card writes it. */
     private fun numberText(number: Int): String =
