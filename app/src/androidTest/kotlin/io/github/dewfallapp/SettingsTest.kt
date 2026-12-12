@@ -6,6 +6,7 @@ import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
@@ -102,7 +103,18 @@ class SettingsTest {
         assertEquals(StorageLimit.GB_20, runBlocking { limits.limit.first() })
 
         bar(downloadsLabel).performClick()
-        waitFor(hasText(storage) and hasText(" / " + gigabytes(20), substring = true))
+        // The card shows the new limit after the slash, and a screen reader reads it "of" the limit
+        // "used" in the card's one description, which replaces the shown words for it, so they are
+        // found in the unmerged tree only.
+        val spokenLimit =
+            context.getString(DownloadsR.string.downloads_storage_spoken, "", gigabytes(20))
+        val heading = context.getString(DownloadsR.string.downloads_storage_card, storage, "")
+        waitFor(
+            hasContentDescription(heading, substring = true) and
+                hasContentDescription(spokenLimit, substring = true),
+        )
+        waitForShown(hasText(storage))
+        waitForShown(hasText(" / " + gigabytes(20), substring = true))
     }
 
     @Test
@@ -183,6 +195,15 @@ class SettingsTest {
     private fun waitFor(matcher: SemanticsMatcher) {
         compose.waitUntil(SCREEN_TIMEOUT_MS) {
             compose.onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
+    /**
+     * Waits for [matcher] in the unmerged tree, which still holds the words a description replaces.
+     */
+    private fun waitForShown(matcher: SemanticsMatcher) {
+        compose.waitUntil(SCREEN_TIMEOUT_MS) {
+            compose.onAllNodes(matcher, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
         }
     }
 
