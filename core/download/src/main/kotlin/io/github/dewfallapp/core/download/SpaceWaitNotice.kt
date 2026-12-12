@@ -16,6 +16,8 @@ import io.github.dewfallapp.core.playback.SessionActivity
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeMark
+import kotlin.time.TimeSource
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -33,6 +35,14 @@ internal const val SPACE_WAIT_NOTIFICATION_ID = 2002
 internal val READ_AGAIN = 30.seconds
 
 /**
+ * How long after its post of a new wait's notification the notice counts it as showing without
+ * reading, because Android lists a post among the active notifications a little after `notify`
+ * returns. An update replaces a notification that Android already lists, so it starts no such wait,
+ * and a swipe right after it is seen.
+ */
+internal val LISTED_AFTER = 1.seconds
+
+/**
  * The app's screens that the wait for space's notification opens, which :app provides, as it
  * provides SessionActivity. Each is an immutable PendingIntent with its own action and request
  * code, so neither stands in for the other or for SessionActivity's.
@@ -45,10 +55,16 @@ interface AppScreens {
     fun downloads(context: Context): PendingIntent
 }
 
-/** Posts and takes away the wait for space's notification. */
+/** Posts, reads and takes away the wait for space's notification. */
 internal interface SpaceWaitNotifications {
-    /** Posts the notification for [wait], or replaces the one that shows. */
-    fun post(wait: SpaceWait)
+    /**
+     * Posts the notification for [wait]. As an [update], it replaces the one that shows and keeps
+     * the time it shows; otherwise it shows now, as a new wait's notification does.
+     */
+    fun post(wait: SpaceWait, update: Boolean)
+
+    /** Whether the notification is among the app's active notifications. */
+    fun shows(): Boolean
 
     /** Takes the notification away, if it shows. */
     fun cancel()
@@ -66,8 +82,12 @@ internal interface SpaceWaitNotifications {
  * fails is only logged, as [show] says. A post whose record failed isn't posted again when the read
  * starts again: only the record is tried again, so a notification that the user swiped away
  * meanwhile stays away. The record names the wait by its ID, so a late or retried record never
- * marks a wait that began since, which then posts its own. See
- * docs/architecture.md#the-wait-for-space.
+ * marks a wait that began since, which then posts its own. While a notified wait holds and its ID,
+ * count, limit or sentence differs from what the notice last posted or updated, as at the first
+ * state after a process start, it updates the notification in place if it still shows, once per
+ * change. It counts the notification as showing within [LISTED_AFTER] of its post for a new wait,
+ * and as not showing after a read that throws, so a notification that the user swiped away never
+ * comes back during the wait. See docs/architecture.md#the-wait-for-space.
  */
 @Singleton
 class SpaceWaitNotice
@@ -76,6 +96,7 @@ internal constructor(
     private val record: SpaceWaitRecord,
     private val notifications: SpaceWaitNotifications,
     @ApplicationScope scope: CoroutineScope,
+    private val time: TimeSource,
     logger: Logger,
 ) {
     private val log = logger.withTag("Downloads")
@@ -88,6 +109,18 @@ internal constructor(
      * the collector runs [act] one call at a time.
      */
     private var postedFor: Long? = null
+
+    /**
+     * The wait's ID and what the notice last posted or updated for it, or decided not to update
+     * because the notification didn't show, or null before that. Only [act] reads and writes it.
+     */
+    private var shown: Pair<Long, SpaceWait>? = null
+
+    /**
+     * When the notice last posted a new wait's notification, or null before its first such post in
+     * this process. An update doesn't change it.
+     */
+    private var lastPost: TimeMark? = null
 
     /** Starts following the wait, at the process's start. */
     fun start() {
@@ -114,22 +147,49 @@ internal constructor(
         when {
             state.holds && wait != null && waitId != null -> {
                 if (!state.notified) {
-                    if (postedFor != waitId) show { notifications.post(wait) }
+                    if (postedFor != waitId) post(waitId, wait, update = false)
                     postedFor = waitId
                     record.markNotified(waitId)
+                } else if (shown != waitId to wait) {
+                    if (stillShows()) post(waitId, wait, update = true)
+                    shown = waitId to wait
                 }
                 postedFor = null
             }
             state.exists && !state.holds -> {
-                postedFor = null
+                forget()
                 show { notifications.cancel() }
                 if (waitId != null) record.endIfOver(waitId)
             }
             !state.exists -> {
-                postedFor = null
+                forget()
                 show { notifications.cancel() }
             }
         }
+    }
+
+    private fun post(waitId: Long, wait: SpaceWait, update: Boolean) {
+        if (!update) lastPost = time.markNow()
+        shown = waitId to wait
+        show { notifications.post(wait, update) }
+    }
+
+    private fun forget() {
+        postedFor = null
+        shown = null
+    }
+
+    /**
+     * Whether the notification still shows: within [LISTED_AFTER] of the notice's post for a new
+     * wait it counts as showing without a read. A read that fails is logged and counts as not
+     * showing, so a notification that the user swiped away isn't brought back. The notification
+     * then keeps its words until the wait's next change, which reads again.
+     */
+    private fun stillShows(): Boolean {
+        if (lastPost?.let { it.elapsedNow() < LISTED_AFTER } == true) return true
+        var shows = false
+        show { shows = notifications.shows() }
+        return shows
     }
 
     /**
@@ -169,16 +229,33 @@ constructor(
 ) : SpaceWaitNotifications {
     private val manager = context.getSystemService(NotificationManager::class.java)
 
-    override fun post(wait: SpaceWait) {
+    override fun post(wait: SpaceWait, update: Boolean) {
         createDownloadsChannel(context, manager)
-        manager.notify(SPACE_WAIT_NOTIFICATION_ID, notification(wait))
+        val shownAt = if (update) shownAt() else System.currentTimeMillis()
+        manager.notify(SPACE_WAIT_NOTIFICATION_ID, notification(wait, shownAt))
     }
+
+    override fun shows(): Boolean =
+        manager.activeNotifications.any { it.id == SPACE_WAIT_NOTIFICATION_ID }
+
+    /**
+     * The time that the notification that shows was posted with, so an update keeps its time and
+     * its place in the shade, or now when Android doesn't list it yet. A read that fails throws, so
+     * the notice logs it and skips the update rather than give the notification a new time. A new
+     * wait's post doesn't read it, so the notification of an earlier wait that a failed removal
+     * left showing doesn't lend the new one its time.
+     */
+    private fun shownAt(): Long =
+        manager.activeNotifications
+            .firstOrNull { it.id == SPACE_WAIT_NOTIFICATION_ID }
+            ?.notification
+            ?.`when` ?: System.currentTimeMillis()
 
     override fun cancel() {
         manager.cancel(SPACE_WAIT_NOTIFICATION_ID)
     }
 
-    private fun notification(wait: SpaceWait): Notification {
+    private fun notification(wait: SpaceWait, shownAt: Long): Notification {
         val title = context.getString(R.string.space_wait_title)
         val text = text(wait)
         val lockScreen =
@@ -191,6 +268,7 @@ constructor(
                 .setSmallIcon(android.R.drawable.stat_sys_download)
                 .setContentTitle(title)
                 .setContentText(text)
+                .setWhen(shownAt)
                 .setStyle(Notification.BigTextStyle().bigText(text))
                 .setContentIntent(sessionActivity.pendingIntent(context))
                 .setVisibility(Notification.VISIBILITY_PRIVATE)
