@@ -182,7 +182,7 @@ While "Delete watched videos" is "Right away", the app SHALL delete the finished
 
 #### Scenario: On mobile data, not charging
 - **WHEN** "Delete watched videos" is "Right away", the phone is on mobile data and not charging, and a watched downloaded video leaves the player
-- **THEN** the download is deleted, and no request leaves the phone
+- **THEN** the download is deleted, and no request leaves the phone because of the cleanup. Marking the video watched may save its subtitles, as the transcript-search spec's "Dewfall saves a video's subtitles when it is marked watched" says
 
 ### Requirement: A watched video downloaded again stays
 The watched rules SHALL apply only to a download whose video was marked watched after the download was asked for. A download the user asked for after the video was already marked watched SHALL NOT be deleted by the watched rules, under any choice of "Delete watched videos". It SHALL stay until the user removes it, or until "Clear unwatched videos after two weeks" clears it.

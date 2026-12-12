@@ -115,11 +115,15 @@ When a save fails for any other reason, such as no connection, YouTube's bot che
 - **THEN** the next overnight run saves them
 
 ### Requirement: A new watch mark or download starts a waiting save's count again
-A waiting save of a video that is marked watched again, or whose download finishes again, SHALL be tried at once, and its count of tries SHALL start again.
+A waiting save of a video that is marked watched again, or whose download finishes again, SHALL be tried at once, and its count of tries SHALL start again. Tries of the same video that were already running or waiting when the count started again MAY still count against the new count, once each.
 
 #### Scenario: Watched again after tries ran out
 - **WHEN** a save failed 6 times, and the user marks the video watched again while online
 - **THEN** Dewfall tries it at once, and if that fails it has 5 more overnight tries
+
+#### Scenario: A try was already running
+- **WHEN** a try of a waiting save is running, the user marks the video watched again, and both that try and the new one fail
+- **THEN** the save has at least 4 more overnight tries
 
 ### Requirement: The overnight tries stop at a failure that isn't about the video
 An overnight run SHALL stop trying waiting saves at the first failure that isn't about the video itself: no connection, YouTube's bot check, or an answer the YouTube layer can't read. A failure about the video, such as a private video, SHALL NOT stop it.

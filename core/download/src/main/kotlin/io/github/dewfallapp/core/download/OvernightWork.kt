@@ -15,6 +15,7 @@ import io.github.dewfallapp.core.data.database.ApplicationScope
 import io.github.dewfallapp.core.data.download.AppDownloadQueue
 import io.github.dewfallapp.core.data.subscriptions.CheckOutcome
 import io.github.dewfallapp.core.data.subscriptions.UploadsChecker
+import io.github.dewfallapp.core.data.subtitles.SubtitleSaves
 import io.github.dewfallapp.core.logging.LogField
 import io.github.dewfallapp.core.logging.Logger
 import io.github.dewfallapp.core.model.CleanupRun
@@ -149,11 +150,14 @@ internal interface AppDownloads {
 
     /** Runs the app's own downloads, as [DownloadRunner.runForApp] does. */
     suspend fun run(): AppRunOutcome
+
+    /** Tries the waiting subtitle saves again, as [SubtitleSaves.retryWaiting] does. */
+    suspend fun retrySubtitles()
 }
 
 /**
- * [AppDownloads] over the queue and the runner. Each run gets a new progress notice, so a swipe in
- * one run never hides the next run's notification.
+ * [AppDownloads] over the queue, the runner and the subtitle saves. Each run gets a new progress
+ * notice, so a swipe in one run never hides the next run's notification.
  */
 internal class QueueAppDownloads
 @Inject
@@ -161,10 +165,13 @@ constructor(
     private val queue: AppDownloadQueue,
     private val runner: DownloadRunner,
     private val progress: OvernightProgressFactory,
+    private val subtitles: SubtitleSaves,
 ) : AppDownloads {
     override suspend fun queue(): Int = queue.queueForApp()
 
     override suspend fun run(): AppRunOutcome = runner.runForApp(progress.create())
+
+    override suspend fun retrySubtitles() = subtitles.retryWaiting()
 }
 
 /**
@@ -424,13 +431,15 @@ internal class OvernightWorker(
  * marks it. Then it runs the check, unless the work's own check already finished in this period,
  * queues the inbox's videos that never had a download, only after a check that ran and ended,
  * deletes the downloads that cleanup says are due, counting from [runStart] or the night's first
- * run, and runs the app's own downloads. Then [nextTry] decides whether the work tries again soon;
- * a cleanup that fails asks for no try, and so does a run whose [end] went to the #288 relaunch,
- * which already set the next run. Every end is a success, so WorkManager's own backoff never
- * counts, and a try moves the next run instead. A cancel, when WorkManager stops the worker, is
- * thrown on and asks for no try, so WorkManager runs the work again once its constraints hold, and
- * that run goes on where this one stopped. Nothing else escapes it. See the background-sync and
- * cleanup specs and ADR 0012's note for #61.
+ * run, runs the app's own downloads, and tries the waiting subtitle saves again, unless YouTube
+ * blocked the downloads or [end] went to the relaunch; that step counts toward no try, and its
+ * failure is only logged. Then [nextTry] decides whether the work tries again soon; a cleanup that
+ * fails asks for no try, and so does a run whose [end] went to the #288 relaunch, which already set
+ * the next run. Every end is a success, so WorkManager's own backoff never counts, and a try moves
+ * the next run instead. A cancel, when WorkManager stops the worker, is thrown on and asks for no
+ * try, so WorkManager runs the work again once its constraints hold, and that run goes on where
+ * this one stopped. Nothing else escapes it. See the background-sync and cleanup specs and ADR
+ * 0012's note for #61.
  */
 internal suspend fun overnightRun(
     checker: UploadsChecker,
@@ -453,6 +462,9 @@ internal suspend fun overnightRun(
     val outcome = runDownloads(downloads, log)
     // A stop that came after the downloads ended is thrown on too, and asks for nothing.
     currentCoroutineContext().ensureActive()
+    // A YouTube block ends the night, and a run that the watch relaunches ends, so neither sends a
+    // subtitle save's requests.
+    if (outcome != AppRunOutcome.YOUTUBE && !end.relaunched()) retrySubtitles(downloads, log)
     settleTries(nextTry, check, outcome, end, log)
     return ListenableWorker.Result.success()
 }

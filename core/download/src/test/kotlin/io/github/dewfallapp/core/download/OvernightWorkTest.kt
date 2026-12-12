@@ -33,7 +33,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
 
 /** A check that answers [runInBackground] with [answer], and never starts for the user. */
-private class AnsweringChecker(private val answer: suspend () -> CheckOutcome) : UploadsChecker {
+internal class AnsweringChecker(private val answer: suspend () -> CheckOutcome) : UploadsChecker {
     override val state = MutableStateFlow(UploadsCheck())
 
     override fun start() = error("Not used by the overnight work")
@@ -41,7 +41,7 @@ private class AnsweringChecker(private val answer: suspend () -> CheckOutcome) :
     override suspend fun runInBackground(): CheckOutcome = answer()
 }
 
-private class Lines {
+internal class Lines {
     val lines = mutableListOf<String>()
     val logger = Logger(LogWriter { _, _, text -> lines += text }, LogLevel.DEBUG)
 }
@@ -601,6 +601,7 @@ class OvernightWorkTest {
         assertFailsWith<CancellationException> { run.await() }
         assertEquals(emptyList(), schedule.waits)
         assertEquals(0, tries.writes)
+        assertEquals(0, downloads.retries)
     }
 
     @Test
@@ -888,13 +889,13 @@ class OvernightCleanupTest {
 }
 
 /** When the runs start. */
-private val START = Instant.parse("2026-12-07T23:00:00Z")
+internal val START = Instant.parse("2026-12-07T23:00:00Z")
 
 /**
  * Cleanup that records its calls in [events], which the other fakes can share, answers [startNight]
  * with [night], and throws [startError] or [runError] when given.
  */
-private class NoCleanup(
+internal class NoCleanup(
     val events: MutableList<String> = mutableListOf(),
     private val night: CleanupRun.Overnight? = CleanupRun.Overnight(START, night = true),
     private val startError: Throwable? = null,
@@ -919,7 +920,7 @@ private class NoCleanup(
 }
 
 /** The app's downloads, which record their calls and answer as told. */
-private class FakeAppDownloads(
+internal class FakeAppDownloads(
     /** Where the calls are also recorded, to compare their order with other fakes'. */
     private val events: MutableList<String>? = null,
     private val queued: Int = 0,
@@ -927,8 +928,12 @@ private class FakeAppDownloads(
     private val queueError: Throwable? = null,
     private val runError: Throwable? = null,
     private val onRun: suspend () -> Unit = {},
+    private val onRetry: suspend () -> Unit = {},
 ) : AppDownloads {
     val calls = mutableListOf<String>()
+
+    /** How often the waiting subtitle saves were tried, apart from [calls]. */
+    var retries = 0
 
     override suspend fun queue(): Int {
         calls += "queue"
@@ -944,10 +949,15 @@ private class FakeAppDownloads(
         runError?.let { throw it }
         return outcome
     }
+
+    override suspend fun retrySubtitles() {
+        retries++
+        onRetry()
+    }
 }
 
 /** A check time in memory, which says [recent] and counts its marks. */
-private class FakeCheckEnded(
+internal class FakeCheckEnded(
     private val recent: Boolean = false,
     private val remembers: Boolean = false,
 ) : CheckEnded {
@@ -961,7 +971,7 @@ private class FakeCheckEnded(
 }
 
 /** The tries in a row in memory, which can fail to read or write. */
-private class FakeTries(
+internal class FakeTries(
     var count: Int = 0,
     private val readFails: Boolean = false,
     private val writeFails: Boolean = false,
@@ -979,7 +989,7 @@ private class FakeTries(
 }
 
 /** A try's schedule that records each wait and answers [sets]. */
-private class FakeSchedule(private val sets: Boolean = true) : TrySchedule {
+internal class FakeSchedule(private val sets: Boolean = true) : TrySchedule {
     val waits = mutableListOf<Duration>()
 
     override suspend fun set(wait: Duration): Boolean {
@@ -988,4 +998,4 @@ private class FakeSchedule(private val sets: Boolean = true) : TrySchedule {
     }
 }
 
-private fun nextTry() = NextTry(FakeTries(), FakeSchedule())
+internal fun nextTry() = NextTry(FakeTries(), FakeSchedule())

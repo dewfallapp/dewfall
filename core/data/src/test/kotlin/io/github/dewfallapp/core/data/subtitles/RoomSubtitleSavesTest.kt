@@ -26,6 +26,7 @@ import io.github.dewfallapp.core.youtube.SubtitlesRemoteDataSource
 import java.util.Locale
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
@@ -73,7 +74,11 @@ private class FakeSubtitlesDao(
 
     override suspend fun lines(videoId: String) = savedLines[videoId].orEmpty()
 
-    override suspend fun waiting(maxTries: Int) = error("Not used")
+    override suspend fun waiting(maxTries: Int) =
+        rows.values
+            .filter { it.state == SubtitlesState.WAITING && it.tries < maxTries }
+            .sortedWith(compareBy(nullsFirst()) { row: VideoSubtitlesEntity -> row.triedAt })
+            .map { it.videoId }
 
     override suspend fun insertIfMissing(row: VideoSubtitlesEntity) {
         rows.putIfAbsent(row.videoId, row)
@@ -143,11 +148,13 @@ private class FakeRemote(
     private val tracks: MutableList<YouTubeResult<List<SubtitleTrack>>> = mutableListOf(),
     private val lines: MutableList<YouTubeResult<List<SubtitleLine>>> = mutableListOf(),
     private val gate: CompletableDeferred<Unit>? = null,
+    private val onTracks: () -> Unit = {},
 ) : SubtitlesRemoteDataSource {
     val calls = mutableListOf<String>()
 
     override suspend fun subtitleTracks(videoId: VideoId): YouTubeResult<List<SubtitleTrack>> {
         calls += "tracks"
+        onTracks()
         gate?.await()
         return tracks.removeAt(0)
     }
@@ -228,14 +235,17 @@ class RoomSubtitleSavesTest {
     ) =
         RoomSubtitleSaves(
             subtitlesDao = dao,
-            downloadDao = downloads,
-            videoDao = videos,
-            videoDetails = { id ->
-                detailsCalls += id
-                details
-            },
-            remote = remote,
-            phoneLanguages = { phone },
+            reader =
+                SubtitleReader(
+                    downloadDao = downloads,
+                    videoDao = videos,
+                    videoDetails = { id ->
+                        detailsCalls += id
+                        details
+                    },
+                    remote = remote,
+                    phoneLanguages = { phone },
+                ),
             clock = FixedClock(NOW),
             scope = scope,
             logger = logger,
@@ -621,4 +631,194 @@ class RoomSubtitleSavesTest {
             assertTrue(line.startsWith("Dewfall.Subtitles "), line)
         }
     }
+
+    @Test
+    fun `a finished download's record waits and sends nothing`() = runTest {
+        val dao = FakeSubtitlesDao()
+        dao.rows[OTHER] = waitingRow(OTHER).copy(state = SubtitlesState.NONE, tries = 3)
+        val remote = FakeRemote()
+        val saves = saves(dao, remote)
+
+        saves.recordDownload(VIDEO)
+        saves.recordDownload(VideoId(OTHER))
+
+        assertEquals(emptyList(), remote.calls)
+        assertEquals(SubtitlesState.WAITING, dao.rows.getValue(ID).state)
+        assertEquals(SubtitlesState.WAITING, dao.rows.getValue(OTHER).state)
+        assertEquals(0, dao.rows.getValue(OTHER).tries)
+    }
+
+    @Test
+    fun `a finished download saves before it returns`() = runTest {
+        val dao = FakeSubtitlesDao()
+        val saves = saves(dao, savingRemote(), videos = FakeVideoDao(inboxVideo()))
+
+        saves.afterDownload(VIDEO)
+
+        assertEquals(SubtitlesState.SAVED, dao.rows.getValue(ID).state)
+        assertEquals(2, dao.savedLines.getValue(ID).size)
+    }
+
+    @Test
+    fun `a finished download of a saved video sends nothing`() = runTest {
+        val dao = FakeSubtitlesDao()
+        dao.rows[ID] = waitingRow(ID).copy(state = SubtitlesState.SAVED)
+        val remote = FakeRemote()
+
+        saves(dao, remote).afterDownload(VIDEO)
+
+        assertEquals(emptyList(), remote.calls)
+    }
+
+    @Test
+    fun `a finished download starts a waiting save's count again`() = runTest {
+        val dao = FakeSubtitlesDao()
+        dao.rows[ID] = waitingRow(ID).copy(tries = SAVE_TRIES)
+        val remote = FakeRemote(tracks = mutableListOf(YouTubeResult.Failure(YouTubeError.NETWORK)))
+
+        saves(dao, remote, videos = FakeVideoDao(inboxVideo())).afterDownload(VIDEO)
+
+        assertEquals(1, dao.rows.getValue(ID).tries)
+    }
+
+    @Test
+    fun `a finished download whose save fails on the phone doesn't throw`() = runTest {
+        val wantFails = FakeSubtitlesDao(wantError = IllegalStateException("database"))
+        saves(wantFails).afterDownload(VIDEO)
+        assertTrue(logLines.any { "Subtitle save not recorded" in it })
+
+        val failedFails = FakeSubtitlesDao(failedError = IllegalStateException("database"))
+        val remote = FakeRemote(tracks = mutableListOf(YouTubeResult.Failure(YouTubeError.NETWORK)))
+        saves(failedFails, remote, videos = FakeVideoDao(inboxVideo())).afterDownload(VIDEO)
+        assertTrue(logLines.any { it.substringAfter(' ').startsWith("Subtitle save failed\n") })
+    }
+
+    @Test
+    fun `the overnight retry tries the waiting saves, the one tried longest ago first`() = runTest {
+        val dao = FakeSubtitlesDao()
+        dao.rows[OTHER] = waitingRow(OTHER).copy(tries = 2, triedAt = EARLIER)
+        dao.rows[ID] = waitingRow(ID).copy(tries = 1, triedAt = NOW)
+        dao.rows[NEW] = waitingRow(NEW)
+        val remote =
+            FakeRemote(
+                tracks =
+                    mutableListOf(
+                        YouTubeResult.Success(emptyList()),
+                        YouTubeResult.Failure(YouTubeError.PRIVATE),
+                        YouTubeResult.Success(listOf(track("en"))),
+                    ),
+                lines = mutableListOf(YouTubeResult.Success(LINES)),
+            )
+
+        saves(dao, remote).retryWaiting()
+
+        // A save never tried comes first, then the one tried longest ago. A failure about one
+        // video doesn't stop the others.
+        assertEquals(SubtitlesState.NONE, dao.rows.getValue(NEW).state)
+        assertEquals(SubtitlesState.UNAVAILABLE, dao.rows.getValue(OTHER).state)
+        assertEquals(SubtitlesState.SAVED, dao.rows.getValue(ID).state)
+        assertTrue(logLines.any { "Waiting subtitle saves tried tried=3 waiting=3" in it })
+    }
+
+    @Test
+    fun `the overnight retry stops when nothing from YouTube loads`() = runTest {
+        val dao = FakeSubtitlesDao()
+        dao.rows[NEW] = waitingRow(NEW)
+        dao.rows[ID] = waitingRow(ID).copy(tries = 1, triedAt = NOW)
+        val remote = FakeRemote(tracks = mutableListOf(YouTubeResult.Failure(YouTubeError.BLOCKED)))
+
+        saves(dao, remote).retryWaiting()
+
+        assertEquals(listOf("tracks"), remote.calls)
+        assertEquals(1, dao.rows.getValue(NEW).tries)
+        assertEquals(1, dao.rows.getValue(ID).tries)
+    }
+
+    @Test
+    fun `the overnight retry also stops at NETWORK from the details and BROKEN from the tracks`() =
+        runTest {
+            val fromDetails = FakeSubtitlesDao()
+            fromDetails.rows[NEW] = waitingRow(NEW)
+            fromDetails.rows[ID] = waitingRow(ID).copy(tries = 1, triedAt = NOW)
+            val detailsRemote = FakeRemote()
+            val fromTracks = FakeSubtitlesDao()
+            fromTracks.rows[NEW] = waitingRow(NEW)
+            fromTracks.rows[ID] = waitingRow(ID).copy(tries = 1, triedAt = NOW)
+            val tracksRemote =
+                FakeRemote(tracks = mutableListOf(YouTubeResult.Failure(YouTubeError.BROKEN)))
+
+            saves(fromDetails, detailsRemote, details = YouTubeResult.Failure(YouTubeError.NETWORK))
+                .retryWaiting()
+            saves(fromTracks, tracksRemote).retryWaiting()
+
+            // The first try fails at the details, so no track list is asked for, and the second
+            // save isn't tried.
+            assertEquals(emptyList(), detailsRemote.calls)
+            assertEquals(1, fromDetails.rows.getValue(NEW).tries)
+            assertEquals(1, fromDetails.rows.getValue(ID).tries)
+            assertEquals(listOf("tracks"), tracksRemote.calls)
+            assertEquals(1, fromTracks.rows.getValue(NEW).tries)
+            assertEquals(1, fromTracks.rows.getValue(ID).tries)
+        }
+
+    @Test
+    fun `the overnight retry skips a save that an earlier try ended or used up`() = runTest {
+        val dao = FakeSubtitlesDao()
+        dao.rows[NEW] = waitingRow(NEW)
+        dao.rows[OTHER] = waitingRow(OTHER).copy(tries = 1, triedAt = EARLIER)
+        dao.rows[ID] = waitingRow(ID).copy(tries = 1, triedAt = NOW)
+        // While the first save's try runs, other tries end the second save and use up the third,
+        // as a watch save that held the lock when the overnight work read the list would.
+        val remote =
+            FakeRemote(
+                tracks = mutableListOf(YouTubeResult.Success(emptyList())),
+                onTracks = {
+                    dao.rows[OTHER] = dao.rows.getValue(OTHER).copy(state = SubtitlesState.NONE)
+                    dao.rows[ID] = dao.rows.getValue(ID).copy(tries = SAVE_TRIES)
+                },
+            )
+
+        saves(dao, remote).retryWaiting()
+
+        assertEquals(listOf("tracks"), remote.calls)
+        assertEquals(SubtitlesState.NONE, dao.rows.getValue(NEW).state)
+        assertEquals(SubtitlesState.NONE, dao.rows.getValue(OTHER).state)
+        assertEquals(1, dao.rows.getValue(OTHER).tries)
+        assertEquals(SubtitlesState.WAITING, dao.rows.getValue(ID).state)
+        assertEquals(SAVE_TRIES, dao.rows.getValue(ID).tries)
+        assertTrue(logLines.any { "Waiting subtitle saves tried tried=1 waiting=3" in it })
+    }
+
+    @Test
+    fun `the overnight retry leaves a save that had its 6 tries`() = runTest {
+        val dao = FakeSubtitlesDao()
+        dao.rows[ID] = waitingRow(ID).copy(tries = SAVE_TRIES, triedAt = EARLIER)
+        val remote = FakeRemote()
+
+        saves(dao, remote).retryWaiting()
+
+        assertEquals(emptyList(), remote.calls)
+        assertEquals(SAVE_TRIES, dao.rows.getValue(ID).tries)
+    }
+
+    @Test
+    fun `the overnight retry throws when the database fails`() = runTest {
+        val dao = FakeSubtitlesDao(failedError = IllegalStateException("database"))
+        dao.rows[ID] = waitingRow(ID)
+        val remote = FakeRemote(tracks = mutableListOf(YouTubeResult.Failure(YouTubeError.NETWORK)))
+
+        assertFailsWith<IllegalStateException> { saves(dao, remote).retryWaiting() }
+    }
 }
+
+private const val OTHER = "aaaaaaaaaaa"
+private const val NEW = "bbbbbbbbbbb"
+
+/** A save that waits for its first try. */
+private fun waitingRow(videoId: String) =
+    VideoSubtitlesEntity(
+        videoId = videoId,
+        state = SubtitlesState.WAITING,
+        tries = 0,
+        triedAt = null,
+    )

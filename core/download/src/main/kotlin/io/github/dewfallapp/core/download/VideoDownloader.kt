@@ -10,6 +10,7 @@ import io.github.dewfallapp.core.data.download.QueuedDownload
 import io.github.dewfallapp.core.data.download.SpaceBudget
 import io.github.dewfallapp.core.data.media.ProgressiveMediaCalls
 import io.github.dewfallapp.core.data.playback.StreamLinksRepository
+import io.github.dewfallapp.core.data.subtitles.SubtitleSaves
 import io.github.dewfallapp.core.logging.LogField
 import io.github.dewfallapp.core.logging.Logger
 import io.github.dewfallapp.core.model.DownloadFailure
@@ -25,6 +26,8 @@ import javax.inject.Provider
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import okhttp3.Call
 
 /** The first HTTP status of a server error. */
@@ -47,10 +50,10 @@ internal data class PlannedFile(
  * Downloads one video that the runner claimed: it fetches the links, chooses the formats or keeps
  * the chosen ones, writes each file with [FormatWriter] through the YouTube layer's media requests,
  * fetches new links when one expires, handles every failure of the architecture's table through
- * [DownloadOutcomes], and saves the thumbnail with [ThumbnailSaver] before the download finishes.
- * For a download the app started by itself, it stops before a file or a range that could take the
- * space past the storage limit, through [DownloadSpace]. See
- * docs/architecture.md#downloads-and-cleanup.
+ * [DownloadOutcomes], saves the thumbnail with [ThumbnailSaver] before the download finishes, and
+ * saves the video's subtitles with [SubtitleSaves] after, in the same attempt. For a download the
+ * app started by itself, it stops before a file or a range that could take the space past the
+ * storage limit, through [DownloadSpace]. See docs/architecture.md#downloads-and-cleanup.
  */
 internal class VideoDownloader
 @Inject
@@ -65,6 +68,7 @@ constructor(
     private val outcomes: DownloadOutcomes,
     private val thumbnails: ThumbnailSaver,
     private val space: DownloadSpace,
+    private val subtitles: SubtitleSaves,
     logger: Logger,
     private val time: TimeSource,
 ) {
@@ -252,9 +256,10 @@ constructor(
 
     /**
      * Saves the thumbnail, then marks the download done with its media files' bytes only, because
-     * RoomPlayableDownloads checks that those files add up to the recorded bytes. A thumbnail that
-     * can't be saved doesn't hold the download back.
+     * RoomPlayableDownloads checks that those files add up to the recorded bytes, then saves the
+     * video's subtitles. A thumbnail or subtitles that can't be saved don't hold the download back.
      */
+    @Suppress("TooGenericExceptionCaught")
     private suspend fun finish(
         item: QueuedDownload,
         plan: List<PlannedFile>,
@@ -262,9 +267,29 @@ constructor(
     ): Step {
         thumbnails.save(item)
         val bytes = files.bytesOnDisk(item.folder, plan)
-        queue.finish(item.videoId, bytes)
+        // A stop that comes while the row turns DOWNLOADED must still leave the subtitle save
+        // recorded, so the overnight work tries it. A download that a pause or a removal took
+        // before this write isn't finished, so it asks for no save.
+        val finished =
+            withContext(NonCancellable) {
+                queue.finish(item.videoId, bytes).also {
+                    if (it) subtitles.recordDownload(item.videoId)
+                }
+            }
         report.progress(DownloadProgress(bytes, bytes))
         log.info("Download finished")
+        // The download is done, so a stop or a removal from here on only stops the save, which
+        // then waits for the overnight work. Anything else it throws must not reach `attempt`,
+        // which would put a finished download back in the queue.
+        if (finished) {
+            try {
+                subtitles.afterDownload(item.videoId)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                log.warn("Subtitle save failed", error = e)
+            }
+        }
         return Step.NEXT
     }
 
