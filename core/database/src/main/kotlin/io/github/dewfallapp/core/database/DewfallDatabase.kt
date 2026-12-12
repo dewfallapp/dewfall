@@ -24,6 +24,8 @@ const val DATABASE_NAME = "dewfall.db"
             KeptVideoEntity::class,
             DownloadHistoryEntity::class,
             SpaceWaitEntity::class,
+            VideoSubtitlesEntity::class,
+            SubtitleLineEntity::class,
         ],
     version = 1,
     exportSchema = true,
@@ -49,6 +51,8 @@ abstract class DewfallDatabase : RoomDatabase() {
     abstract fun cleanupDao(): CleanupDao
 
     abstract fun userDataDao(): UserDataDao
+
+    abstract fun subtitlesDao(): SubtitlesDao
 }
 
 /**
