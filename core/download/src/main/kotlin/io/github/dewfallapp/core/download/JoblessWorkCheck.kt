@@ -36,6 +36,15 @@ internal val JOB_WATCH_FOR: Duration = 60.seconds
  */
 internal const val JOB_MISSES = 2
 
+/**
+ * Watches a run of the tapped download's work for the JobScheduler job behind it, as
+ * [JoblessWorkCheck] does. DownloadWorker takes it, so its tests can see what it watches.
+ */
+internal fun interface WorkJobWatch {
+    /** Watches the run of work [workId], until its watch ends or it is cancelled. */
+    suspend fun watch(workId: UUID)
+}
+
 /** Whether JobScheduler holds a job, scheduled or running, for a WorkManager work. */
 internal fun interface WorkJobs {
     fun hasJob(workId: UUID): Boolean
@@ -109,7 +118,7 @@ constructor(
     private val jobs: WorkJobs,
     private val scheduler: QueueScheduler,
     logger: Logger,
-) {
+) : WorkJobWatch {
     private val log = logger.withTag("Downloads")
 
     /** Whether the watch has tried to schedule the work again in this process. */
@@ -127,7 +136,10 @@ constructor(
      * no other run holds the run lock and the stop check reads one exit record, so the run is
      * RUNNING within moments, long before the window ends.
      */
-    suspend fun watch(workId: UUID, sdk: Int = Build.VERSION.SDK_INT) {
+    override suspend fun watch(workId: UUID) = watch(workId, Build.VERSION.SDK_INT)
+
+    /** [watch] on Android [sdk], which the tests set. */
+    suspend fun watch(workId: UUID, sdk: Int) {
         if (!watchesJobs(sdk)) return
         var checksLeft = (JOB_WATCH_FOR / JOB_CHECK_EVERY).toInt()
         var misses = 0

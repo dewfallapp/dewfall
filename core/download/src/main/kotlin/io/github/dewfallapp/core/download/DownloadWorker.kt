@@ -30,9 +30,9 @@ import kotlinx.coroutines.launch
 internal class DownloadWorker(
     context: Context,
     params: WorkerParameters,
-    private val runner: DownloadRunner,
+    private val runner: QueueRun,
     private val notifications: DownloadNotifications,
-    private val jobCheck: JoblessWorkCheck,
+    private val jobCheck: WorkJobWatch,
     logger: Logger,
     private val inForeground: () -> Boolean = ::processInForeground,
 ) : CoroutineWorker(context, params) {
@@ -53,7 +53,8 @@ internal class DownloadWorker(
                 var shown: Int? = -1
                 val outcome = coroutineScope {
                     // The watch lives only as long as the run: JoblessWorkCheckTest covers what
-                    // it does, and that its cancel ends its checks.
+                    // it does, and that its cancel ends its checks, and DownloadWorkerTest that it
+                    // watches this work and is cancelled when the run ends.
                     val watch = launch { jobCheck.watch(id) }
                     try {
                         runner.run(
