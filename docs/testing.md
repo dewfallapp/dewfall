@@ -1116,6 +1116,29 @@ No JVM test reaches JobScheduler, so these checks run on emulators: on Android 1
 - **Logs.** No channel ID, name, video ID or title, in Dewfall's lines or WorkManager's.
 - **Afterwards.** `dumpsys battery reset`, Wi-Fi on, the clock back to automatic, `adb unroot`, and the app uninstalled.
 
+## Checking saved subtitles by hand
+
+RoomSubtitleSavesTest, PickTrackTest, SavedSubtitlesRunTest and OvernightSubtitleStepTest cover the saves on the JVM, with fakes of the YouTube layer. These checks use the real layer, so they show that YouTube still answers with tracks and lines the app can read. A change to the saves, the track order, the subtitle calls of the YouTube layer or the overnight step gets them, on emulators of Android 10 and of the newest Android, one at a time, with the emulator's serial in `-s` and ANDROID_SERIAL. Boot an Android 17 emulator with `-feature -HardwareDecoder`, as [Checking the player by hand](#checking-the-player-by-hand) says, or videos won't decode. Uninstall any earlier debug build first, and use public test videos, such as "Me at the zoo", which has written English and German tracks.
+
+- **Reading the rows.** Pull the database into a folder outside the repository, with its `-wal` file: `adb exec-out run-as io.github.dewfallapp cat databases/dewfall.db > dewfall.db`, and the same for `dewfall.db-wal` and `dewfall.db-shm`. Read `video_subtitles` with sqlite3: its state, tries and whether the details are there, and count each video's rows in `subtitle_lines`. Delete the files when you're done, and quote only counts and states.
+- **A watch mark.** Play a video past 90 percent, or tap "Mark as watched". The log shows "Subtitles saved lines=" with a count and "Subtitle save tried outcome=SAVED", and the row is SAVED with the video's details.
+- **Offline.** Turn on airplane mode with `adb shell cmd connectivity airplane-mode enable`, and mark another video watched. The log shows "outcome=YOUTUBE_FAILED", and the row is WAITING with 1 try and no lines.
+- **A tapped download.** Turn airplane mode off and tap Download on a video whose subtitles aren't saved. Once it finishes, the log shows "Download finished", then "Subtitles saved", and the row is SAVED.
+- **The overnight retry.** With the offline mark's save still waiting, set the emulator charging on validated Wi-Fi, with `dumpsys battery set status 2` too on Android 10, and force the overnight job, as [Checking the overnight downloads by hand](#checking-the-overnight-downloads-by-hand) says. After "App downloads ended", the log shows "Waiting subtitle saves tried" with the counts, and the row is SAVED.
+- **Removing the download.** Remove the tapped download on the Downloads screen. Its `video_subtitles` row and lines stay.
+- **Logs.** No video ID, title, channel, line text, track language or link in Dewfall's lines.
+- **Afterwards.** Airplane mode off, `dumpsys battery reset`, the clock back to automatic if you moved it, the app uninstalled, and the pulled files deleted.
+
+On December 13, 2026, #70's checks passed on the Dewfall_Pixel_4_API_29_GA and Dewfall_Pixel_6_API_37 emulators, the second with `-feature -HardwareDecoder`.
+- Watch marks saved the 6 and 76 lines of two public videos, and an offline mark left its save WAITING with 1 try.
+- On Android 17, a video unmarked and played to its end saved the subtitles of a save that had been waiting.
+- A tapped download logged "Download finished", then "Subtitles saved lines=6", before its run ended.
+- A forced overnight run, with the clock an hour ahead, logged "App downloads ended outcome=DONE", then saved the offline mark's 76 lines, with "Waiting subtitle saves tried tried=1 waiting=1".
+- After the download was removed, both rows stayed SAVED with their lines.
+- The emulators already reported charging.
+- On Android 10, `adb root` broke the android CLI's `layout` command until the next boot, so `uiautomator dump` read the screen instead.
+- The logs held no video ID, title or link.
+
 ## Checking onboarding by hand
 
 Onboarding's reducer, ViewModel, repository and screenshot tests cover its rules and its look, and OnboardingTest covers Skip and Finish on an emulator. A change to onboarding, its steps or the settings store gets these checks too, on emulators with Android 10 (API 29), 12L (API 32) and the newest Android, with a fresh install, so onboarding hasn't ended:
