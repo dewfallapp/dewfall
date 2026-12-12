@@ -74,9 +74,11 @@ constructor(
     /**
      * Ends the wait for space after a higher limit, which may make room, when the wait's downloads
      * met a lower one or none they could read. Unlike the write above, which can fail only with
-     * IOException, this catches anything but cancellation, because a database error must not escape
-     * [set], which throws nothing. A wait it couldn't end no longer holds under the new limit, so
-     * SpaceWaitNotice ends it later, with no second raise.
+     * IOException, this catches any Exception but cancellation, because a database error must not
+     * escape [set], which throws nothing but its caller's cancellation. When this fails, a wait
+     * whose downloads met a limit they could read no longer holds under the new limit, so
+     * SpaceWaitNotice ends it later, with no second raise. A wait whose downloads met no limit they
+     * could read goes on until the downloads spec's other events end it.
      */
     @Suppress("TooGenericExceptionCaught")
     private suspend fun endSpaceWait(limit: StorageLimit) {

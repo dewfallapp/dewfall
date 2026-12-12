@@ -5,7 +5,8 @@
     symbols/android/keep/materialsymbolsrounded/keep_24px.xml in
     github.com/google/material-design-icons at commit 10ecc14790, under the Apache License 2.0,
     whose text is in docs/design/claude-design/design-system/licenses/MaterialSymbols-Apache-2.0.txt.
-    The video screen's "Keep" chip shows it while unselected, and the "Kept" badge shows it next to its word. Screens tint it with a MaterialTheme color role.
+    The video screen's "Keep" chip shows it while unselected, and the "Kept" badge shows it next
+    to its word. Screens tint it with a MaterialTheme color role.
 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"

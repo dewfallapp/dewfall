@@ -47,9 +47,9 @@ private const val REMOVE_TASK = "remove task"
  * description is "only intended to be human-readable and the system provides no guarantees that the
  * format is stable across devices or Android releases" (ApplicationExitInfo.getDescription), so the
  * check reads it only on these released versions, an exit that doesn't match exactly pauses as
- * before, and [pausesAfterExit] goes on only when the exit also wasn't in the foreground. On
- * Android 14 and later, the backup marker decides. The description is never logged. See ADR 0010's
- * note for #281.
+ * before, and [pausesAfterExit] lets the download go on only when the exit also wasn't in the
+ * foreground. On Android 14 and later, the backup marker decides. The description is never logged.
+ * See ADR 0010's note for #281.
  */
 internal fun isSwipe(sdk: Int, description: String?): Boolean =
     sdk in Build.VERSION_CODES.R..Build.VERSION_CODES.TIRAMISU && description == REMOVE_TASK

@@ -20,7 +20,7 @@ The notice remembers, in memory, `shown`: the wait's ID and the SpaceWait it las
 
 ### Whether it still shows
 
-`shows()` reads `getActiveNotifications()` for ID 2002 (API 23, below the app's minSdk 29). As in #62, a read within one second of the notice's own post counts as showing, because the post may not be on the list yet. A read that throws counts as not showing here, unlike #62's notice: the spec says a swiped "Downloads paused" SHALL NOT show again during the wait, and updating after a failed read could bring a swiped one back. The cost: after such a read the notification can keep a stale count until the wait's next change, which reads again. The failure is logged as "Wait for space notification not changed".
+`shows()` reads `getActiveNotifications()` for ID 2002 (API 23, below the app's minSdk 29). As in #62, a read within one second of the notice's post for a new wait counts as showing, because the post may not be on the list yet. An update starts no such second, since it replaces a notification that Android already lists. A read that throws counts as not showing here, unlike #62's notice: the spec says a swiped "Downloads paused" SHALL NOT show again during the wait, and updating after a failed read could bring a swiped one back. The cost: after such a read the notification can keep a stale count until the wait's next change, which reads again. The failure is logged as "Wait for space notification not changed".
 
 ### Keeping its place
 

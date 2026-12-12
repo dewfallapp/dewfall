@@ -2,7 +2,7 @@
 
 ## Why
 
-Phase 6's goal is "Download a video and watch it without internet" ([roadmap](../../../docs/roadmap.md#phase-6-manual-downloads)). Today every video streams, and nothing can keep a copy on the phone. [#54](https://github.com/dewfallapp/dewfall/issues/54) adds the Download button on the video screen and in the inbox. It is the phase's first task, so it also lays the download code that #55 (the Downloads screen), #56 (play from the downloaded file), #57 (the storage indicator), #58 (the offline emulator test) and Phase 7's overnight job build on. The roadmap asks that this code never depend on a screen being open, because Phase 7 runs it from a background job.
+Phase 6's goal is "Download a video and watch it without internet" ([roadmap](../../../../docs/roadmap.md#phase-6-manual-downloads)). Today every video streams, and nothing can keep a copy on the phone. [#54](https://github.com/dewfallapp/dewfall/issues/54) adds the Download button on the video screen and in the inbox. It is the phase's first task, so it also lays the download code that #55 (the Downloads screen), #56 (play from the downloaded file), #57 (the storage indicator), #58 (the offline emulator test) and Phase 7's overnight job build on. The roadmap asks that this code never depend on a screen being open, because Phase 7 runs it from a background job.
 
 ## What Changes
 

@@ -100,7 +100,7 @@ Importing SHALL add what the file holds to the phone's data and SHALL remove not
 - **THEN** after the import Settings shows 50 GB
 
 ### Requirement: A higher limit from a file ends the wait for space
-When the file's storage limit is higher than the phone's, the import SHALL end the wait for space when the file's limit is also above the highest one that the app's downloads met during the wait, or when none of them could read the limit, as a higher limit chosen in Settings does. When the write that ends a wait whose downloads met a limit they could read fails, the app SHALL try again to record the end, as the downloads spec says; a wait whose downloads met no limit they could read SHALL end by the downloads spec's other events then. A lower or equal limit, or one that isn't above the highest limit that the app's downloads met, SHALL leave the wait as it is.
+When the file's storage limit is higher than the phone's, the import SHALL end the wait for space when the file's limit is also above the highest one that the app's downloads met during the wait, or when none of them could read the limit, as a higher limit chosen in Settings does. A lower or equal limit, or one that isn't above the highest limit that the app's downloads met, SHALL leave the wait as it is.
 
 #### Scenario: A higher limit ends the wait for space
 - **WHEN** the app's downloads wait for space at a 10 GB limit and the user imports a file whose limit is 20 GB
@@ -113,6 +113,17 @@ When the file's storage limit is higher than the phone's, the import SHALL end t
 #### Scenario: A higher limit not above the one the downloads met
 - **WHEN** the app's downloads wait for space after they met a 20 GB limit, the user lowered it to 5 GB, and the user imports a file whose limit is 10 GB
 - **THEN** the wait goes on as it was
+
+### Requirement: A failed end of the wait after an import
+When the write that ends a wait whose downloads met a limit they could read fails, the app SHALL try again to record the end, as the downloads spec says; a wait whose downloads met no limit they could read SHALL end by the downloads spec's other events then.
+
+#### Scenario: The end's write fails after a limit was met
+- **WHEN** the app's downloads wait for space after they met a 10 GB limit, the user imports a file whose limit is 20 GB, and the write that ends the wait fails
+- **THEN** the app tries again to record the end, as the downloads spec says
+
+#### Scenario: The end's write fails when no limit could be read
+- **WHEN** the app's downloads wait for space and none of them could read the limit, the user imports a file whose limit is higher than the phone's, and the write that ends the wait fails
+- **THEN** the wait ends by the downloads spec's other events
 
 ### Requirement: The import merges what both hold
 For a video with a watch state on the phone and in the file, the import SHALL keep the one whose last change is later, and the phone's on a tie. For a video kept on both, it SHALL keep the earlier time of keeping. The list of videos that had a download SHALL gain the file's.
@@ -153,7 +164,7 @@ After an import, the app SHALL treat the imported subscriptions, watch states, K
 - **THEN** the app doesn't download it by itself
 
 ### Requirement: A file that can't be read changes nothing
-When the picked file can't be opened or read, is larger than 32 MiB, is of a version the app reads and has a list of more than 500,000 entries, nests arrays or objects more than 16 deep, isn't a Dewfall export, or holds anything the app can't use, such as an ID that isn't a channel's or a video's, the app SHALL change nothing and the screen SHALL say "Couldn't read this file. Pick a file that Dewfall exported.". The size and depth limits come before the version is read, so a file of a newer version larger than 32 MiB or nested more than 16 deep gets this message too. A file of a newer version within those limits gets the newer-version message, whatever its lists hold.
+When the picked file can't be opened or read, is larger than 32 MiB, is of a version the app reads and has a list of more than 500,000 entries, nests arrays or objects more than 16 deep, isn't a Dewfall export, or holds anything the app can't use, such as an ID that isn't a channel's or a video's, the app SHALL change nothing and the screen SHALL say "Couldn't read this file. Pick a file that Dewfall exported."
 
 #### Scenario: Another app's file
 - **WHEN** the user picks a photo or another app's JSON file
@@ -170,6 +181,21 @@ When the picked file can't be opened or read, is larger than 32 MiB, is of a ver
 #### Scenario: A file nested too deep
 - **WHEN** the user picks a file that nests arrays or objects more than 16 deep, such as one of millions of `[`
 - **THEN** nothing changes, and the screen says "Couldn't read this file. Pick a file that Dewfall exported."
+
+### Requirement: The size and depth limits come before the version
+The app SHALL check a picked file's size and depth limits before it reads the file's version, so a file of a newer version larger than 32 MiB or nested more than 16 deep gets "Couldn't read this file. Pick a file that Dewfall exported." too. A file of a newer version within those limits SHALL get the newer-version message, whatever its lists hold.
+
+#### Scenario: A newer version's file that is too large
+- **WHEN** the user picks a Dewfall export of a newer version that is larger than 32 MiB
+- **THEN** nothing changes, and the screen says "Couldn't read this file. Pick a file that Dewfall exported."
+
+#### Scenario: A newer version's file nested too deep
+- **WHEN** the user picks a Dewfall export of a newer version that nests arrays or objects more than 16 deep
+- **THEN** nothing changes, and the screen says "Couldn't read this file. Pick a file that Dewfall exported."
+
+#### Scenario: A newer version's file with a long list
+- **WHEN** the user picks a Dewfall export of a newer version, within 32 MiB and 16 levels of nesting, with a list of more than 500,000 entries
+- **THEN** nothing changes, and the screen says "This file is from a newer version of Dewfall. Update Dewfall to import it."
 
 ### Requirement: A failed write is told
 When the export file can't be written, the screen SHALL say "Couldn't save the file. Try again.", and the phone's data SHALL stay as it was. When the import can't save the file's settings or data, the screen SHALL say "Couldn't import everything. Try again.". The import SHALL save the settings before the data, the database SHALL take all of the file's rows or none, and importing the same file again SHALL be safe.

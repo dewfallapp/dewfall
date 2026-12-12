@@ -2,7 +2,7 @@
 
 ## Context
 
-See proposal.md for why. What this change builds on, from [#42](https://github.com/dewfallapp/dewfall/issues/42) and docs/architecture.md's [The player](../../../docs/architecture.md#the-player):
+See proposal.md for why. What this change builds on, from [#42](https://github.com/dewfallapp/dewfall/issues/42) and docs/architecture.md's [The player](../../../../docs/architecture.md#the-player):
 
 - PlaybackService, a MediaSessionService with one ExoPlayer, posts no notification: `onUpdateNotificationAsync` returns an immediate future without calling super, so it never runs in the foreground.
 - Its manifest entry is unexported and has no intent filter. The manifest removes media3-session's BluetoothValidationActivity.
@@ -176,7 +176,7 @@ The foreground service starts while the app is visible, or from a notification o
 
 ### How the tests run
 
-The new decisions are pure functions of plain inputs, as [How the playback tests run](../../../docs/architecture.md#how-the-playback-tests-run) asks, because Media3's commands and metadata touch Android code on the stub android.jar:
+The new decisions are pure functions of plain inputs, as [How the playback tests run](../../../../docs/architecture.md#how-the-playback-tests-run) asks, because Media3's commands and metadata touch Android code on the stub android.jar:
 
 - the controller kind from whether it is the media notification controller, whether its package is the app's own, and `isTrusted`, and the command constants each kind gets
 - the command constants SessionPlayer removes

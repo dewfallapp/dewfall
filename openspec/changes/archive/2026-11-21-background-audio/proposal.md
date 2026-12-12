@@ -2,7 +2,7 @@
 
 ## Why
 
-Phase 4 is done when "you can search for a video and watch it, and audio keeps playing with the screen off" ([roadmap](../../../docs/roadmap.md#phase-4-search-and-play)). Since [#42](https://github.com/dewfallapp/dewfall/issues/42), leaving the app or turning the screen off pauses the video, and the player shows no notification. This change adds issue [#43](https://github.com/dewfallapp/dewfall/issues/43): the sound plays on in the background, with a media notification that controls it. The mini and fullscreen players ([#44](https://github.com/dewfallapp/dewfall/issues/44)) build on the same service.
+Phase 4 is done when "you can search for a video and watch it, and audio keeps playing with the screen off" ([roadmap](../../../../docs/roadmap.md#phase-4-search-and-play)). Since [#42](https://github.com/dewfallapp/dewfall/issues/42), leaving the app or turning the screen off pauses the video, and the player shows no notification. This change adds issue [#43](https://github.com/dewfallapp/dewfall/issues/43): the sound plays on in the background, with a media notification that controls it. The mini and fullscreen players ([#44](https://github.com/dewfallapp/dewfall/issues/44)) build on the same service.
 
 ## What Changes
 

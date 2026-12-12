@@ -27,7 +27,8 @@ import kotlinx.coroutines.launch
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val parts = EntryPointAccessors.fromApplication(context, BootParts::class.java)
-        // goAsync keeps the process for the start, which reads the database and enqueues the work.
+        // goAsync keeps the process for the start, which reads the database and schedules a run or
+        // arms a backup.
         val pending = goAsync()
         parts.scope().launch {
             try {
