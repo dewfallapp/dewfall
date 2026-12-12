@@ -226,7 +226,7 @@ internal class AppRunReportTest : RunnerFixture() {
         shade.shown = false
         val factory =
             OvernightProgressFactory(shade, time, Logger(LogWriter { _, _, _ -> }, LogLevel.DEBUG))
-        val downloads = QueueAppDownloads(queue, runner(), factory)
+        val downloads = QueueAppDownloads(queue, runner(), factory, subtitles)
         appRow(FIRST, published = 2)
 
         assertEquals(AppRunOutcome.DONE, downloads.run())

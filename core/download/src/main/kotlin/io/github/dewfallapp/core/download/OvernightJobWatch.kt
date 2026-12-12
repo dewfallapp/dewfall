@@ -134,6 +134,9 @@ internal class RunEnd {
         if (settling) false else relaunch().also { relaunched = it }
     }
 
+    /** Whether the watch set a relaunch, so the run ends without its later steps. */
+    suspend fun relaunched(): Boolean = lock.withLock { relaunched }
+
     /** Whether the run may settle its try: not once the watch set a relaunch. */
     suspend fun settle(): Boolean = lock.withLock {
         if (!relaunched) settling = true

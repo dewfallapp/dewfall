@@ -15,4 +15,19 @@ interface SubtitleSaves {
      * and a save that fails waits for the overnight work.
      */
     suspend fun afterWatched(videoId: VideoId)
+
+    /**
+     * Saves the subtitles of the video with [videoId], whose download just finished, unless they
+     * are already saved, and returns once the try ends, so the download's job keeps the process
+     * alive while it runs. Never throws, except CancellationException, which leaves the save
+     * waiting: a failure is logged, and a save that fails waits for the overnight work.
+     */
+    suspend fun afterDownload(videoId: VideoId)
+
+    /**
+     * Tries each waiting save with fewer than 6 tries again, the one tried longest ago first, and
+     * stops at the first try that finds that nothing from YouTube loads. The overnight work calls
+     * it after its downloads. Throws when the database fails, so the caller logs it.
+     */
+    suspend fun retryWaiting()
 }

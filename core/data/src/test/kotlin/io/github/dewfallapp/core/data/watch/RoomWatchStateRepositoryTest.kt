@@ -70,6 +70,10 @@ private class FakeSubtitleSaves(val calls: MutableList<String>) : SubtitleSaves 
     override suspend fun afterWatched(videoId: VideoId) {
         calls += "save ${videoId.value}"
     }
+
+    override suspend fun afterDownload(videoId: VideoId) = error("Not used")
+
+    override suspend fun retryWaiting() = error("Not used")
 }
 
 // runCurrent is still marked experimental.

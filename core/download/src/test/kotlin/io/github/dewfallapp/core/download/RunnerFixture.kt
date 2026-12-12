@@ -5,6 +5,7 @@ import io.github.dewfallapp.core.data.download.DownloadFiles
 import io.github.dewfallapp.core.data.download.DownloadSpace
 import io.github.dewfallapp.core.data.download.SpaceBudget
 import io.github.dewfallapp.core.data.playback.StreamLinksRepository
+import io.github.dewfallapp.core.data.subtitles.SubtitleSaves
 import io.github.dewfallapp.core.logging.LogLevel
 import io.github.dewfallapp.core.logging.LogWriter
 import io.github.dewfallapp.core.logging.Logger
@@ -187,6 +188,27 @@ internal abstract class RunnerFixture {
     /** The image host, which answers the thumbnail saver's requests. */
     protected var images = FakeImages()
 
+    /**
+     * Each subtitle save that a finished download asked for, as the video's ID and its download's
+     * state at that moment, in order.
+     */
+    protected val subtitleCalls: MutableList<String> = Collections.synchronizedList(mutableListOf())
+
+    /** What each subtitle save does after it is recorded in [subtitleCalls]. */
+    protected var onSave: suspend (VideoId) -> Unit = {}
+
+    protected val subtitles =
+        object : SubtitleSaves {
+            override suspend fun afterWatched(videoId: VideoId) = error("Not used")
+
+            override suspend fun afterDownload(videoId: VideoId) {
+                subtitleCalls += "${videoId.value} ${queue.row(videoId).state}"
+                onSave(videoId)
+            }
+
+            override suspend fun retryWaiting() = error("Not used")
+        }
+
     /** The run record that every runner from [runner] writes. */
     protected val record = FakeRunRecord()
 
@@ -208,6 +230,7 @@ internal abstract class RunnerFixture {
                 thumbnails =
                     ThumbnailSaver(files, images.calls, { 2.625f }, Dispatchers.IO, logger),
                 space = space,
+                subtitles = subtitles,
                 logger = logger,
                 time = clock,
             )
