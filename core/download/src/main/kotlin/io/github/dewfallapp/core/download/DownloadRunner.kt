@@ -109,6 +109,22 @@ internal enum class Step {
 }
 
 /**
+ * A run of the user's queue, as [DownloadRunner.run] does it. DownloadWorker takes it, so its tests
+ * can run the worker without a real queue.
+ */
+internal interface QueueRun {
+    /**
+     * Runs the queue until no download waits, and says whether to run again later, as
+     * [DownloadRunner.run] says.
+     */
+    suspend fun run(
+        stoppedByUser: () -> Boolean = { false },
+        begin: suspend () -> Unit = {},
+        report: RunReport,
+    ): RunOutcome
+}
+
+/**
  * Runs the download queue: one download at a time, in the order asked, until none waits. Both
  * schedulers run it, the user-initiated data transfer job and the WorkManager worker, and the
  * overnight work runs the app's own downloads with [runForApp], so nothing in it depends on a
@@ -117,9 +133,9 @@ internal enum class Step {
  * docs/architecture.md#downloads-and-cleanup.
  */
 @Singleton
-class DownloadRunner
+internal class DownloadRunner
 @Inject
-internal constructor(
+constructor(
     private val queue: DownloadQueue,
     private val appQueue: AppDownloadQueue,
     private val downloader: VideoDownloader,
@@ -130,7 +146,7 @@ internal constructor(
     private val record: RunRecord,
     logger: Logger,
     @DownloadDispatcher private val dispatcher: CoroutineDispatcher,
-) {
+) : QueueRun {
     private val log = logger.withTag("Downloads")
 
     /**
@@ -145,9 +161,9 @@ internal constructor(
      * runs once the stop check has decided, under the run lock, before the first claim, so the stop
      * check reads only what an earlier process left, such as a backup run's marker.
      */
-    suspend fun run(
-        stoppedByUser: () -> Boolean = { false },
-        begin: suspend () -> Unit = {},
+    override suspend fun run(
+        stoppedByUser: () -> Boolean,
+        begin: suspend () -> Unit,
         report: RunReport,
     ): RunOutcome =
         withContext(dispatcher) {
