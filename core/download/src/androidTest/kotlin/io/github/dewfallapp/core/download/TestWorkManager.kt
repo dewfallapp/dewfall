@@ -73,14 +73,6 @@ internal fun awaitUniqueWork(name: String, until: (WorkInfo) -> Boolean = { true
         }
         .single()
 
-/** Like [awaitWork], but null when work [id] doesn't meet [until] within [timeout]. */
-internal fun workWithin(id: UUID, timeout: Duration, until: (WorkInfo) -> Boolean): WorkInfo? =
-    runBlocking {
-        withTimeoutOrNull(timeout) {
-            workManager.getWorkInfoByIdFlow(id).filterNotNull().first(until)
-        }
-    }
-
 /** The info of work [id] now, which a test reads right after a TestDriver call. */
 internal fun workNow(id: UUID): WorkInfo = checkNotNull(workManager.getWorkInfoById(id).get())
 

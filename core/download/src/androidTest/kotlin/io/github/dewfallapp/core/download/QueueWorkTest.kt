@@ -19,6 +19,7 @@ import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.test.fail
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.runBlocking
 import org.junit.Assume.assumeTrue
@@ -103,22 +104,32 @@ class QueueWorkTest {
     }
 
     /**
-     * Lets work [id] run, and returns it once it backs off after run [attempts]. Before a run after
-     * the first, WorkManager hands the work back to TestScheduler, which the test can't see, and
-     * TestScheduler drops a call that comes before that, so the call repeats. A call while the work
-     * runs does nothing either. A run that took over a second could let the next call start one
-     * more run, which fails the test with what it saw.
+     * Lets work [id] start run [attempts], and returns it once it backs off after that run. Before
+     * a run after the first, WorkManager hands the work back to TestScheduler, which the test can't
+     * see, and TestScheduler drops a call that comes before that, so the call repeats until the
+     * factory has made the run's worker. From then on it only waits for the run to end, so however
+     * long the run takes, no later call starts another one.
      */
     private fun runUntilBackedOff(id: UUID, attempts: Int): WorkInfo {
         repeat(MAX_RUN_CALLS) {
             driver.setAllConstraintsMet(id)
-            val info = workWithin(id, 1.seconds) { it.isBackedOff(atLeast = attempts) }
-            if (info != null) {
+            if (startedWithin(attempts, 1.seconds)) {
+                val info = awaitWork(id) { it.isBackedOff(atLeast = attempts) }
                 assertEquals(attempts, info.runAttemptCount, "Work $id ran past run $attempts")
                 return info
             }
         }
-        fail("Work $id didn't back off after run $attempts: ${workNow(id)}")
+        fail("Work $id didn't start run $attempts: ${workNow(id)}")
+    }
+
+    /** Whether the factory has made [attempts] workers, waiting for at most [timeout]. */
+    private fun startedWithin(attempts: Int, timeout: Duration): Boolean {
+        val end = System.nanoTime() + timeout.inWholeNanoseconds
+        while (probes.get() < attempts) {
+            if (System.nanoTime() > end) return false
+            Thread.sleep(POLL_MS)
+        }
+        return true
     }
 
     @Test
@@ -137,10 +148,13 @@ class QueueWorkTest {
 }
 
 /**
- * The most calls that [QueueWorkTest.runUntilBackedOff] makes, a second apart, for one run of the
- * work.
+ * The most calls that [QueueWorkTest.runUntilBackedOff] makes, a second apart, before the work
+ * starts a run.
  */
 private const val MAX_RUN_CALLS = 10
+
+/** How often [QueueWorkTest.runUntilBackedOff] looks whether a run has started. */
+private const val POLL_MS = 20L
 
 private fun WorkInfo.isBackedOff(atLeast: Int): Boolean =
     state == WorkInfo.State.ENQUEUED && runAttemptCount >= atLeast
