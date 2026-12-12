@@ -108,8 +108,9 @@ class SettingsTest {
         // found in the unmerged tree only.
         val spokenLimit =
             context.getString(DownloadsR.string.downloads_storage_spoken, "", gigabytes(20))
+        val heading = context.getString(DownloadsR.string.downloads_storage_card, storage, "")
         waitFor(
-            hasContentDescription("$storage, ", substring = true) and
+            hasContentDescription(heading, substring = true) and
                 hasContentDescription(spokenLimit, substring = true),
         )
         waitForShown(hasText(storage))

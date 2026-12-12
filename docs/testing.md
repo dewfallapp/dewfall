@@ -715,7 +715,7 @@ The deletion of a running download's folder, the sweep and a remove that races a
 
 SettingsTest is #63's test, and #64 added the Cleanup card to it. It runs the real StorageLimitRepository and CleanupSettingsRepository on TestSettingsModule's store, which is new for each test, so every test starts at the default limit and the default cleanup settings.
 
-- **Choosing a limit.** "Settings" in the navigation bar opens the Settings screen, whose "Storage limit" row says "10 GB". The row opens the dialog, "20 GB" closes it, the row says "20 GB", the repository holds it, and the Downloads card then says "/ 20 GB".
+- **Choosing a limit.** "Settings" in the navigation bar opens the Settings screen, whose "Storage limit" row says "10 GB". The row opens the dialog, "20 GB" closes it, the row says "20 GB", the repository holds it, and on the Downloads screen the card's description then holds "Offline storage, " and "of 20 GB used", what a screen reader reads, while the card shows "Offline storage" and "/ 20 GB", which the test finds in the unmerged tree, because the description replaces them in the merged one.
 - **Cancel.** The dialog marks "10 GB", its body can scroll, and "Cancel" closes it with the limit unchanged.
 - **The Wi-Fi row and back.** The Wi-Fi row has no click action, and the back gesture on Settings shows the inbox, with "Inbox" selected.
 - **Cleanup.** The Cleanup card marks "The next night". "After a week" and the switch to clear unwatched downloads are saved in the repository, and both are still set after the activity is made again.
