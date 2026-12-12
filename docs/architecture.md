@@ -1504,9 +1504,8 @@ Cleanup deletes finished downloads by [ADR 0005](adr/0005-download-deletion-rule
 - **#62, the overnight notification:** done, as [The progress notification](#the-progress-notification) says.
 - **#68, the export and import:** done, as [The export and import](#the-export-and-import) says.
 - **#288, WorkManager's jobless race for the overnight work:** done. A run with no JobScheduler job ends itself and runs again about 15 minutes later under WorkManager's own job, as [The overnight work](#the-overnight-work) says.
-- **Phase 7, still to come:**
-  - **The "Queued for tonight" and "Missed last night" row states, and the morning's offer (#67).**
-  - **The overnight words on Search YouTube's intro, the empty Channels screen and the inbox's "no channels" state (#311).**
+- **#311, the overnight words:** done. Search YouTube's intro, the empty Channels screen and the inbox's "no channels" state say that new videos download overnight.
+- **#67, the missed downloads on app open:** done. A video whose download the app queued by itself and that still waits offers "Download now" in the inbox and on the video screen, and a tap makes it the user's own download.
 
 ## Subtitle search
 
