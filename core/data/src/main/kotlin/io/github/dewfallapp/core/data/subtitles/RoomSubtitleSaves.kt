@@ -44,6 +44,12 @@ internal enum class SaveOutcome {
 
     /** The database failed. */
     PHONE_FAILED,
+
+    /**
+     * An overnight retry found that the save no longer waits, or had its tries, because another try
+     * ended first, so it sent nothing and wrote nothing.
+     */
+    SKIPPED,
 }
 
 /**
@@ -76,6 +82,10 @@ constructor(
         if (wantCaught(videoId)) scope.launch { tryCaught(videoId) }
     }
 
+    override suspend fun recordDownload(videoId: VideoId) {
+        wantCaught(videoId)
+    }
+
     override suspend fun afterDownload(videoId: VideoId) {
         if (wantCaught(videoId)) tryCaught(videoId)
     }
@@ -84,9 +94,10 @@ constructor(
         val waiting = subtitlesDao.waiting(SAVE_TRIES)
         var tried = 0
         for (id in waiting) {
-            tried++
+            val outcome = trySave(VideoId(id), retry = true)
+            if (outcome != SaveOutcome.SKIPPED) tried++
             // Nothing from YouTube loads now, so the rest would fail too, and each try sends.
-            if (trySave(VideoId(id)) == SaveOutcome.YOUTUBE_FAILED) break
+            if (outcome == SaveOutcome.YOUTUBE_FAILED) break
         }
         log.info(
             "Waiting subtitle saves tried",
@@ -128,23 +139,31 @@ constructor(
 
     /**
      * Tries to save the subtitles of the video with [videoId] once, and records how it ended.
-     * Throws when recording the outcome fails.
+     * Throws when recording the outcome fails. A [retry] first checks, inside the lock, that the
+     * save still waits with fewer than [SAVE_TRIES] tries, because a try that held the lock when
+     * the overnight work read the waiting saves may have ended it, and returns SKIPPED otherwise.
      */
-    internal suspend fun trySave(videoId: VideoId): SaveOutcome = lock.withLock {
-        val outcome = attemptOrPhoneFailure(videoId)
-        val now = clock.now()
-        when (outcome) {
-            SaveOutcome.SAVED,
-            SaveOutcome.ALREADY_SAVED -> Unit
-            SaveOutcome.NONE -> subtitlesDao.setNone(videoId.value, now)
-            SaveOutcome.UNAVAILABLE -> subtitlesDao.setUnavailable(videoId.value, now)
-            SaveOutcome.YOUTUBE_FAILED,
-            SaveOutcome.VIDEO_FAILED,
-            SaveOutcome.PHONE_FAILED -> subtitlesDao.failed(videoId.value, now)
+    internal suspend fun trySave(videoId: VideoId, retry: Boolean = false): SaveOutcome =
+        lock.withLock {
+            val row = if (retry) subtitlesDao.state(videoId.value) else null
+            val skip = retry && (row?.state != SubtitlesState.WAITING || row.tries >= SAVE_TRIES)
+            val outcome = if (skip) SaveOutcome.SKIPPED else attemptOrPhoneFailure(videoId)
+            val now = clock.now()
+            when (outcome) {
+                SaveOutcome.SAVED,
+                SaveOutcome.ALREADY_SAVED,
+                SaveOutcome.SKIPPED -> Unit
+                SaveOutcome.NONE -> subtitlesDao.setNone(videoId.value, now)
+                SaveOutcome.UNAVAILABLE -> subtitlesDao.setUnavailable(videoId.value, now)
+                SaveOutcome.YOUTUBE_FAILED,
+                SaveOutcome.VIDEO_FAILED,
+                SaveOutcome.PHONE_FAILED -> subtitlesDao.failed(videoId.value, now)
+            }
+            if (outcome != SaveOutcome.SKIPPED) {
+                log.info("Subtitle save tried", LogField.state("outcome", outcome))
+            }
+            outcome
         }
-        log.info("Subtitle save tried", LogField.state("outcome", outcome))
-        outcome
-    }
 
     @Suppress("TooGenericExceptionCaught")
     private suspend fun attemptOrPhoneFailure(videoId: VideoId): SaveOutcome =

@@ -26,6 +26,8 @@ import javax.inject.Provider
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import okhttp3.Call
 
 /** The first HTTP status of a server error. */
@@ -265,18 +267,28 @@ constructor(
     ): Step {
         thumbnails.save(item)
         val bytes = files.bytesOnDisk(item.folder, plan)
-        queue.finish(item.videoId, bytes)
+        // A stop that comes while the row turns DOWNLOADED must still leave the subtitle save
+        // recorded, so the overnight work tries it. A download that a pause or a removal took
+        // before this write isn't finished, so it asks for no save.
+        val finished =
+            withContext(NonCancellable) {
+                queue.finish(item.videoId, bytes).also {
+                    if (it) subtitles.recordDownload(item.videoId)
+                }
+            }
         report.progress(DownloadProgress(bytes, bytes))
         log.info("Download finished")
         // The download is done, so a stop or a removal from here on only stops the save, which
         // then waits for the overnight work. Anything else it throws must not reach `attempt`,
         // which would put a finished download back in the queue.
-        try {
-            subtitles.afterDownload(item.videoId)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            log.warn("Subtitle save failed", error = e)
+        if (finished) {
+            try {
+                subtitles.afterDownload(item.videoId)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                log.warn("Subtitle save failed", error = e)
+            }
         }
         return Step.NEXT
     }

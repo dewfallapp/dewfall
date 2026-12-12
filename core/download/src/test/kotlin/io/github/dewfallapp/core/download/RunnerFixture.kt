@@ -23,6 +23,8 @@ import java.util.Collections
 import javax.inject.Provider
 import kotlin.time.TestTimeSource
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 
 internal val FIRST = VideoId("aaaaaaaaaaa")
 internal val SECOND = VideoId("bbbbbbbbbbb")
@@ -194,12 +196,24 @@ internal abstract class RunnerFixture {
      */
     protected val subtitleCalls: MutableList<String> = Collections.synchronizedList(mutableListOf())
 
+    /**
+     * Each subtitle save that a finished download recorded as waiting, as the video's ID and its
+     * download's state at that moment, in order. Like a database write, the record fails once the
+     * caller is cancelled.
+     */
+    protected val recordCalls: MutableList<String> = Collections.synchronizedList(mutableListOf())
+
     /** What each subtitle save does after it is recorded in [subtitleCalls]. */
     protected var onSave: suspend (VideoId) -> Unit = {}
 
     protected val subtitles =
         object : SubtitleSaves {
             override suspend fun afterWatched(videoId: VideoId) = error("Not used")
+
+            override suspend fun recordDownload(videoId: VideoId) {
+                currentCoroutineContext().ensureActive()
+                recordCalls += "${videoId.value} ${queue.row(videoId).state}"
+            }
 
             override suspend fun afterDownload(videoId: VideoId) {
                 subtitleCalls += "${videoId.value} ${queue.row(videoId).state}"

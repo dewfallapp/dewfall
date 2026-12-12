@@ -9,6 +9,7 @@ import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
@@ -23,7 +24,35 @@ internal class SavedSubtitlesRunTest : RunnerFixture() {
 
         assertEquals(RunOutcome.DONE, run())
 
+        assertEquals(listOf("${FIRST.value} DOWNLOADED"), recordCalls)
         assertEquals(listOf("${FIRST.value} DOWNLOADED"), subtitleCalls)
+    }
+
+    @Test
+    fun `a stop as the download finishes still records its save`() = runTest {
+        waiting(FIRST)
+        lateinit var run: Job
+        queue.beforeFinish = { run.cancel() }
+
+        run = launch { runner().run {} }
+        run.join()
+
+        // The record runs in the same non-cancellable block as the finish, so the overnight work
+        // tries the save.
+        assertEquals(QueueState.DOWNLOADED, queue.row(FIRST).state)
+        assertEquals(listOf("${FIRST.value} DOWNLOADED"), recordCalls)
+    }
+
+    @Test
+    fun `a download paused before its finish asks for no save`() = runTest {
+        waiting(FIRST)
+        queue.beforeFinish = { queue.pause(FIRST) }
+
+        run()
+
+        assertEquals(QueueState.PAUSED, queue.row(FIRST).state)
+        assertEquals(emptyList(), recordCalls)
+        assertEquals(emptyList(), subtitleCalls)
     }
 
     @Test
