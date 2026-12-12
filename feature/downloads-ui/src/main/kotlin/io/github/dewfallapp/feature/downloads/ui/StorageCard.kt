@@ -46,10 +46,11 @@ private val BarHeight = 6.dp
  *
  * The amount goes under the heading when the two don't fit on one line. A screen reader reads the
  * card as one item. Once the limit is read, the item's description says the heading, the amount as
- * "3.6 GB of 10 GB used" instead of the slash, and the message, because TalkBack reads a merged
- * node's description in place of its text. The bar has no semantics of its own, because the words
- * say more, a departure from the StorageMeter notes' stateDescription that the add-storage-limit
- * change's design explains. "Raise limit" is a control of its own.
+ * "3.6 GB of 10 GB used" instead of the slash, and the message, and it replaces the words' own
+ * semantics, because TalkBack reads a merged node's description and then the text of the nodes in
+ * it, so it would say them twice and read the slash. The bar has no semantics of its own, because
+ * the words say more, a departure from the StorageMeter notes' stateDescription that the
+ * add-storage-limit change's design explains. "Raise limit" is a control of its own.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -70,10 +71,7 @@ internal fun StorageCard(
     ) {
         val spoken = spokenCard(bytesInUse, limit, limitReached)
         Column(
-            modifier =
-                Modifier.semantics(mergeDescendants = true) {
-                    if (spoken != null) contentDescription = spoken
-                },
+            modifier = Modifier.cardWords(spoken),
             verticalArrangement = Arrangement.spacedBy(DewfallSpacing.sm),
         ) {
             FlowRow(
@@ -118,6 +116,18 @@ internal fun StorageCard(
         }
     }
 }
+
+/**
+ * The semantics of the card's words: one item, merged, and once [spoken] is known, that description
+ * alone, in place of the words' own semantics. The merging boundary keeps the item one focus stop,
+ * as in ChannelResultRow.
+ */
+private fun Modifier.cardWords(spoken: String?): Modifier =
+    if (spoken != null) {
+        semantics(mergeDescendants = true) {}.clearAndSetSemantics { contentDescription = spoken }
+    } else {
+        semantics(mergeDescendants = true) {}
+    }
 
 /**
  * What a screen reader says for the card once the space and the [limit] are read: the heading, the
