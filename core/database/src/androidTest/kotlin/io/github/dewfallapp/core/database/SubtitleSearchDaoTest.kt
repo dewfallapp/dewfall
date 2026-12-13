@@ -305,6 +305,20 @@ class SubtitleSearchDaoTest {
         assertEquals(0, indexMatches("lighthouse"))
     }
 
+    /** #75's deletion of old subtitles goes through the same cascade, so the index forgets them. */
+    @Test
+    fun deletingOldSubtitlesRemovesThemFromTheIndex() = runTest {
+        save(videoId(1), "the lighthouse keeper", savedAt = MONDAY)
+        save(videoId(2), "two lights", savedAt = MONDAY + 2.days)
+        watch(videoId(1))
+        watch(videoId(2))
+
+        assertEquals(1, subtitles.deleteOlderThan(cutoff = MONDAY + 1.days, maxTries = 3))
+
+        assertEquals(listOf("two lights"), texts("\"light*\""))
+        assertEquals(0, indexMatches("lighthouse"))
+    }
+
     @Test
     fun deletingLinesRemovesThemFromTheIndex() = runTest {
         saveWatched(videoId(1), "the lighthouse keeper", "two lights")
