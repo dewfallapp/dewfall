@@ -79,7 +79,10 @@ class OvernightWorkerTest {
         assertEquals(ListenableWorker.Result.success(), result)
         assertTrue(jobs.ids.isNotEmpty())
         assertTrue(jobs.ids.all { it == worker.id }, "asked about ${jobs.ids}")
-        assertEquals(listOf("night", "check", "queue", "cleanup", "run"), events.toList())
+        assertEquals(
+            listOf("night", "check", "queue", "cleanup", "delete old", "run"),
+            events.toList(),
+        )
         // A run that asked for nothing starts the tries' count again, and sets no try.
         assertEquals(0, tries.count)
         assertTrue(schedule.waits.isEmpty())

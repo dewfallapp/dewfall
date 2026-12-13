@@ -142,7 +142,7 @@ internal fun SettingsV1.toSettingsOrNull(): ExportedSettings? {
     val watched = watchedCleanupOf(deleteWatched)
     return when {
         limit == null || watched == null -> null
-        else -> ExportedSettings(limit, watched, clearUnwatched)
+        else -> ExportedSettings(limit, watched, clearUnwatched, keepSubtitles = null)
     }
 }
 

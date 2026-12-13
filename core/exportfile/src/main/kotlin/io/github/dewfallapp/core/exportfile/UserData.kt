@@ -2,6 +2,7 @@ package io.github.dewfallapp.core.exportfile
 
 import io.github.dewfallapp.core.model.ChannelId
 import io.github.dewfallapp.core.model.StorageLimit
+import io.github.dewfallapp.core.model.SubtitleRetention
 import io.github.dewfallapp.core.model.VideoId
 import io.github.dewfallapp.core.model.WatchedCleanup
 import kotlin.time.Instant
@@ -40,11 +41,16 @@ data class ExportedWatchState(
 /** A video the user keeps, since [keptAt]. */
 data class ExportedKeep(val videoId: VideoId, val keptAt: Instant)
 
-/** The settings the file carries: the storage limit and the two cleanup settings. */
+/**
+ * The settings the file carries: the storage limit, the two cleanup settings, and how long saved
+ * subtitles are kept, [keepSubtitles]. That is null only in what a version 1 file held, which has
+ * no such setting, and [ExportFileWriter] refuses null, so every file it writes holds the choice.
+ */
 data class ExportedSettings(
     val storageLimit: StorageLimit,
     val deleteWatched: WatchedCleanup,
     val clearUnwatched: Boolean,
+    val keepSubtitles: SubtitleRetention?,
 )
 
 /** What [ExportFileReader] found in a file. */

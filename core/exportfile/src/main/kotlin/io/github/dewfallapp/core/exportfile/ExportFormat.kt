@@ -1,5 +1,6 @@
 package io.github.dewfallapp.core.exportfile
 
+import io.github.dewfallapp.core.model.SubtitleRetention
 import io.github.dewfallapp.core.model.WatchedCleanup
 
 /**
@@ -12,7 +13,7 @@ object ExportFormat {
     const val NAME: String = "dewfall-export"
 
     /** The version this app writes, and the newest it reads. */
-    const val VERSION: Int = 1
+    const val VERSION: Int = 2
 
     /** The most bytes of a file that the reader reads, 32 MiB. */
     const val MAX_BYTES: Long = 32L * 1024 * 1024
@@ -21,8 +22,8 @@ object ExportFormat {
     const val MAX_ENTRIES: Int = 500_000
 
     /**
-     * The deepest that a file may nest arrays and objects, counted outside strings. Version 1
-     * reaches 3. The cap bounds the stack that kotlinx.serialization grows, one entry for each open
+     * The deepest that a file may nest arrays and objects, counted outside strings. Versions 1 and
+     * 2 reach 3. The cap bounds the stack that kotlinx.serialization grows, one entry for each open
      * bracket, when it skips the value of a key that the header read doesn't know, so a file of
      * nested brackets can't fill the phone's memory. A later version must stay within it, or older
      * apps call its files unreadable instead of newer.
@@ -45,3 +46,19 @@ internal fun WatchedCleanup.fileName(): String =
 /** The choice with the file's own [name], or null for a name the format doesn't have. */
 internal fun watchedCleanupOf(name: String): WatchedCleanup? =
     WatchedCleanup.entries.firstOrNull { it.fileName() == name }
+
+/**
+ * The file's own names of the choices of "Keep subtitles for", apart from the enum's names, so
+ * renaming the enum never changes the format.
+ */
+internal fun SubtitleRetention.fileName(): String =
+    when (this) {
+        SubtitleRetention.THREE_MONTHS -> "three_months"
+        SubtitleRetention.SIX_MONTHS -> "six_months"
+        SubtitleRetention.ONE_YEAR -> "one_year"
+        SubtitleRetention.FOREVER -> "forever"
+    }
+
+/** The choice with the file's own [name], or null for a name the format doesn't have. */
+internal fun subtitleRetentionOf(name: String): SubtitleRetention? =
+    SubtitleRetention.entries.firstOrNull { it.fileName() == name }

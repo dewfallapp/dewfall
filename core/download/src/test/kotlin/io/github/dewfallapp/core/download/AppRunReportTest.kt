@@ -1,6 +1,7 @@
 package io.github.dewfallapp.core.download
 
 import io.github.dewfallapp.core.data.download.QueueState
+import io.github.dewfallapp.core.data.subtitles.OldSubtitles
 import io.github.dewfallapp.core.logging.LogLevel
 import io.github.dewfallapp.core.logging.LogWriter
 import io.github.dewfallapp.core.logging.Logger
@@ -226,7 +227,7 @@ internal class AppRunReportTest : RunnerFixture() {
         shade.shown = false
         val factory =
             OvernightProgressFactory(shade, time, Logger(LogWriter { _, _, _ -> }, LogLevel.DEBUG))
-        val downloads = QueueAppDownloads(queue, runner(), factory, subtitles)
+        val downloads = QueueAppDownloads(queue, runner(), factory, subtitles, OldSubtitles { 0 })
         appRow(FIRST, published = 2)
 
         assertEquals(AppRunOutcome.DONE, downloads.run())

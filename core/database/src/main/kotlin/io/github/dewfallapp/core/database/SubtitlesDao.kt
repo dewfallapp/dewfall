@@ -52,7 +52,7 @@ data class VideoSubtitlesEntity(
     @ColumnInfo(name = "duration_ms") val durationMs: Long? = null,
     /** Every size of the video's thumbnail, empty unless saved or when YouTube gave none. */
     val thumbnails: List<Thumbnail> = emptyList(),
-    /** When the lines were saved, or null unless saved. A later setting deletes by it. */
+    /** When the lines were saved, or null unless saved. "Keep subtitles for" deletes by it. */
     @ColumnInfo(name = "saved_at") val savedAt: Instant? = null,
     /** The failed tries since the save was last wanted. */
     val tries: Int = 0,
@@ -187,4 +187,19 @@ abstract class SubtitlesDao {
             "WHERE video_id = :videoId AND state != 'SAVED'",
     )
     abstract suspend fun failed(videoId: String, now: Instant)
+
+    /**
+     * Deletes the rows that are older than [cutoff], and with them their lines, through the foreign
+     * key's cascade, in one statement, so each video keeps all of its lines or none. A saved row is
+     * old when it was saved before [cutoff]; a row with no subtitles or an unavailable video, when
+     * its last try ended before it; a waiting save, only once it has had [maxTries] tries and its
+     * last ended before it. A waiting save with tries left stays, however old. Returns how many
+     * rows it deleted. See openspec/specs/transcript-search/spec.md.
+     */
+    @Query(
+        "DELETE FROM video_subtitles WHERE (state = 'SAVED' AND saved_at < :cutoff) " +
+            "OR (state IN ('NONE', 'UNAVAILABLE') AND tried_at < :cutoff) " +
+            "OR (state = 'WAITING' AND tries >= :maxTries AND tried_at < :cutoff)",
+    )
+    abstract suspend fun deleteOlderThan(cutoff: Instant, maxTries: Int): Int
 }

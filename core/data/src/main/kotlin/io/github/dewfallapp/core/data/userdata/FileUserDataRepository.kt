@@ -13,6 +13,9 @@ import io.github.dewfallapp.core.data.database.ApplicationScope
 import io.github.dewfallapp.core.data.settings.SettingsStore
 import io.github.dewfallapp.core.data.storage.STORAGE_LIMIT_GB
 import io.github.dewfallapp.core.data.storage.StorageLimitRepository
+import io.github.dewfallapp.core.data.subtitles.KEEP_SUBTITLES
+import io.github.dewfallapp.core.data.subtitles.RETENTION_NAMES
+import io.github.dewfallapp.core.data.subtitles.SubtitleRetentionRepository
 import io.github.dewfallapp.core.data.takeout.CancellableStream
 import io.github.dewfallapp.core.data.takeout.DocumentOpener
 import io.github.dewfallapp.core.database.DownloadDao
@@ -52,10 +55,11 @@ import kotlinx.coroutines.withContext
  * [dispatcher]. The export and the import run in [externalScope], so leaving the screen never cuts
  * one short; reading a picked file runs in the caller's scope, since it changes nothing.
  *
- * The import writes the three settings in one edit of the store, with the keys that
- * StorageLimitRepository and CleanupSettingsRepository own, so they change together. ADR 0013's
- * note of December 8, 2026 records that exception. Like a higher limit chosen in Settings, a higher
- * limit from the file ends the wait for space.
+ * The import writes the four settings in one edit of the store, with the keys that
+ * StorageLimitRepository, CleanupSettingsRepository and SubtitleRetentionRepository own, so they
+ * change together. ADR 0013's notes of December 8 and 13, 2026 record that exception. A version 1
+ * file holds no choice of how long subtitles are kept, so its import leaves the phone's. Like a
+ * higher limit chosen in Settings, a higher limit from the file ends the wait for space.
  *
  * It logs counts and exception class names only, never a file, an ID, a name or a setting's value.
  * See ADR 0007.
@@ -67,6 +71,7 @@ constructor(
     private val downloadDao: DownloadDao,
     private val limits: StorageLimitRepository,
     private val cleanup: CleanupSettingsRepository,
+    private val retention: SubtitleRetentionRepository,
     private val cleanupLock: CleanupLock,
     private val settingsWrites: CleanupSettingsWrites,
     @SettingsStore private val store: DataStore<Preferences>,
@@ -161,17 +166,18 @@ constructor(
     private suspend fun currentData(): UserData? {
         val limit = limits.limitForDownloads.first()
         val settings = cleanup.settingsForCleanup.first()
-        if (limit == null || settings == null) {
+        val keepSubtitles = retention.retentionForDeletion.first()
+        if (limit == null || settings == null || keepSubtitles == null) {
             log.warn("Export couldn't read the settings")
             return null
         }
-        return snapshotOrNull()
-            ?.toUserData(ExportedSettings(limit, settings.watched, settings.clearUnwatched))
-            ?.takeIf { data ->
-                ExportFileWriter.fitsEntryLimit(data).also { fits ->
-                    if (!fits) log.warn("Export has a list over the entry limit")
-                }
+        val exported =
+            ExportedSettings(limit, settings.watched, settings.clearUnwatched, keepSubtitles)
+        return snapshotOrNull()?.toUserData(exported)?.takeIf { data ->
+            ExportFileWriter.fitsEntryLimit(data).also { fits ->
+                if (!fits) log.warn("Export has a list over the entry limit")
             }
+        }
     }
 
     /**
@@ -262,9 +268,10 @@ constructor(
         }
 
     /**
-     * Writes [settings] in one edit of the store. Whether the limit is now higher than before, or
-     * null when the write failed. A store error must not escape, so this catches anything but
-     * cancellation, as [merged] does.
+     * Writes [settings] in one edit of the store, the choice of how long subtitles are kept only
+     * when the file holds one. Whether the limit is now higher than before, or null when the write
+     * failed. A store error must not escape, so this catches anything but cancellation, as [merged]
+     * does.
      */
     @Suppress("TooGenericExceptionCaught")
     private suspend fun writeSettings(settings: ExportedSettings): Boolean? =
@@ -277,6 +284,9 @@ constructor(
                 it[STORAGE_LIMIT_GB] = settings.storageLimit.gigabytes
                 it[DELETE_WATCHED] = WATCHED_NAMES.getValue(settings.deleteWatched)
                 it[CLEAR_UNWATCHED] = settings.clearUnwatched
+                settings.keepSubtitles?.let { keep ->
+                    it[KEEP_SUBTITLES] = RETENTION_NAMES.getValue(keep)
+                }
             }
             raised
         } catch (error: CancellationException) {
