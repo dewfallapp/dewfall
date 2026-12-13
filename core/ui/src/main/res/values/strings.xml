@@ -84,4 +84,13 @@
     <string name="core_ui_subtitles_badge">CC</string>
     <!-- What a screen reader says for the "CC" badge. -->
     <string name="core_ui_subtitles_badge_description">Searchable subtitles</string>
+
+    <!-- The "Choosing a search" sheet, which the search button of the inbox, the Channels screen and the Downloads screen opens. Its title. -->
+    <string name="core_ui_search_choice_title">Search</string>
+    <!-- The sheet's first choice, and its line. -->
+    <string name="core_ui_search_youtube">Search YouTube</string>
+    <string name="core_ui_search_youtube_line">Videos to stream and channels to follow. Needs the internet.</string>
+    <!-- The sheet's second choice, and its line. -->
+    <string name="core_ui_search_subtitles">Search subtitles</string>
+    <string name="core_ui_search_subtitles_line">Moments in videos you have watched, from their saved subtitles. Works offline.</string>
 </resources>

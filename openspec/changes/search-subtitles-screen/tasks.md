@@ -24,8 +24,8 @@ Two pull requests, as design.md's "The pull requests" says. Groups 1 to 3 are th
 
 - [ ] 4.0 Add the `coveredVideoIds()` Flow query to SubtitleSearchDao and `coveredVideoIds()` to SubtitleSearch, with DAO tests (saved and watched only, unwatched dropped, a new set after a save, a delete and a watch mark) and JVM tests; verify `ANDROID_SERIAL=emulator-5556 ./gradlew :core:database:connectedDebugAndroidTest` on Android 10 and 17 and `./gradlew :core:data:testDebugUnitTest` pass
 
-- [ ] 4.1 Add the Material Symbols "subtitles" glyph to `:core:designsystem`; verify it renders in a preview
-- [ ] 4.2 Add SearchChoiceSheet to `:core:ui`, with previews and screenshot tests in light, dark, large font and dynamic color; verify the screenshot tests pass after recording
+- [x] 4.1 Add the Material Symbols "subtitles" glyph to `:core:designsystem`; verify it renders in a preview
+- [x] 4.2 Add SearchChoiceSheet to `:core:ui`, with previews and screenshot tests in light, dark, large font and dynamic color; verify the screenshot tests pass after recording
 - [ ] 4.3 Show the sheet from `:app` for the three search buttons, keep the "No channels yet" buttons on Search YouTube through a new `onOpenYouTubeSearch`, change the three buttons' content descriptions to "Search", and add SubtitleSearchKey, `openSubtitleSearch(from)` and SearchKey's `startText`, with BackStack tests; verify `./gradlew :app:testDebugUnitTest` passes
 
 ## 5. Search YouTube's start text (`:feature:youtube-search-*`)
