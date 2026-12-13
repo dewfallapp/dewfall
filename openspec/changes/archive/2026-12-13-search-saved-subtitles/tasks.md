@@ -22,7 +22,7 @@ One pull request, as design.md's "The pull request" says. It closes #71 and arch
 
 ## 4. Checks
 
-- [ ] 4.1 Run every check of the pull request workflow, `./gradlew spotlessCheck detekt lint test testDebugScreenshotTestDefaultTestSuite assembleDebug` and `python3 scripts/scan_screenshot_tests.py`, and the pre-push gate; verify all pass
+- [x] 4.1 Run every check of the pull request workflow, `./gradlew spotlessCheck detekt lint test testDebugScreenshotTestDefaultTestSuite assembleDebug` and `python3 scripts/scan_screenshot_tests.py`, and the pre-push gate; verify all pass
 
 ## Workflow follow-up
 
