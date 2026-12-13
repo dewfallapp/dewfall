@@ -103,7 +103,8 @@ private const val SHOWS_NAVIGATION_BAR = "io.github.dewfallapp.navigation.showsN
  * The search button of the inbox, the Channels screen and the Downloads screen shows the "Choosing
  * a search" sheet over that screen. The destination that asked is saved, so the sheet survives a
  * configuration change and process death. Its choice opens Search YouTube or Search subtitles on
- * that destination's back stack, only while its first screen is still on top.
+ * that destination's back stack, only while the sheet still stands for that destination and its
+ * first screen is still on top.
  *
  * [opening] is a destination that an intent to MainActivity asked for, such as the wait for space's
  * notification's "Raise limit". It shows at its first screen, and then [onOpen] runs, so the caller
