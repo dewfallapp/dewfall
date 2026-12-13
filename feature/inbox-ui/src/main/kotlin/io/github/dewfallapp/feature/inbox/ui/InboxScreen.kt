@@ -70,11 +70,12 @@ private val MessageBadgeSize = 64.dp
 /**
  * The inbox: its top bar, then the cards of new videos, or an empty state. It is stateless: it
  * shows [state], with time ago counted from [now] in [zone], and reports taps through
- * [onOpenVideo], [onOpenChannel], [onOpenSearch], [onImportFromTakeout], [onCheck] for "Check for
- * new videos" and the banner's "Try again", [onRaiseLimit] and [onManageDownloads] for the storage
- * banner's buttons, and [downloads] for a row's download control. The check button's glyph turns
- * while a check runs only when [glyphTurns], which is false when the phone's animations are off.
- * Before the phone's first answer it shows only the top bar.
+ * [onOpenVideo], [onOpenChannel], [onOpenSearch] for the top bar's search button,
+ * [onOpenYouTubeSearch] for "No channels yet"'s "Search YouTube", [onImportFromTakeout], [onCheck]
+ * for "Check for new videos" and the banner's "Try again", [onRaiseLimit] and [onManageDownloads]
+ * for the storage banner's buttons, and [downloads] for a row's download control. The check
+ * button's glyph turns while a check runs only when [glyphTurns], which is false when the phone's
+ * animations are off. Before the phone's first answer it shows only the top bar.
  *
  * Its background fills the window behind the system bars. Its content sits in one centered column
  * at most ReadableWidth wide, inside the safe drawing area, so nothing is under the system bars,
@@ -88,6 +89,7 @@ internal fun InboxScreen(
     onOpenVideo: (VideoId) -> Unit,
     onOpenChannel: (ChannelId) -> Unit,
     onOpenSearch: () -> Unit,
+    onOpenYouTubeSearch: () -> Unit,
     onImportFromTakeout: () -> Unit,
     onCheck: () -> Unit,
     onRaiseLimit: () -> Unit,
@@ -114,7 +116,7 @@ internal fun InboxScreen(
                     zone = zone,
                     onOpenVideo = onOpenVideo,
                     onOpenChannel = onOpenChannel,
-                    onOpenSearch = onOpenSearch,
+                    onOpenYouTubeSearch = onOpenYouTubeSearch,
                     onImportFromTakeout = onImportFromTakeout,
                     banners =
                         InboxBanners(
@@ -144,7 +146,7 @@ private fun Content(
     zone: ZoneId,
     onOpenVideo: (VideoId) -> Unit,
     onOpenChannel: (ChannelId) -> Unit,
-    onOpenSearch: () -> Unit,
+    onOpenYouTubeSearch: () -> Unit,
     onImportFromTakeout: () -> Unit,
     banners: InboxBanners,
     downloads: RowDownloads,
@@ -167,7 +169,7 @@ private fun Content(
         }
         InboxContent.NoChannels -> {
             NoChannels(
-                onOpenSearch = onOpenSearch,
+                onOpenYouTubeSearch = onOpenYouTubeSearch,
                 onImportFromTakeout = onImportFromTakeout,
                 modifier = modifier,
             )
@@ -465,7 +467,7 @@ private fun Message(
  */
 @Composable
 private fun NoChannels(
-    onOpenSearch: () -> Unit,
+    onOpenYouTubeSearch: () -> Unit,
     onImportFromTakeout: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -481,7 +483,7 @@ private fun NoChannels(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(DewfallSpacing.sm),
         ) {
-            SearchButton(onOpenSearch = onOpenSearch)
+            SearchButton(onOpenYouTubeSearch = onOpenYouTubeSearch)
             TextButton(onClick = onImportFromTakeout) {
                 Text(
                     text = stringResource(R.string.inbox_import_button),
@@ -522,9 +524,9 @@ private fun CaughtUp(
 
 /** The "Search YouTube" button of "No channels yet". */
 @Composable
-private fun SearchButton(onOpenSearch: () -> Unit, modifier: Modifier = Modifier) {
+private fun SearchButton(onOpenYouTubeSearch: () -> Unit, modifier: Modifier = Modifier) {
     Button(
-        onClick = onOpenSearch,
+        onClick = onOpenYouTubeSearch,
         modifier = modifier,
         contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
     ) {

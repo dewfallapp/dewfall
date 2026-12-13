@@ -2,8 +2,8 @@
     <!-- The Channels screen: the subscribed channels. See the subscriptions spec in openspec/. -->
     <string name="channels_app_name">Dewfall</string>
     <string name="channels_title">Channels</string>
-    <!-- The top bar's search button, for screen readers. Until subtitle search, it opens Search YouTube. -->
-    <string name="channels_search">Search YouTube</string>
+    <!-- The top bar's search button, for screen readers. It opens the "Choosing a search" sheet. -->
+    <string name="channels_search">Search</string>
 
     <!-- The count above the list. -->
     <plurals name="channels_count">

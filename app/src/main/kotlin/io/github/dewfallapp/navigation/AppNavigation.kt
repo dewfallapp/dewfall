@@ -27,6 +27,9 @@ internal enum class Destination {
  * [settings] with SettingsKey, and none ever loses its first key. [selection] holds the destination
  * that shows, so the caller can save it.
  */
+// It is the one place where the screens' actions reach the back stacks, so it has one small
+// function for each way to open a screen, plus the selection and the back gesture.
+@Suppress("TooManyFunctions")
 internal class AppNavigation(
     val inbox: MutableList<NavKey>,
     val channels: MutableList<NavKey>,
@@ -91,7 +94,9 @@ internal class AppNavigation(
 
     fun openChannel(from: NavKey, channelId: ChannelId) = current.openChannel(from, channelId)
 
-    fun openSearch(from: NavKey) = current.openSearch(from)
+    fun openSearch(from: NavKey, startText: String? = null) = current.openSearch(from, startText)
+
+    fun openSubtitleSearch(from: NavKey) = current.openSubtitleSearch(from)
 
     fun openTakeoutImport(from: NavKey) = current.openTakeoutImport(from)
 

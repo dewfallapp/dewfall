@@ -32,8 +32,8 @@ import kotlinx.coroutines.SupervisorJob
  * Replaces DatabaseModule in every emulator test with an in-memory database, built as the app
  * builds its own, with the phone's SQLite, but in memory. Hilt makes new singletons for each test,
  * so each test starts with an empty database, and one test's saved position never changes where the
- * next one starts. It provides everything DatabaseModule provides. See
- * docs/testing.md#emulator-tests.
+ * next one starts. It provides everything DatabaseModule provides, with a SubtitleSearchDao that
+ * counts its searches. See docs/testing.md#emulator-tests.
  */
 @Module
 @TestInstallIn(components = [SingletonComponent::class], replaces = [DatabaseModule::class])
@@ -75,9 +75,13 @@ object TestDatabaseModule {
     @Provides
     fun provideSubtitlesDao(database: DewfallDatabase): SubtitlesDao = database.subtitlesDao()
 
+    /** One for the whole test, so the test can read its count of searches. */
     @Provides
-    fun provideSubtitleSearchDao(database: DewfallDatabase): SubtitleSearchDao =
-        database.subtitleSearchDao()
+    @Singleton
+    fun provideCountingSubtitleSearchDao(database: DewfallDatabase): CountingSubtitleSearchDao =
+        CountingSubtitleSearchDao(database.subtitleSearchDao())
+
+    @Provides fun provideSubtitleSearchDao(dao: CountingSubtitleSearchDao): SubtitleSearchDao = dao
 
     @Provides fun provideClock(): Clock = Clock.System
 

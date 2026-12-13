@@ -48,6 +48,9 @@ dependencies {
     implementation(project(":core:logging"))
     // MainActivity tells the player whether the app can be seen, and the notification opens it.
     implementation(project(":core:playback"))
+    // The "Choosing a search" sheet, which :app shows for the three search buttons. See
+    // docs/architecture.md#navigation.
+    implementation(project(":core:ui"))
     implementation(project(":feature:channel-page-ui"))
     implementation(project(":feature:channels-ui"))
     implementation(project(":feature:downloads-ui"))
@@ -57,6 +60,7 @@ dependencies {
     implementation(project(":feature:onboarding-ui"))
     implementation(project(":feature:player-ui"))
     implementation(project(":feature:settings-ui"))
+    implementation(project(":feature:subtitle-search-ui"))
     implementation(project(":feature:takeout-import-ui"))
     implementation(project(":feature:youtube-search-ui"))
 

@@ -44,6 +44,9 @@ internal class RoomSubtitleSearch @Inject constructor(private val dao: SubtitleS
     override fun savedVideoIds(): Flow<Set<VideoId>> =
         dao.savedVideoIds().map { ids -> ids.mapTo(HashSet(), ::VideoId) }.distinctUntilChanged()
 
+    override fun coveredVideoIds(): Flow<Set<VideoId>> =
+        dao.coveredVideoIds().map { ids -> ids.mapTo(HashSet(), ::VideoId) }.distinctUntilChanged()
+
     /** One video's result from its matched [lines], which all share its details. */
     private fun videoOf(lines: List<SubtitleMatchRow>): SubtitleSearchVideo {
         val first = lines.first()

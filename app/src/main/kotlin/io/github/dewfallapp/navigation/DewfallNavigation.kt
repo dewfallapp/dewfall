@@ -51,6 +51,7 @@ import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import io.github.dewfallapp.R
 import io.github.dewfallapp.core.designsystem.R as DesignR
+import io.github.dewfallapp.core.ui.SearchChoiceSheet
 import io.github.dewfallapp.feature.channelpage.ui.ChannelPage
 import io.github.dewfallapp.feature.channels.ui.Channels
 import io.github.dewfallapp.feature.downloads.ui.Downloads
@@ -59,6 +60,7 @@ import io.github.dewfallapp.feature.onboarding.ui.BatterySetting
 import io.github.dewfallapp.feature.player.ui.MiniPlayer
 import io.github.dewfallapp.feature.player.ui.PlayerRoute
 import io.github.dewfallapp.feature.settings.ui.Settings
+import io.github.dewfallapp.feature.subtitlesearch.ui.SubtitleSearch
 import io.github.dewfallapp.feature.takeoutimport.ui.TakeoutImport
 import io.github.dewfallapp.feature.youtubesearch.ui.YouTubeSearch
 
@@ -98,9 +100,15 @@ private const val SHOWS_NAVIGATION_BAR = "io.github.dewfallapp.navigation.showsN
  * at its end keeps its place (#241). The Box behind them draws the theme's surface color, so the
  * strip a screen keeps for them during a transition matches the screens.
  *
+ * The search button of the inbox, the Channels screen and the Downloads screen shows the "Choosing
+ * a search" sheet over that screen. The destination that asked is saved, so the sheet survives a
+ * configuration change and process death. Its choice opens Search YouTube or Search subtitles on
+ * that destination's back stack, only while the sheet still stands for that destination and its
+ * first screen is still on top.
+ *
  * [opening] is a destination that an intent to MainActivity asked for, such as the wait for space's
  * notification's "Raise limit". It shows at its first screen, and then [onOpen] runs, so the caller
- * forgets it.
+ * forgets it. It closes the sheet, so the sheet never shows over another destination.
  */
 @Composable
 internal fun DewfallNavigation(
@@ -113,6 +121,8 @@ internal fun DewfallNavigation(
     val downloadsStack = rememberNavBackStack(DownloadsKey)
     val settingsStack = rememberNavBackStack(SettingsKey)
     val selection = rememberSaveable { mutableStateOf(Destination.INBOX) }
+    // The destination whose search button showed the sheet, or null while it doesn't show.
+    val choosingSearch = rememberSaveable { mutableStateOf<Destination?>(null) }
     val navigation =
         remember(inboxStack, channelsStack, downloadsStack, settingsStack, selection) {
             AppNavigation(inboxStack, channelsStack, downloadsStack, settingsStack, selection)
@@ -122,6 +132,7 @@ internal fun DewfallNavigation(
     val currentOnOpen by rememberUpdatedState(onOpen)
     LaunchedEffect(opening) {
         if (opening != null) {
+            choosingSearch.value = null
             navigation.select(opening, firstScreen = true)
             currentOnOpen()
         }
@@ -131,7 +142,7 @@ internal fun DewfallNavigation(
     val miniPlayerHeight = remember { mutableStateOf(0.dp) }
     val navigationBarHeight = remember { mutableStateOf(0.dp) }
     val keepRoom = remember { keepRoomAtBottom(miniPlayerHeight, navigationBarHeight) }
-    val provider = entryProvider { screens(navigation) }
+    val provider = entryProvider { screens(navigation) { from -> choosingSearch.value = from } }
     val inboxEntries = rememberDecoratedStack(inboxStack, keepRoom, provider)
     val channelsEntries = rememberDecoratedStack(channelsStack, keepRoom, provider)
     val downloadsEntries = rememberDecoratedStack(downloadsStack, keepRoom, provider)
@@ -160,7 +171,45 @@ internal fun DewfallNavigation(
             }
         }
     }
+    choosingSearch.value?.let { from ->
+        ChoosingSearch(
+            from = from,
+            stillChoosing = { choosingSearch.value == from },
+            navigation = navigation,
+            onDismiss = { choosingSearch.value = null },
+        )
+    }
 }
+
+/**
+ * The "Choosing a search" sheet over [from]'s first screen. A choice opens its search only while
+ * [stillChoosing] says the sheet still stands for [from]: an incoming destination clears the sheet
+ * before the sheet leaves the screen, so a hide that finishes in that frame opens nothing.
+ */
+@Composable
+private fun ChoosingSearch(
+    from: Destination,
+    stillChoosing: () -> Boolean,
+    navigation: AppNavigation,
+    onDismiss: () -> Unit,
+) {
+    val fromKey = from.firstKey
+    SearchChoiceSheet(
+        onDismiss = onDismiss,
+        onSearchYouTube = { if (stillChoosing()) navigation.openSearch(fromKey) },
+        onSearchSubtitles = { if (stillChoosing()) navigation.openSubtitleSearch(fromKey) },
+    )
+}
+
+/** The first screen of the destination, from which its search button shows the sheet. */
+private val Destination.firstKey: NavKey
+    get() =
+        when (this) {
+            Destination.INBOX -> InboxKey
+            Destination.CHANNELS -> ChannelsKey
+            Destination.DOWNLOADS -> DownloadsKey
+            Destination.SETTINGS -> SettingsKey
+        }
 
 /**
  * The entries of [stack], each decorated with its own saved state, its own ViewModels and
@@ -305,13 +354,17 @@ private val Destination.filledGlyph: Int
             Destination.SETTINGS -> DesignR.drawable.ic_settings_filled
         }
 
-/** The inbox's screen, with its actions on the back stacks. */
+/**
+ * The inbox's screen, with its actions on the back stacks. Its search button shows the sheet
+ * through [onChooseSearch].
+ */
 @Composable
-private fun InboxEntry(navigation: AppNavigation) {
+private fun InboxEntry(navigation: AppNavigation, onChooseSearch: (Destination) -> Unit) {
     Inbox(
         onOpenVideo = { videoId -> navigation.openVideo(videoId) },
         onOpenChannel = { channelId -> navigation.openChannel(InboxKey, channelId) },
-        onOpenSearch = { navigation.openSearch(InboxKey) },
+        onOpenSearch = { onChooseSearch(Destination.INBOX) },
+        onOpenYouTubeSearch = { navigation.openSearch(InboxKey) },
         onImportFromTakeout = { navigation.openTakeoutImport(InboxKey) },
         onRaiseLimit = { navigation.select(Destination.SETTINGS, firstScreen = true) },
         onManageDownloads = { navigation.select(Destination.DOWNLOADS, firstScreen = true) },
@@ -320,23 +373,30 @@ private fun InboxEntry(navigation: AppNavigation) {
 
 /**
  * The screens on the back stacks, and the actions that move between them. Only :app sees Navigation
- * 3, so each screen gets plain actions. The video screen's entry fills the window, and the entries
- * of the screens that show the navigation bar say so, for [keepRoomAtBottom]. See
+ * 3, so each screen gets plain actions. The search buttons show the "Choosing a search" sheet
+ * through [onChooseSearch]. The video screen's entry fills the window, and the entries of the
+ * screens that show the navigation bar say so, for [keepRoomAtBottom]. See
  * docs/architecture.md#navigation.
  */
-private fun EntryProviderScope<NavKey>.screens(navigation: AppNavigation) {
-    entry<InboxKey>(metadata = mapOf(SHOWS_NAVIGATION_BAR to true)) { InboxEntry(navigation) }
+private fun EntryProviderScope<NavKey>.screens(
+    navigation: AppNavigation,
+    onChooseSearch: (Destination) -> Unit,
+) {
+    entry<InboxKey>(metadata = mapOf(SHOWS_NAVIGATION_BAR to true)) {
+        InboxEntry(navigation, onChooseSearch)
+    }
     entry<ChannelsKey>(metadata = mapOf(SHOWS_NAVIGATION_BAR to true)) {
         Channels(
             onOpenChannel = { channelId -> navigation.openChannel(ChannelsKey, channelId) },
-            onOpenSearch = { navigation.openSearch(ChannelsKey) },
+            onOpenSearch = { onChooseSearch(Destination.CHANNELS) },
+            onOpenYouTubeSearch = { navigation.openSearch(ChannelsKey) },
             onImportFromTakeout = { navigation.openTakeoutImport(ChannelsKey) },
         )
     }
     entry<DownloadsKey>(metadata = mapOf(SHOWS_NAVIGATION_BAR to true)) {
         Downloads(
             onOpenVideo = { videoId -> navigation.openVideo(videoId) },
-            onOpenSearch = { navigation.openSearch(DownloadsKey) },
+            onOpenSearch = { onChooseSearch(Destination.DOWNLOADS) },
             onOpenSettings = { navigation.select(Destination.SETTINGS) },
         )
     }
@@ -346,13 +406,7 @@ private fun EntryProviderScope<NavKey>.screens(navigation: AppNavigation) {
     entry<BatterySettingKey>(clazzContentKey = { key -> key.entryId }) { key ->
         BatterySetting(onBack = { navigation.close(key) })
     }
-    entry<SearchKey>(clazzContentKey = { key -> key.entryId }) { key ->
-        YouTubeSearch(
-            onOpenVideo = { videoId -> navigation.openVideo(videoId) },
-            onOpenChannel = { channelId -> navigation.openChannel(key, channelId) },
-            onBack = { navigation.close(key) },
-        )
-    }
+    searchScreens(navigation)
     entry<TakeoutImportKey>(clazzContentKey = { key -> key.entryId }) { key ->
         TakeoutImport(onBack = { navigation.close(key) }, onDone = { navigation.close(key) })
     }
@@ -373,6 +427,28 @@ private fun EntryProviderScope<NavKey>.screens(navigation: AppNavigation) {
         ChannelPage(
             channelId = key.channelId,
             onOpenVideo = { videoId -> navigation.openVideo(videoId) },
+            onBack = { navigation.close(key) },
+        )
+    }
+}
+
+/**
+ * The two search screens, Search YouTube, which starts with its key's text, and Search subtitles,
+ * whose "Search YouTube instead" opens Search YouTube on top of it with the query.
+ */
+private fun EntryProviderScope<NavKey>.searchScreens(navigation: AppNavigation) {
+    entry<SearchKey>(clazzContentKey = { key -> key.entryId }) { key ->
+        YouTubeSearch(
+            onOpenVideo = { videoId -> navigation.openVideo(videoId) },
+            onOpenChannel = { channelId -> navigation.openChannel(key, channelId) },
+            onBack = { navigation.close(key) },
+            startText = key.startText,
+        )
+    }
+    entry<SubtitleSearchKey>(clazzContentKey = { key -> key.entryId }) { key ->
+        SubtitleSearch(
+            onOpenVideo = { videoId -> navigation.openVideo(videoId) },
+            onSearchYouTube = { text -> navigation.openSearch(key, text) },
             onBack = { navigation.close(key) },
         )
     }

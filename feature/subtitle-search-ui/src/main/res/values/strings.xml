@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The top bar's back arrow, for screen readers. -->
+    <string name="subtitle_search_back">Back</string>
+    <!-- The screen's title. -->
+    <string name="subtitle_search_title">Search subtitles</string>
+    <!-- The line under the title: how many watched videos have saved subtitles, which the search covers. -->
+    <plurals name="subtitle_search_covered">
+        <item quantity="one">%d watched video with saved subtitles</item>
+        <item quantity="other">%d watched videos with saved subtitles</item>
+    </plurals>
+    <!-- The line under the title when no watched video has saved subtitles. -->
+    <string name="subtitle_search_covered_none">No watched videos with saved subtitles yet</string>
+
+    <!-- The search field's placeholder. -->
+    <string name="subtitle_search_placeholder">Search saved subtitles</string>
+    <!-- The field's glyph, for screen readers. -->
+    <string name="subtitle_search_field_icon">Search</string>
+    <!-- The field's clear button, for screen readers. -->
+    <string name="subtitle_search_clear">Clear search</string>
+
+    <!-- Before a search: the glyph, for screen readers, the title, the body and the note. -->
+    <string name="subtitle_search_intro_icon">Subtitles</string>
+    <string name="subtitle_search_intro_title">Find a moment you remember</string>
+    <string name="subtitle_search_intro_body">Searches the words spoken in videos you\'ve watched, using subtitles saved on this phone. Works offline.</string>
+    <string name="subtitle_search_intro_note">Choose how long subtitles are kept in Settings.</string>
+
+    <!-- Above the results: how many lines matched, in how many videos, such as "6 moments in 3 videos". The first part is subtitle_search_moments, the second subtitle_search_videos. -->
+    <string name="subtitle_search_count">%1$s in %2$s</string>
+    <plurals name="subtitle_search_moments">
+        <item quantity="one">%d moment</item>
+        <item quantity="other">%d moments</item>
+    </plurals>
+    <plurals name="subtitle_search_videos">
+        <item quantity="one">%d video</item>
+        <item quantity="other">%d videos</item>
+    </plurals>
+    <!-- Under the count, when more lines matched than the search returns. -->
+    <string name="subtitle_search_more">More moments matched than show here. Add a word to narrow the search.</string>
+
+    <!-- A card's title when the video's title wasn't saved. -->
+    <string name="subtitle_search_untitled">Untitled video</string>
+    <!-- A card's watched words, counted by the calendar. -->
+    <string name="subtitle_search_watched_today">Watched today</string>
+    <string name="subtitle_search_watched_yesterday">Watched yesterday</string>
+    <plurals name="subtitle_search_watched_days">
+        <item quantity="one">Watched %d day ago</item>
+        <item quantity="other">Watched %d days ago</item>
+    </plurals>
+    <plurals name="subtitle_search_watched_weeks">
+        <item quantity="one">Watched %d week ago</item>
+        <item quantity="other">Watched %d weeks ago</item>
+    </plurals>
+    <plurals name="subtitle_search_watched_months">
+        <item quantity="one">Watched %d month ago</item>
+        <item quantity="other">Watched %d months ago</item>
+    </plurals>
+    <plurals name="subtitle_search_watched_years">
+        <item quantity="one">Watched %d year ago</item>
+        <item quantity="other">Watched %d years ago</item>
+    </plurals>
+    <!-- A card's words for a video that isn't downloaded. -->
+    <string name="subtitle_search_not_downloaded">Not downloaded</string>
+    <!-- What a screen reader says to open a card's video. -->
+    <string name="subtitle_search_open_video">Open video</string>
+
+    <!-- What a screen reader says for a moment: its time in words, then its line. -->
+    <string name="subtitle_search_moment">%1$s. %2$s</string>
+    <!-- A moment's time in words: its hours, minutes and seconds, each left out when zero, such as "3 minutes 12 seconds". -->
+    <plurals name="subtitle_search_spoken_hours">
+        <item quantity="one">%d hour</item>
+        <item quantity="other">%d hours</item>
+    </plurals>
+    <plurals name="subtitle_search_spoken_minutes">
+        <item quantity="one">%d minute</item>
+        <item quantity="other">%d minutes</item>
+    </plurals>
+    <plurals name="subtitle_search_spoken_seconds">
+        <item quantity="one">%d second</item>
+        <item quantity="other">%d seconds</item>
+    </plurals>
+    <!-- Two or three parts of a spoken time, in order. -->
+    <string name="subtitle_search_spoken_two">%1$s %2$s</string>
+    <string name="subtitle_search_spoken_three">%1$s %2$s %3$s</string>
+
+    <!-- No line matched: the title, and the body with the number of watched videos with saved subtitles and the query. -->
+    <string name="subtitle_search_no_results_title">No moments found</string>
+    <plurals name="subtitle_search_no_results_body">
+        <item quantity="one">Your watched video doesn\'t mention “%2$s”. This search only covers videos you\'ve watched.</item>
+        <item quantity="other">None of your %1$d watched videos mention “%2$s”. This search only covers videos you\'ve watched.</item>
+    </plurals>
+    <!-- The body when the number can't be read. -->
+    <string name="subtitle_search_no_results_body_unknown">None of your watched videos mention “%1$s”. This search only covers videos you\'ve watched.</string>
+    <!-- The body when no watched video has saved subtitles. -->
+    <string name="subtitle_search_no_results_body_none">None of your watched videos have saved subtitles yet. This search only covers videos you\'ve watched.</string>
+    <!-- The button that opens Search YouTube with the same words. -->
+    <string name="subtitle_search_youtube_instead">Search YouTube instead</string>
+
+    <!-- A search failed because the phone's database couldn't be read: the glyph, for screen readers, the title and the body. -->
+    <string name="subtitle_search_failed_icon">Couldn\'t search</string>
+    <string name="subtitle_search_failed_title">Your subtitles can\'t be searched</string>
+    <string name="subtitle_search_failed_body">Dewfall couldn\'t read what it keeps on this phone. Restarting the app may help.</string>
+</resources>

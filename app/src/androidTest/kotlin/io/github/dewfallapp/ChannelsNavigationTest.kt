@@ -132,6 +132,7 @@ class ChannelsNavigationTest {
         openChannelsList()
 
         compose.onNodeWithContentDescription(searchButton).performClick()
+        compose.chooseSearchYouTube()
         waitFor(hasSetTextAction())
         waitForNo(hasText(inboxLabel) and isSelectable())
 
@@ -156,6 +157,7 @@ class ChannelsNavigationTest {
         tap(channelsLabel)
         waitFor(hasText(channelsCount))
         compose.onNodeWithContentDescription(searchButton).performClick()
+        compose.chooseSearchYouTube()
         search(TestVideo.QUERY)
         waitFor(hasText(TestVideo.CHANNEL_EXCERPT))
         compose.onNodeWithText(TestVideo.CHANNEL_EXCERPT).performClick()

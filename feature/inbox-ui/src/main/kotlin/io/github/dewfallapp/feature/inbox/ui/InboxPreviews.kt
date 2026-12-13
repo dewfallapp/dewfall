@@ -161,6 +161,7 @@ internal fun InboxPreview(state: InboxState, dynamicColor: Boolean = false) {
                 onOpenVideo = {},
                 onOpenChannel = {},
                 onOpenSearch = {},
+                onOpenYouTubeSearch = {},
                 onImportFromTakeout = {},
                 onCheck = {},
                 onRaiseLimit = {},

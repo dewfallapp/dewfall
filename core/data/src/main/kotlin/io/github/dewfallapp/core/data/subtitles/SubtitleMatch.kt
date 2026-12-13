@@ -1,5 +1,7 @@
 package io.github.dewfallapp.core.data.subtitles
 
+import io.github.dewfallapp.core.model.isLetterOrDigit
+
 /** Only this many words of a query count, as the transcript-search spec says. */
 internal const val MAX_QUERY_WORDS = 20
 
@@ -60,19 +62,6 @@ private fun partsOf(word: String): List<String> {
     if (part.isNotEmpty()) parts += part.toString()
     return parts
 }
-
-private fun isLetterOrDigit(codePoint: Int): Boolean =
-    when (Character.getType(codePoint).toByte()) {
-        Character.UPPERCASE_LETTER,
-        Character.LOWERCASE_LETTER,
-        Character.TITLECASE_LETTER,
-        Character.MODIFIER_LETTER,
-        Character.OTHER_LETTER,
-        Character.DECIMAL_DIGIT_NUMBER,
-        Character.LETTER_NUMBER,
-        Character.OTHER_NUMBER -> true
-        else -> false
-    }
 
 private fun isPartOfAWord(codePoint: Int): Boolean =
     isLetterOrDigit(codePoint) ||

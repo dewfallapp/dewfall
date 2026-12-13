@@ -151,8 +151,8 @@ private class FakeSubscribeWithUploads(
 }
 
 /**
- * Answers which videos have saved subtitles from [saved], or throws when [fails]. The page doesn't
- * search.
+ * Answers which videos have saved subtitles from [saved], or, when [fails], [saved]'s set and then
+ * a throw. The page doesn't search.
  */
 private class FakeSubtitleSearch : SubtitleSearch {
     val saved = MutableStateFlow<Set<VideoId>>(emptySet())
@@ -162,7 +162,18 @@ private class FakeSubtitleSearch : SubtitleSearch {
         error("The channel page doesn't search")
 
     override fun savedVideoIds(): Flow<Set<VideoId>> =
-        if (fails) flow { throw IllegalStateException("The database can't be read") } else saved
+        if (fails) {
+            flow {
+                // The set first, so a test sees that the failure clears a set it showed.
+                emit(saved.value)
+                throw IllegalStateException("The database can't be read")
+            }
+        } else {
+            saved
+        }
+
+    /** This screen doesn't read it. */
+    override fun coveredVideoIds(): Flow<Set<VideoId>> = emptyFlow()
 }
 
 /**
@@ -490,6 +501,7 @@ class ChannelViewModelTest {
     @Test
     fun `a read of the saved subtitles that throws shows no mark and the page as it was`() =
         runTest {
+            subtitles.saved.value = setOf(SAVED_VIDEO)
             subtitles.fails = true
             val viewModel = viewModel()
             uploads.loads.single().answer.complete(uploads())

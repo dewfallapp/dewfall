@@ -7,6 +7,8 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertNotEquals
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 private val VIDEO = VideoId("aqz-KE-bpKQ")
@@ -297,6 +299,61 @@ class BackStackTest {
     }
 
     @Test
+    fun `search opens with no start text from the sheet`() {
+        backStack.openSearch(InboxKey)
+
+        assertNull(assertIs<SearchKey>(backStack.last()).startText)
+    }
+
+    @Test
+    fun `subtitle search opens from the Downloads screen once, and close keeps it`() {
+        val downloads = mutableListOf<NavKey>(DownloadsKey)
+        downloads.openSubtitleSearch(DownloadsKey)
+        downloads.openSubtitleSearch(DownloadsKey)
+        val subtitles = assertIs<SubtitleSearchKey>(downloads.last())
+        assertEquals(2, downloads.size)
+
+        downloads.close(subtitles)
+        downloads.close(subtitles)
+
+        assertEquals(listOf<NavKey>(DownloadsKey), downloads)
+    }
+
+    @Test
+    fun `subtitle search opens only while the screen it opens from is on top`() {
+        backStack.openVideo(VIDEO)
+
+        backStack.openSubtitleSearch(InboxKey)
+
+        assertIs<PlayerKey>(backStack.last())
+    }
+
+    @Test
+    fun `subtitle search opened again gets a new entry`() {
+        backStack.openSubtitleSearch(InboxKey)
+        val first = assertIs<SubtitleSearchKey>(backStack.last())
+        backStack.close(first)
+        backStack.openSubtitleSearch(InboxKey)
+
+        assertNotEquals(first.entryId, assertIs<SubtitleSearchKey>(backStack.last()).entryId)
+    }
+
+    @Test
+    fun `search YouTube opens from subtitle search with its text, and back returns to it`() {
+        backStack.openSubtitleSearch(InboxKey)
+        val subtitles = assertIs<SubtitleSearchKey>(backStack.last())
+
+        backStack.openSearch(subtitles, startText = "light")
+        backStack.openSearch(subtitles, startText = "light")
+        val search = assertIs<SearchKey>(backStack.last())
+        assertEquals("light", search.startText)
+        assertEquals(3, backStack.size)
+
+        backStack.close(search)
+        assertEquals(listOf(InboxKey, subtitles), backStack)
+    }
+
+    @Test
     fun `the navigation bar shows on the first screens and channel pages only`() {
         assertTrue(backStack.showsNavigationBar())
         assertTrue(listOf<NavKey>(ChannelsKey).showsNavigationBar())
@@ -310,5 +367,9 @@ class BackStackTest {
 
         val search = listOf(InboxKey, SearchKey(entryId = "e"))
         assertFalse(search.showsNavigationBar())
+
+        val subtitles = listOf(InboxKey, SubtitleSearchKey(entryId = "e"))
+        assertFalse(subtitles.showsNavigationBar())
+        assertTrue(subtitles.showsMiniPlayer())
     }
 }

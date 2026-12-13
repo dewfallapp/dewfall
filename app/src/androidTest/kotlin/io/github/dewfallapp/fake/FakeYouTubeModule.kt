@@ -28,30 +28,37 @@ import okhttp3.Call
  * can open, and the player's media clients with [AssetMedia]. Nothing builds NewPipeYouTube, so no
  * request reaches YouTube or googlevideo.com. The repositories in `:core:data` are the real ones.
  * While [FakeNetwork] has YouTube off, the details, the stream links and the channel answer
- * NETWORK. StreamLinkCalls counts every call for the stream links. See
- * docs/testing.md#emulator-tests.
+ * NETWORK. StreamLinkCalls counts every call for the stream links, and SearchCalls every search.
+ * See docs/testing.md#emulator-tests.
  */
 @Module
 @TestInstallIn(components = [SingletonComponent::class], replaces = [YouTubeModule::class])
 object FakeYouTubeModule {
     @Provides
-    fun provideSearch(): SearchRemoteDataSource = SearchRemoteDataSource { query ->
-        when (query) {
-            TestVideo.QUERY ->
-                YouTubeResult.Success(
-                    SearchResults(
-                        channels = listOf(TestVideo.searchChannel),
-                        videos = listOf(TestVideo.summary, TestVideo.otherSummary),
-                    ),
-                )
-            TestVideo.LONG_QUERY ->
-                YouTubeResult.Success(
-                    SearchResults(channels = emptyList(), videos = TestVideo.longResults),
-                )
-            else ->
-                YouTubeResult.Success(SearchResults(channels = emptyList(), videos = emptyList()))
+    fun provideSearch(calls: SearchCalls): SearchRemoteDataSource =
+        SearchRemoteDataSource { query ->
+            calls.record()
+            when (query) {
+                TestVideo.QUERY -> {
+                    YouTubeResult.Success(
+                        SearchResults(
+                            channels = listOf(TestVideo.searchChannel),
+                            videos = listOf(TestVideo.summary, TestVideo.otherSummary),
+                        ),
+                    )
+                }
+                TestVideo.LONG_QUERY -> {
+                    YouTubeResult.Success(
+                        SearchResults(channels = emptyList(), videos = TestVideo.longResults),
+                    )
+                }
+                else -> {
+                    YouTubeResult.Success(
+                        SearchResults(channels = emptyList(), videos = emptyList()),
+                    )
+                }
+            }
         }
-    }
 
     @Provides
     fun provideVideoDetails(network: FakeNetwork): VideoDetailsRemoteDataSource =
@@ -122,6 +129,8 @@ object FakeYouTubeModule {
 
     /** One for the whole test, so the test can read how often the links were asked for. */
     @Provides @Singleton fun provideStreamLinkCalls(): StreamLinkCalls = StreamLinkCalls()
+
+    @Provides @Singleton fun provideSearchCalls(): SearchCalls = SearchCalls()
 
     /** One for the whole test, so the test can read its request counts. */
     @Provides

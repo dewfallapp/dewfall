@@ -6,7 +6,7 @@ The inbox is Dewfall's home screen: a calm list of the new videos from the chann
 ## Requirements
 
 ### Requirement: The app opens on the inbox
-The app SHALL open on the inbox once onboarding has ended, as the onboarding spec says. Its top bar SHALL show "Dewfall", "Inbox" under it, or "Checking for new videos" while a check runs, and a search button, which a screen reader SHALL hear as "Search YouTube". The inbox SHALL have no back arrow, because no screen sits under it, and the back gesture on it SHALL leave the app as Android does.
+The app SHALL open on the inbox once onboarding has ended, as the onboarding spec says. Its top bar SHALL show "Dewfall", "Inbox" under it, or "Checking for new videos" while a check runs, and a search button, which a screen reader SHALL hear as "Search". The inbox SHALL have no back arrow, because no screen sits under it, and the back gesture on it SHALL leave the app as Android does.
 
 #### Scenario: Opening the app
 - **WHEN** the user opens the app after onboarding has ended
@@ -16,8 +16,12 @@ The app SHALL open on the inbox once onboarding has ended, as the onboarding spe
 - **WHEN** the user opens the app while onboarding hasn't ended
 - **THEN** onboarding shows instead of the inbox
 
-#### Scenario: Opening Search YouTube
+#### Scenario: Choosing a search
 - **WHEN** the user taps the search button
+- **THEN** the "Choosing a search" sheet opens over the inbox, as the transcript-search spec's "The search button offers both searches" says
+
+#### Scenario: Opening Search YouTube
+- **WHEN** the user taps the search button, then "Search YouTube" in the sheet
 - **THEN** Search YouTube opens over the inbox
 
 ### Requirement: The inbox shows only unwatched videos of subscribed channels
@@ -148,7 +152,7 @@ When the app can't read what it keeps on the phone for the inbox, the inbox SHAL
 
 #### Scenario: A database that can't be read
 - **WHEN** the user opens the app and the inbox's read fails
-- **THEN** the inbox says "Your inbox can't be shown", the app stays open, and the search button opens Search YouTube
+- **THEN** the inbox says "Your inbox can't be shown", the app stays open, and the search button opens the "Choosing a search" sheet
 
 ### Requirement: The inbox fits any window
 On a phone the inbox SHALL stay in portrait. In any window wider than a phone in portrait, such as a tablet, an unfolded foldable, landscape on a large screen or split screen, it SHALL keep its content in one column of readable width, centered, and its background SHALL fill the window. No text or control SHALL sit under the navigation bar.
@@ -181,11 +185,11 @@ A configuration change, such as a theme change, a fold or a resized window, SHAL
 
 #### Scenario: Process death
 - **WHEN** the system ends the app's process in the background while the inbox shows, and the user comes back
-- **THEN** the inbox shows the same videos, and the state Android saved holds no video title or channel name, and no video ID, channel ID or search text beyond those of open video screens, open channel pages and open Search YouTube screens, in any destination, as the player, subscriptions and youtube-search specs allow
+- **THEN** the inbox shows the same videos, and the state Android saved holds no video title or channel name, and no video ID, channel ID or search text beyond those of open video screens, open channel pages, open Search YouTube screens, with the start text that Search subtitles gave one, and open Search subtitles screens, in any destination, as the player, subscriptions, youtube-search and transcript-search specs allow
 
 #### Scenario: Process death on a page opened from the inbox
 - **WHEN** the system ends the app's process while a video screen or channel page opened from the inbox shows
-- **THEN** the state Android saved holds that page's own video or channel ID, as the player spec and the subscriptions spec allow, nothing from the inbox, and from the Channels and Downloads destinations only the IDs of their open channel pages and the text of their open Search YouTube screens. Those destinations hold no video screen then, because the navigation bar hides on the video screen, so a video screen is only ever the last screen of the destination that shows
+- **THEN** the state Android saved holds that page's own video or channel ID, as the player spec and the subscriptions spec allow, nothing from the inbox, and from the Channels and Downloads destinations only the IDs of their open channel pages, the text of their open Search YouTube screens, with the start text that Search subtitles gave one, and the text of their open Search subtitles screens. Those destinations hold no video screen then, because the navigation bar hides on the video screen, so a video screen is only ever the last screen of the destination that shows
 
 ### Requirement: The inbox keeps videos private
 The inbox SHALL never log a video's ID or title, or a channel's ID or name, and SHALL send nothing to any server, apart from the requests for the images it shows, as the list-images spec says, the requests of a check for new videos that the user started or that the app runs by itself, as the background-sync spec says, and the requests of a download that the user started. A check's requests SHALL go only to YouTube, through the YouTube layer, and to YouTube's image hosts for the subscribed channels' pictures, as the subscriptions spec's "A check keeps each subscribed channel's picture" says. A download's requests SHALL go only to YouTube, through the YouTube layer, and to i.ytimg.com, YouTube's image host for thumbnails, for the download's one thumbnail request, as the downloads spec's "Downloads stay private" says, which also allows the requests that save a finished download's subtitles. Showing the inbox SHALL send no request to YouTube, apart from the requests for its images, as the list-images spec says, and from going on with a download the user started that Android couldn't schedule while the app didn't show, as the downloads spec says, and from the app's own check when it is due.
@@ -222,7 +226,7 @@ The app SHALL show a navigation bar at the bottom with four destinations, "Inbox
 - **THEN** the inbox shows, and "Inbox" is selected
 
 ### Requirement: The navigation bar shows only where it leads
-The navigation bar SHALL show on the inbox, the Channels screen, the Downloads screen, the Settings screen and a channel page. It SHALL hide on Search YouTube, the video screen and the battery step opened from Settings. While a channel page shows, the destination it was opened from SHALL be selected.
+The navigation bar SHALL show on the inbox, the Channels screen, the Downloads screen, the Settings screen and a channel page. It SHALL hide on Search YouTube, Search subtitles, the video screen and the battery step opened from Settings. While a channel page shows, the destination it was opened from SHALL be selected.
 
 #### Scenario: A channel page from the Channels screen
 - **WHEN** the user opens a channel from the Channels screen
@@ -234,6 +238,10 @@ The navigation bar SHALL show on the inbox, the Channels screen, the Downloads s
 
 #### Scenario: Search YouTube
 - **WHEN** the user opens Search YouTube from the inbox
+- **THEN** no navigation bar shows
+
+#### Scenario: Search subtitles
+- **WHEN** the user opens Search subtitles from the inbox
 - **THEN** no navigation bar shows
 
 #### Scenario: Settings

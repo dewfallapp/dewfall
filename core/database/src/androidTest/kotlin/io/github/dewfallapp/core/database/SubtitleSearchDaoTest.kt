@@ -419,6 +419,47 @@ class SubtitleSearchDaoTest {
         collector.cancel()
     }
 
+    /** The IDs that [SubtitleSearchDao.coveredVideoIds] gives now. */
+    private suspend fun coveredIds() = search.coveredVideoIds().first().toSet()
+
+    @Test
+    fun onlySavedAndWatchedSubtitlesAreCovered() = runTest {
+        saveWatched(videoId(1), "a watched line")
+        save(videoId(2), "an unwatched line")
+        save(videoId(3), "a line marked unwatched")
+        watch(videoId(3))
+        watchStates.markUnwatched(videoId(3), TUESDAY + 1.days)
+        subtitles.want(videoId(4))
+        watch(videoId(4))
+        subtitles.want(videoId(5))
+        subtitles.setNone(videoId(5), MONDAY)
+        watch(videoId(5))
+
+        assertEquals(setOf(videoId(1)), coveredIds())
+    }
+
+    @Test
+    fun aSaveADeleteAndAWatchMarkChangeTheCoveredSet() = runTest {
+        saveWatched(videoId(1), "an old line")
+        val seen = Channel<Set<String>>(Channel.UNLIMITED)
+        val collector =
+            launch(Dispatchers.Default) {
+                search.coveredVideoIds().collect { seen.send(it.toSet()) }
+            }
+        seen.next(setOf(videoId(1)))
+
+        save(videoId(2), "a newer line", savedAt = MONDAY + 2.days)
+        watch(videoId(2))
+        seen.next(setOf(videoId(1), videoId(2)))
+
+        subtitles.deleteOlderThan(cutoff = MONDAY + 1.days, maxTries = 3)
+        seen.next(setOf(videoId(2)))
+
+        watchStates.markUnwatched(videoId(2), WEDNESDAY)
+        seen.next(emptySet())
+        collector.cancel()
+    }
+
     /** Waits for the Flow to send [expected], skipping the sets it sent before. */
     private suspend fun Channel<Set<String>>.next(expected: Set<String>) =
         withContext(Dispatchers.Default) {
