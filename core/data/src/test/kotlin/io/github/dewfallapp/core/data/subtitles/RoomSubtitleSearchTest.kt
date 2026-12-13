@@ -64,7 +64,7 @@ private class FakeSubtitleSearchDao(
 
 class RoomSubtitleSearchTest {
     @Test
-    fun aQueryWithNoLetterOrDigitReadsNothing() = runTest {
+    fun `a query with no letter or digit reads nothing`() = runTest {
         val dao = FakeSubtitleSearchDao(listOf(row(1, 1, 0)))
 
         val results = RoomSubtitleSearch(dao).search("?! --")
@@ -74,7 +74,7 @@ class RoomSubtitleSearchTest {
     }
 
     @Test
-    fun itAsksForTheBuiltMatchAndOneLineMoreThanTheCap() = runTest {
+    fun `it asks for the built match and one line more than the cap`() = runTest {
         val dao = FakeSubtitleSearchDao()
 
         RoomSubtitleSearch(dao).search("light straightedge")
@@ -83,7 +83,7 @@ class RoomSubtitleSearchTest {
     }
 
     @Test
-    fun fiveHundredLinesAreAllWithNoMore() = runTest {
+    fun `five hundred lines are all, with no more`() = runTest {
         val rows = (500 downTo 1).map { row(it.toLong(), 1, it * 1_000L) }
 
         val results = RoomSubtitleSearch(FakeSubtitleSearchDao(rows)).search("light")
@@ -93,7 +93,7 @@ class RoomSubtitleSearchTest {
     }
 
     @Test
-    fun fiveHundredAndOneLinesKeepTheFirstFiveHundredAndSayMore() = runTest {
+    fun `five hundred and one lines keep the first five hundred and say more`() = runTest {
         // Rowids descending, as the query gives them: the 501st row is the smallest rowid.
         val rows = (501 downTo 1).map { row(it.toLong(), 1, it * 1_000L) }
 
@@ -106,7 +106,7 @@ class RoomSubtitleSearchTest {
     }
 
     @Test
-    fun videosComeNewestWatchedFirstWhateverTheirRowOrder() = runTest {
+    fun `videos come newest watched first, whatever their row order`() = runTest {
         // Video 1 was saved last, so its rows come first, but video 2 was watched later.
         val rows =
             listOf(
@@ -124,7 +124,7 @@ class RoomSubtitleSearchTest {
     }
 
     @Test
-    fun videosWatchedAtTheSameTimeComeByTheirIds() = runTest {
+    fun `videos watched at the same time come by their IDs`() = runTest {
         val rows = listOf(row(20, 2, 0), row(10, 1, 0))
 
         val results = RoomSubtitleSearch(FakeSubtitleSearchDao(rows)).search("light")
@@ -133,7 +133,7 @@ class RoomSubtitleSearchTest {
     }
 
     @Test
-    fun aVideosLinesComeByStartThenId() = runTest {
+    fun `a video's lines come by start, then ID`() = runTest {
         val rows =
             listOf(
                 row(14, 1, 2_461_000),
@@ -148,7 +148,7 @@ class RoomSubtitleSearchTest {
     }
 
     @Test
-    fun everyColumnIsMapped() = runTest {
+    fun `every column is mapped`() = runTest {
         val rows =
             listOf(
                 row(
@@ -193,7 +193,7 @@ class RoomSubtitleSearchTest {
     }
 
     @Test
-    fun missingDetailsStayMissing() = runTest {
+    fun `missing details stay missing`() = runTest {
         val rows =
             listOf(
                 row(1, 1, 0)
@@ -216,7 +216,7 @@ class RoomSubtitleSearchTest {
     }
 
     @Test
-    fun aDatabaseFailureIsThrownOn() = runTest {
+    fun `a database failure is thrown on`() = runTest {
         val failure = IllegalStateException("The database failed")
 
         val thrown =
