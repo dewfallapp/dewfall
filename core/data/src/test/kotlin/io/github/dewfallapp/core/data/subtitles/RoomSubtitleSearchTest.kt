@@ -53,17 +53,20 @@ private fun row(
     )
 
 /**
- * Records each call and answers with [rows], or throws [failure]. Its saved IDs are [savedIds], a
- * Flow that a test may give any answers.
+ * Records each call and answers with [rows], or throws [failure]. Its saved IDs are [savedIds] and
+ * its covered IDs [coveredIds], Flows that a test may give any answers.
  */
 private class FakeSubtitleSearchDao(
     private val rows: List<SubtitleMatchRow> = emptyList(),
     private val failure: Exception? = null,
     private val savedIds: Flow<List<String>> = MutableStateFlow(emptyList()),
+    private val coveredIds: Flow<List<String>> = MutableStateFlow(emptyList()),
 ) : SubtitleSearchDao() {
     val calls = mutableListOf<Pair<String, Int>>()
 
     override fun savedVideoIds(): Flow<List<String>> = savedIds
+
+    override fun coveredVideoIds(): Flow<List<String>> = coveredIds
 
     override suspend fun search(match: String, limit: Int): List<SubtitleMatchRow> {
         calls += match to limit
@@ -277,6 +280,38 @@ class RoomSubtitleSearchTest {
         val thrown =
             assertFailsWith<IllegalStateException> {
                 RoomSubtitleSearch(dao).savedVideoIds().toList()
+            }
+
+        assertSame(failure, thrown)
+    }
+
+    @Test
+    fun `covered IDs become a set of video IDs, without repeats`() = runTest {
+        val answers = flow {
+            emit(listOf(videoId(2), videoId(1)))
+            emit(listOf(videoId(1), videoId(2)))
+            emit(listOf(videoId(2)))
+        }
+
+        val sets =
+            RoomSubtitleSearch(FakeSubtitleSearchDao(coveredIds = answers))
+                .coveredVideoIds()
+                .toList()
+
+        assertEquals(
+            listOf(setOf(VideoId(videoId(1)), VideoId(videoId(2))), setOf(VideoId(videoId(2)))),
+            sets,
+        )
+    }
+
+    @Test
+    fun `a failed read of the covered IDs is thrown on`() = runTest {
+        val failure = IllegalStateException("The database failed")
+        val dao = FakeSubtitleSearchDao(coveredIds = flow { throw failure })
+
+        val thrown =
+            assertFailsWith<IllegalStateException> {
+                RoomSubtitleSearch(dao).coveredVideoIds().toList()
             }
 
         assertSame(failure, thrown)

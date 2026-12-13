@@ -23,6 +23,7 @@ import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.onStart
 
@@ -154,4 +155,7 @@ internal class FakeSubtitleSearch : SubtitleSearch {
 
     override fun savedVideoIds(): Flow<Set<VideoId>> =
         if (fails) flow { throw IllegalStateException("The database can't be read") } else saved
+
+    /** This screen doesn't read it. */
+    override fun coveredVideoIds(): Flow<Set<VideoId>> = emptyFlow()
 }

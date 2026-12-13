@@ -98,4 +98,17 @@ abstract class SubtitleSearchDao {
      */
     @Query("SELECT video_id FROM video_subtitles WHERE state = 'SAVED'")
     abstract fun savedVideoIds(): Flow<List<String>>
+
+    /**
+     * The IDs of the videos that a search covers: their subtitles are saved and they are marked
+     * watched now. In no order, again after every write to `video_subtitles` or `watch_state`, so
+     * also while a video plays and its position is written. Search subtitles' count line reads it,
+     * and searches again when the set changes. See docs/architecture.md#searching-subtitles.
+     */
+    @Query(
+        "SELECT s.video_id FROM video_subtitles AS s " +
+            "JOIN watch_state AS w ON w.video_id = s.video_id " +
+            "WHERE s.state = 'SAVED' AND w.watched_at IS NOT NULL",
+    )
+    abstract fun coveredVideoIds(): Flow<List<String>>
 }

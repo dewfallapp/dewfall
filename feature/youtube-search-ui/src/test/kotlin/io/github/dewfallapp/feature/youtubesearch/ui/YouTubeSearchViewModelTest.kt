@@ -37,6 +37,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
@@ -152,6 +153,9 @@ private class FakeSubtitleSearch : SubtitleSearch {
 
     override fun savedVideoIds(): Flow<Set<VideoId>> =
         if (fails) flow { throw IllegalStateException("The database can't be read") } else saved
+
+    /** This screen doesn't read it. */
+    override fun coveredVideoIds(): Flow<Set<VideoId>> = emptyFlow()
 }
 
 /**

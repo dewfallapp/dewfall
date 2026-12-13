@@ -26,4 +26,13 @@ interface SubtitleSearch {
      * log them. See ADR 0007.
      */
     fun savedVideoIds(): Flow<Set<VideoId>>
+
+    /**
+     * The IDs of the videos that [search] covers: their subtitles are saved and they are marked
+     * watched now. Again whenever that set changes, and never the same set twice in a row, so
+     * playback's position writes send nothing. Search subtitles' count line reads it, and searches
+     * again when it changes. Main-safe. The Flow throws when the database fails. The IDs are user
+     * data: never log them. See ADR 0007.
+     */
+    fun coveredVideoIds(): Flow<Set<VideoId>>
 }

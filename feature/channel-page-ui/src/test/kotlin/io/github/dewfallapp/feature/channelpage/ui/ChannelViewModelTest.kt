@@ -163,6 +163,9 @@ private class FakeSubtitleSearch : SubtitleSearch {
 
     override fun savedVideoIds(): Flow<Set<VideoId>> =
         if (fails) flow { throw IllegalStateException("The database can't be read") } else saved
+
+    /** This screen doesn't read it. */
+    override fun coveredVideoIds(): Flow<Set<VideoId>> = emptyFlow()
 }
 
 /**
