@@ -53,6 +53,7 @@ import io.github.dewfallapp.core.model.VideoId
 import io.github.dewfallapp.core.ui.ChannelAvatar
 import io.github.dewfallapp.core.ui.DownloadStatusControl
 import io.github.dewfallapp.core.ui.DownloadStatusWords
+import io.github.dewfallapp.core.ui.SubtitlesBadge
 import io.github.dewfallapp.core.ui.VideoRowItem
 import io.github.dewfallapp.feature.inbox.logic.InboxContent
 import io.github.dewfallapp.feature.inbox.logic.InboxGroup
@@ -160,6 +161,7 @@ private fun Content(
                 onOpenVideo = onOpenVideo,
                 onOpenChannel = onOpenChannel,
                 downloads = downloads,
+                savedSubtitleIds = state.savedSubtitleIds,
                 modifier = modifier,
             )
         }
@@ -262,6 +264,7 @@ private fun Cards(
     onOpenVideo: (VideoId) -> Unit,
     onOpenChannel: (ChannelId) -> Unit,
     downloads: RowDownloads,
+    savedSubtitleIds: Set<VideoId>,
     modifier: Modifier = Modifier,
 ) {
     LazyColumn(
@@ -282,6 +285,7 @@ private fun Cards(
                 onOpenVideo = onOpenVideo,
                 onOpenChannel = onOpenChannel,
                 downloads = downloads,
+                savedSubtitleIds = savedSubtitleIds,
                 modifier = Modifier.padding(bottom = DewfallSpacing.md),
             )
         }
@@ -299,7 +303,8 @@ private fun Cards(
 
 /**
  * One channel's card: its channel row, which opens the channel, then its videos, each with its
- * download status from [downloads], or none while the statuses can't be read.
+ * download status from [downloads], or none while the statuses can't be read, and the searchable
+ * mark when its ID is in [savedSubtitleIds].
  */
 @Composable
 private fun Card(
@@ -309,6 +314,7 @@ private fun Card(
     onOpenVideo: (VideoId) -> Unit,
     onOpenChannel: (ChannelId) -> Unit,
     downloads: RowDownloads,
+    savedSubtitleIds: Set<VideoId>,
     modifier: Modifier = Modifier,
 ) {
     val openVideo = stringResource(R.string.inbox_open_video)
@@ -337,6 +343,7 @@ private fun Card(
                         onOpenVideo(video.id)
                     },
                 savedThumbnail = (status as? DownloadStatus.Downloaded)?.savedThumbnail,
+                badges = if (video.id in savedSubtitleIds) ({ SubtitlesBadge() }) else null,
                 statusWords = status?.let { { DownloadStatusWords(it) } },
                 statusControl =
                     status?.let {

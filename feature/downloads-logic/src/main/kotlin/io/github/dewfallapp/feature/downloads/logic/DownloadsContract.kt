@@ -64,7 +64,9 @@ val KeptMarks.ids: Set<VideoId>
  * The Downloads screen's state: its [list], the space downloads take, [bytesInUse], which videos
  * are [kept], the storage [limit], null until it is read, and the app's own downloads' [spaceWait],
  * null while they don't wait for space or it can't be read, with [spaceWaitUnreadable] true when
- * its last read threw, so the screen reads it again when it shows again.
+ * its last read threw, so the screen reads it again when it shows again. [savedSubtitleIds] are the
+ * videos whose subtitles are saved on the phone, whose rows show the searchable mark; it is empty
+ * until the phone answers and while it can't be read.
  */
 data class DownloadsState(
     val list: DownloadsList = DownloadsList.Loading,
@@ -73,6 +75,7 @@ data class DownloadsState(
     val limit: StorageLimit? = null,
     val spaceWait: SpaceWait? = null,
     val spaceWaitUnreadable: Boolean = false,
+    val savedSubtitleIds: Set<VideoId> = emptySet(),
 ) : MviState
 
 /**
@@ -118,6 +121,12 @@ sealed interface DownloadsIntent : MviIntent {
 
     /** The read of the marks threw, so the rows show no badge instead of crashing the app. */
     data object KeptUnreadable : DownloadsIntent
+
+    /**
+     * The phone answered that the subtitles of the videos with [videoIds] are saved. A read that
+     * throws comes as an empty set, so the rows show no mark and the screen works as before.
+     */
+    data class SavedSubtitlesRead(val videoIds: Set<VideoId>) : DownloadsIntent
 
     /** The user tapped "Pause" on a waiting or running download. */
     data class Pause(val videoId: VideoId) : DownloadsIntent

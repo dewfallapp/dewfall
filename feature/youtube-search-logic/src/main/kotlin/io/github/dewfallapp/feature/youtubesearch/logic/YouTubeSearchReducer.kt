@@ -38,6 +38,9 @@ object YouTubeSearchReducer : Reducer<YouTubeSearchState, YouTubeSearchIntent, N
                 }
                 is YouTubeSearchIntent.UnsubscribeConfirmed,
                 YouTubeSearchIntent.UnsubscribeCancelled -> state.copy(confirmingUnsubscribe = null)
+                is YouTubeSearchIntent.SavedSubtitlesRead -> {
+                    state.copy(savedSubtitleIds = intent.videoIds)
+                }
             },
         )
 }

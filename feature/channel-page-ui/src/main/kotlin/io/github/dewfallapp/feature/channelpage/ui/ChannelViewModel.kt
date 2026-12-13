@@ -8,6 +8,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.dewfallapp.core.data.channel.ChannelUploadsRepository
 import io.github.dewfallapp.core.data.subscriptions.SubscribeWithUploads
 import io.github.dewfallapp.core.data.subscriptions.SubscriptionsRepository
+import io.github.dewfallapp.core.data.subtitles.SubtitleSearch
 import io.github.dewfallapp.core.data.video.StoredVideosRepository
 import io.github.dewfallapp.core.model.ChannelId
 import io.github.dewfallapp.core.model.ChannelUploads
@@ -21,6 +22,7 @@ import io.github.dewfallapp.feature.channelpage.logic.Subscription
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
@@ -50,6 +52,9 @@ internal class ChannelArgs(val channelId: ChannelId)
  * Subscribed saves nothing. See the subscriptions spec's "The channel page saves the uploads of a
  * subscribed channel".
  *
+ * It reads which videos have saved subtitles, for the rows' searchable mark, and a read of them
+ * that throws shows no mark.
+ *
  * It takes no dispatcher, because the repositories' calls are main-safe.
  */
 @HiltViewModel(assistedFactory = ChannelViewModel.Factory::class)
@@ -61,6 +66,7 @@ constructor(
     private val subscriptions: SubscriptionsRepository,
     private val storedVideos: StoredVideosRepository,
     private val subscribeWithUploads: SubscribeWithUploads,
+    private val subtitles: SubtitleSearch,
 ) :
     MviViewModel<ChannelState, ChannelIntent, Nothing>(
         ChannelState(openedId = args.channelId),
@@ -95,6 +101,7 @@ constructor(
     init {
         startNewLoad()
         readSubscriptions()
+        readSavedSubtitles()
     }
 
     override fun runSideEffects(intent: ChannelIntent) {
@@ -107,6 +114,7 @@ constructor(
                 saveIfSubscribed()
             }
             is ChannelIntent.SubscriptionRead -> saveIfSubscribed()
+            is ChannelIntent.SavedSubtitlesRead,
             ChannelIntent.UnsubscribeTapped,
             ChannelIntent.UnsubscribeCancelled,
             ChannelIntent.DescriptionToggled -> Unit
@@ -134,6 +142,20 @@ constructor(
                             .toTypedArray(),
                     )
                 }
+                .collect(::dispatch)
+        }
+    }
+
+    /**
+     * Reads which videos have saved subtitles, for the rows' searchable mark. A read that throws
+     * shows no mark, and the page works as before.
+     */
+    private fun readSavedSubtitles() {
+        viewModelScope.launch {
+            subtitles
+                .savedVideoIds()
+                .map(ChannelIntent::SavedSubtitlesRead)
+                .catch { emit(ChannelIntent.SavedSubtitlesRead(emptySet())) }
                 .collect(::dispatch)
         }
     }

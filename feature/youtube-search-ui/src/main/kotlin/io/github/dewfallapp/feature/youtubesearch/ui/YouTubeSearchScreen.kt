@@ -89,6 +89,7 @@ internal fun YouTubeSearchScreen(
                 SearchResultsArea(
                     results = state.results,
                     subscribedIds = state.subscribedIds,
+                    savedSubtitleIds = state.savedSubtitleIds,
                     now = now,
                     zone = zone,
                     onIntent = onIntent,

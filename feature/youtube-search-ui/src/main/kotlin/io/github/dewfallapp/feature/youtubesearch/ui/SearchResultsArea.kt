@@ -36,6 +36,7 @@ import io.github.dewfallapp.core.designsystem.theme.DewfallSpacing
 import io.github.dewfallapp.core.model.ChannelId
 import io.github.dewfallapp.core.model.VideoId
 import io.github.dewfallapp.core.model.YouTubeError
+import io.github.dewfallapp.core.ui.SubtitlesBadge
 import io.github.dewfallapp.core.ui.VideoRowItem
 import io.github.dewfallapp.core.ui.rowGroupShape
 import io.github.dewfallapp.feature.youtubesearch.logic.ChannelRow
@@ -50,12 +51,14 @@ private val MessageBadgeSize = 64.dp
 
 /**
  * What the area under the search field shows, from [results], with each channel row's button from
- * [subscribedIds], which is null until the database answers.
+ * [subscribedIds], which is null until the database answers, and the searchable mark on each video
+ * row whose ID is in [savedSubtitleIds].
  */
 @Composable
 internal fun SearchResultsArea(
     results: ResultsArea,
     subscribedIds: Set<ChannelId>?,
+    savedSubtitleIds: Set<VideoId>,
     now: Instant,
     zone: ZoneId,
     onIntent: (YouTubeSearchIntent) -> Unit,
@@ -77,6 +80,7 @@ internal fun SearchResultsArea(
                 channels = results.channels,
                 videos = results.videos,
                 subscribedIds = subscribedIds,
+                savedSubtitleIds = savedSubtitleIds,
                 now = now,
                 zone = zone,
                 onIntent = onIntent,
@@ -190,13 +194,15 @@ private fun failureText(error: YouTubeError): Int =
  * What a search found, in YouTube's order: the channels under a "Channels" heading, then the videos
  * under a "Videos" heading, each list in one rounded container, as in the "Search YouTube, results"
  * frames. A heading shows only above a list with rows. Tapping a channel row opens its page through
- * [onOpenChannel], and tapping a video opens it through [onOpenVideo].
+ * [onOpenChannel], and tapping a video opens it through [onOpenVideo]. A video whose ID is in
+ * [savedSubtitleIds] shows the searchable mark.
  */
 @Composable
 private fun ResultList(
     channels: List<ChannelRow>,
     videos: List<VideoRow>,
     subscribedIds: Set<ChannelId>?,
+    savedSubtitleIds: Set<VideoId>,
     now: Instant,
     zone: ZoneId,
     onIntent: (YouTubeSearchIntent) -> Unit,
@@ -257,6 +263,7 @@ private fun ResultList(
                             .background(MaterialTheme.colorScheme.surfaceContainerLow)
                             .clickable(onClickLabel = openLabel) { onOpenVideo(row.id) }
                             .padding(horizontal = DewfallSpacing.sm),
+                    badges = if (row.id in savedSubtitleIds) ({ SubtitlesBadge() }) else null,
                 )
             }
         }

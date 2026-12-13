@@ -9,7 +9,7 @@ Two pull requests, as design.md's "The pull requests" says. Groups 1 to 3 are th
 
 ## 2. The searchable mark (`:core:ui`, four lists)
 
-- [ ] 2.1 Add SubtitlesBadge to `:core:ui`, "CC" with the content description "Searchable subtitles", with a preview and a screenshot test of a row with it; verify `./gradlew :core:ui:testDebugScreenshotTestDefaultTestSuite` passes after recording
+- [ ] 2.1 Add SubtitlesBadge to `:core:ui`, "CC" with the content description "Searchable subtitles"; `:core:ui` has no screenshot tests, so the rows that show it are recorded in the four lists' previews in 2.2 to 2.4, as KeptBadge's are in the Downloads screen's
 - [ ] 2.2 Add the saved set to the inbox's state, an intent its ViewModel sends from `savedVideoIds()`, and the badge in its rows, with reducer and ViewModel tests; verify `./gradlew :feature:inbox-logic:test :feature:inbox-ui:testDebugUnitTest` passes
 - [ ] 2.3 Do the same for the channel page, the Downloads screen and Search YouTube's results; verify each module's tests pass
 - [ ] 2.4 Record the changed screenshot images and look at each; verify `./gradlew testDebugScreenshotTestDefaultTestSuite` and `python3 scripts/scan_screenshot_tests.py` pass

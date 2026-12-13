@@ -78,11 +78,13 @@ private val previewRows =
         ),
     )
 
+/** The page with [rows], where the first and third preview videos have saved subtitles. */
 internal fun loaded(rows: List<UploadRow> = previewRows) =
     ChannelState(
         openedId = previewId,
         load = LoadArea.Loaded(1, rows),
         shownChannel = previewChannel,
+        savedSubtitleIds = setOf(VideoId("aaaaaaaaaaa"), VideoId("ccccccccccc")),
     )
 
 @Composable

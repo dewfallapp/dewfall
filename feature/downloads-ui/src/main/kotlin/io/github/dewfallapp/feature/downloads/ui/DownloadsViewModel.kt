@@ -5,6 +5,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.dewfallapp.core.data.download.DownloadsRepository
 import io.github.dewfallapp.core.data.keep.KeptVideosRepository
 import io.github.dewfallapp.core.data.storage.StorageLimitRepository
+import io.github.dewfallapp.core.data.subtitles.SubtitleSearch
 import io.github.dewfallapp.core.mvi.MviViewModel
 import io.github.dewfallapp.feature.downloads.logic.BytesInUse
 import io.github.dewfallapp.feature.downloads.logic.DownloadsEffect
@@ -39,10 +40,11 @@ private const val STOP_TIMEOUT_MS = 5_000L
  * [DownloadsIntent.DownloadsRead], the space they take, as [DownloadsIntent.BytesInUseRead], and
  * which videos are kept, for the rows' badges, as [DownloadsIntent.KeptRead], and the storage limit
  * and the app's own downloads' wait for space, for the storage card, as [DownloadsIntent.LimitRead]
- * and [DownloadsIntent.SpaceWaitRead]. It reads only while the screen collects its state, and for
- * [STOP_TIMEOUT_MS] after, so the queries don't run for every progress write while another screen
- * covers a hidden Downloads screen. A read that fails shows that the downloads or the space can't
- * be shown, and the next time the screen shows, it reads again.
+ * and [DownloadsIntent.SpaceWaitRead], and which videos have saved subtitles, for the rows'
+ * searchable mark, as [DownloadsIntent.SavedSubtitlesRead]. It reads only while the screen collects
+ * its state, and for [STOP_TIMEOUT_MS] after, so the queries don't run for every progress write
+ * while another screen covers a hidden Downloads screen. A read that fails shows that the downloads
+ * or the space can't be shown, and the next time the screen shows, it reads again.
  *
  * It pauses, resumes, cancels and removes downloads through the repository. A write that throws
  * leaves the row as it was, so it shows what the phone holds, and a finished download's removal
@@ -58,6 +60,7 @@ constructor(
     private val downloads: DownloadsRepository,
     private val keptVideos: KeptVideosRepository,
     private val limits: StorageLimitRepository,
+    private val subtitles: SubtitleSearch,
 ) :
     MviViewModel<DownloadsState, DownloadsIntent, DownloadsEffect>(
         DownloadsState(),
@@ -118,6 +121,7 @@ constructor(
                             keptRead(),
                             limitRead(),
                             spaceWaitRead(),
+                            savedSubtitlesRead(),
                         )
                     } else {
                         emptyFlow()
@@ -159,6 +163,13 @@ constructor(
             .map<_, DownloadsIntent> { DownloadsIntent.KeptRead(it) }
             // A read that throws must not crash the app, so the rows show no badge.
             .catch { emit(DownloadsIntent.KeptUnreadable) }
+
+    private fun savedSubtitlesRead(): Flow<DownloadsIntent> =
+        subtitles
+            .savedVideoIds()
+            .map<_, DownloadsIntent> { DownloadsIntent.SavedSubtitlesRead(it) }
+            // A read that throws must not crash the app, so the rows show no mark.
+            .catch { emit(DownloadsIntent.SavedSubtitlesRead(emptySet())) }
 
     private fun aReadFailed(): Boolean =
         state.value.list == DownloadsList.Unreadable ||

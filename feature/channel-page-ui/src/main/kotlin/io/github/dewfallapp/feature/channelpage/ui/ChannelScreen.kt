@@ -46,6 +46,7 @@ import io.github.dewfallapp.core.model.Channel
 import io.github.dewfallapp.core.model.VideoId
 import io.github.dewfallapp.core.model.YouTubeError
 import io.github.dewfallapp.core.ui.ChannelAvatar
+import io.github.dewfallapp.core.ui.SubtitlesBadge
 import io.github.dewfallapp.core.ui.UnsubscribeDialog
 import io.github.dewfallapp.core.ui.VideoRowItem
 import io.github.dewfallapp.core.ui.rowGroupShape
@@ -166,7 +167,7 @@ private fun LazyListScope.page(
                 )
             }
         }
-        is LoadArea.Loaded -> uploads(load.rows, now, zone, onOpenVideo)
+        is LoadArea.Loaded -> uploads(load.rows, state.savedSubtitleIds, now, zone, onOpenVideo)
     }
 }
 
@@ -238,10 +239,12 @@ private fun Description(
 
 /**
  * The latest uploads under their heading, in one rounded group, as in the "Channel page" frames, or
- * a message when the channel has none. Tapping a row opens its video through [onOpenVideo].
+ * a message when the channel has none. A row whose ID is in [savedSubtitleIds] shows the searchable
+ * mark. Tapping a row opens its video through [onOpenVideo].
  */
 private fun LazyListScope.uploads(
     rows: List<UploadRow>,
+    savedSubtitleIds: Set<VideoId>,
     now: Instant,
     zone: ZoneId,
     onOpenVideo: (VideoId) -> Unit,
@@ -280,6 +283,7 @@ private fun LazyListScope.uploads(
                     .background(MaterialTheme.colorScheme.surfaceContainerLow)
                     .clickable(onClickLabel = openLabel) { onOpenVideo(row.id) }
                     .padding(horizontal = DewfallSpacing.sm),
+            badges = if (row.id in savedSubtitleIds) ({ SubtitlesBadge() }) else null,
         )
     }
 }

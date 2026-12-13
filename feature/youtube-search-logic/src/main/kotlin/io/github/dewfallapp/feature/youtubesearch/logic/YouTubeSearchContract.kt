@@ -76,7 +76,9 @@ sealed interface ResultsArea {
  * The Search YouTube screen's state. [lastRequestNumber] lives outside [results], so clearing
  * doesn't reset it, and every search gets a new number. [subscribedIds] lives outside it too, so a
  * new search keeps what the database said. The field's text isn't here: the field holds it, and
- * sends it with [YouTubeSearchIntent.Submit]. Channel IDs are user data, so never log them.
+ * sends it with [YouTubeSearchIntent.Submit]. [savedSubtitleIds] lives outside it too: the videos
+ * whose subtitles are saved on the phone, whose rows show the searchable mark, empty until the
+ * phone answers and while it can't be read. Channel and video IDs are user data, so never log them.
  */
 data class YouTubeSearchState(
     val lastRequestNumber: Long = 0,
@@ -85,6 +87,7 @@ data class YouTubeSearchState(
     val subscribedIds: Set<ChannelId>? = null,
     /** The channel whose Unsubscribe dialog is open, or null while none is. */
     val confirmingUnsubscribe: ChannelId? = null,
+    val savedSubtitleIds: Set<VideoId> = emptySet(),
 ) : MviState {
     /** The channel row whose Unsubscribe dialog shows, or null while none does. */
     val unsubscribeDialogRow: ChannelRow?
@@ -128,4 +131,10 @@ sealed interface YouTubeSearchIntent : MviIntent {
         val request: SearchRequest,
         val result: YouTubeResult<SearchResults>,
     ) : YouTubeSearchIntent
+
+    /**
+     * The phone answered that the subtitles of the videos with [videoIds] are saved. A read that
+     * throws comes as an empty set, so the rows show no mark and the screen works as before.
+     */
+    data class SavedSubtitlesRead(val videoIds: Set<VideoId>) : YouTubeSearchIntent
 }

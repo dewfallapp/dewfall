@@ -4,6 +4,7 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.dewfallapp.core.data.search.YouTubeSearchRepository
 import io.github.dewfallapp.core.data.subscriptions.SubscriptionsRepository
+import io.github.dewfallapp.core.data.subtitles.SubtitleSearch
 import io.github.dewfallapp.core.model.Channel
 import io.github.dewfallapp.core.model.ChannelId
 import io.github.dewfallapp.core.mvi.MviViewModel
@@ -13,6 +14,7 @@ import io.github.dewfallapp.feature.youtubesearch.logic.YouTubeSearchReducer
 import io.github.dewfallapp.feature.youtubesearch.logic.YouTubeSearchState
 import javax.inject.Inject
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -28,6 +30,9 @@ import kotlinx.coroutines.launch
  * Unsubscribe removes the confirmed one. The repository finishes a write even when the user leaves
  * the screen right after the tap.
  *
+ * It reads which videos have saved subtitles for its whole life too, for the video rows' searchable
+ * mark, and a read of them that throws shows no mark.
+ *
  * It takes no dispatcher, because the repositories' calls are main-safe.
  */
 @HiltViewModel
@@ -36,6 +41,7 @@ internal class YouTubeSearchViewModel
 constructor(
     private val repository: YouTubeSearchRepository,
     private val subscriptions: SubscriptionsRepository,
+    private val subtitles: SubtitleSearch,
 ) :
     MviViewModel<YouTubeSearchState, YouTubeSearchIntent, Nothing>(
         YouTubeSearchState(),
@@ -56,6 +62,13 @@ constructor(
                 .distinctUntilChanged()
                 .collect { ids -> dispatch(YouTubeSearchIntent.SubscriptionsRead(ids)) }
         }
+        viewModelScope.launch {
+            subtitles
+                .savedVideoIds()
+                .map(YouTubeSearchIntent::SavedSubtitlesRead)
+                .catch { emit(YouTubeSearchIntent.SavedSubtitlesRead(emptySet())) }
+                .collect(::dispatch)
+        }
     }
 
     override fun runSideEffects(intent: YouTubeSearchIntent) {
@@ -67,6 +80,7 @@ constructor(
             is YouTubeSearchIntent.UnsubscribeConfirmed -> unsubscribe(intent.channelId)
             is YouTubeSearchIntent.SearchFinished,
             is YouTubeSearchIntent.SubscriptionsRead,
+            is YouTubeSearchIntent.SavedSubtitlesRead,
             is YouTubeSearchIntent.UnsubscribeTapped,
             YouTubeSearchIntent.UnsubscribeCancelled -> Unit
         }

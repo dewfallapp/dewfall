@@ -49,12 +49,16 @@ sealed interface InboxContent {
  * ViewModel last read it. [downloads] is every video's download status, or null while the phone
  * hasn't answered or can't read them, when the rows show no download control. [spaceWait] is the
  * app's own downloads' wait for space, or null while none holds, or while it can't be read.
+ * [savedSubtitleIds] are the videos whose subtitles are saved on the phone, whose rows show the
+ * searchable mark; it is empty until the phone answers and while it can't be read. The IDs are user
+ * data, so never log them.
  */
 data class InboxState(
     val content: InboxContent? = null,
     val check: UploadsCheck = UploadsCheck(),
     val downloads: Map<VideoId, DownloadStatus>? = null,
     val spaceWait: SpaceWait? = null,
+    val savedSubtitleIds: Set<VideoId> = emptySet(),
 ) : MviState {
     /**
      * The download status that the row of the video with [videoId] shows, or null for none while
@@ -140,4 +144,10 @@ sealed interface InboxIntent : MviIntent {
      * when it is null. A read that throws comes as null too, so the inbox works as before.
      */
     data class SpaceWaitRead(val spaceWait: SpaceWait?) : InboxIntent
+
+    /**
+     * The phone answered that the subtitles of the videos with [videoIds] are saved. A read that
+     * throws comes as an empty set, so the rows show no mark and the inbox works as before.
+     */
+    data class SavedSubtitlesRead(val videoIds: Set<VideoId>) : InboxIntent
 }

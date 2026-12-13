@@ -5,6 +5,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.dewfallapp.core.data.download.DownloadsRepository
 import io.github.dewfallapp.core.data.subscriptions.SubscriptionsRepository
 import io.github.dewfallapp.core.data.subscriptions.UploadsChecker
+import io.github.dewfallapp.core.data.subtitles.SubtitleSearch
 import io.github.dewfallapp.core.data.video.StoredVideosRepository
 import io.github.dewfallapp.core.model.ChannelId
 import io.github.dewfallapp.core.model.Thumbnail
@@ -55,7 +56,9 @@ private const val STOP_TIMEOUT_MS = 5_000L
  * starts or pauses a download for a row's taps. A read of the statuses that throws leaves the rows
  * without a control, and the inbox as it is. A write that throws leaves the row as it was. It reads
  * the app's own downloads' wait for space too, as [InboxIntent.SpaceWaitRead], and a read of it
- * that throws shows no storage banner.
+ * that throws shows no storage banner. It reads which videos have saved subtitles, as
+ * [InboxIntent.SavedSubtitlesRead], for the rows' searchable mark, and a read of them that throws
+ * shows no mark.
  *
  * It takes no dispatcher, because the repositories' Flows are main-safe. It has no Logger, as
  * PlayerViewModel has none, and logs nothing.
@@ -68,6 +71,7 @@ constructor(
     private val storedVideos: StoredVideosRepository,
     private val checker: UploadsChecker,
     private val downloads: DownloadsRepository,
+    private val subtitles: SubtitleSearch,
 ) : MviViewModel<InboxState, InboxIntent, Nothing>(InboxState(), InboxReducer) {
 
     /**
@@ -115,7 +119,7 @@ constructor(
             merge(command, returnAfterFailure)
                 .flatMapLatest { read ->
                     if (read) {
-                        merge(inbox(), check(), downloadStatuses(), spaceWait())
+                        merge(inbox(), check(), downloadStatuses(), spaceWait(), savedSubtitles())
                     } else {
                         emptyFlow()
                     }
@@ -166,6 +170,15 @@ constructor(
     private fun spaceWait(): Flow<InboxIntent> =
         downloads.spaceWait().map<_, InboxIntent>(InboxIntent::SpaceWaitRead).catch {
             emit(InboxIntent.SpaceWaitRead(null))
+        }
+
+    /**
+     * The videos whose subtitles are saved, for the rows' searchable mark. A read that throws shows
+     * no mark, and the inbox works as before.
+     */
+    private fun savedSubtitles(): Flow<InboxIntent> =
+        subtitles.savedVideoIds().map<_, InboxIntent>(InboxIntent::SavedSubtitlesRead).catch {
+            emit(InboxIntent.SavedSubtitlesRead(emptySet()))
         }
 
     /** The check's state, which is a StateFlow, so it never throws and starts with its value. */

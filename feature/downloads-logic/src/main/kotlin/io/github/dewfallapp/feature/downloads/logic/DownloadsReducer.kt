@@ -36,6 +36,9 @@ object DownloadsReducer : Reducer<DownloadsState, DownloadsIntent, DownloadsEffe
             }
             is DownloadsIntent.KeptRead -> Next(state.copy(kept = KeptMarks.Read(intent.ids)))
             DownloadsIntent.KeptUnreadable -> Next(state.copy(kept = KeptMarks.Unreadable))
+            is DownloadsIntent.SavedSubtitlesRead -> {
+                Next(state.copy(savedSubtitleIds = intent.videoIds))
+            }
             is DownloadsIntent.Pause,
             is DownloadsIntent.Resume,
             is DownloadsIntent.Remove -> Next(state)

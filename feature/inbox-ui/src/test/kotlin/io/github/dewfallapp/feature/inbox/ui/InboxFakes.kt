@@ -4,6 +4,7 @@ import io.github.dewfallapp.core.data.download.DownloadsRepository
 import io.github.dewfallapp.core.data.subscriptions.CheckOutcome
 import io.github.dewfallapp.core.data.subscriptions.SubscriptionsRepository
 import io.github.dewfallapp.core.data.subscriptions.UploadsChecker
+import io.github.dewfallapp.core.data.subtitles.SubtitleSearch
 import io.github.dewfallapp.core.data.video.StoredVideosRepository
 import io.github.dewfallapp.core.model.Channel
 import io.github.dewfallapp.core.model.ChannelId
@@ -13,6 +14,7 @@ import io.github.dewfallapp.core.model.Download
 import io.github.dewfallapp.core.model.DownloadStatus
 import io.github.dewfallapp.core.model.SpaceWait
 import io.github.dewfallapp.core.model.SubscribedChannel
+import io.github.dewfallapp.core.model.SubtitleSearchResults
 import io.github.dewfallapp.core.model.UploadsCheck
 import io.github.dewfallapp.core.model.VideoId
 import io.github.dewfallapp.core.model.VideoKind
@@ -137,4 +139,19 @@ internal class FakeDownloads : DownloadsRepository {
     override fun downloads(): Flow<List<Download>> = error("The inbox doesn't list downloads")
 
     override suspend fun remove(videoId: VideoId) = error("The inbox doesn't remove downloads")
+}
+
+/**
+ * A subtitle search that answers which videos have saved subtitles from [saved], or throws when
+ * [fails]. The inbox doesn't search.
+ */
+internal class FakeSubtitleSearch : SubtitleSearch {
+    val saved = MutableStateFlow<Set<VideoId>>(emptySet())
+    var fails = false
+
+    override suspend fun search(query: String): SubtitleSearchResults =
+        error("The inbox doesn't search")
+
+    override fun savedVideoIds(): Flow<Set<VideoId>> =
+        if (fails) flow { throw IllegalStateException("The database can't be read") } else saved
 }
