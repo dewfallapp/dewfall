@@ -10,15 +10,25 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Instant
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import org.junit.runner.RunWith
+
+/** How long a test waits for Room's Flow to emit again after a change. */
+private const val EMIT_TIMEOUT_MS = 5_000L
 
 /**
  * The transcript-search spec's search, as the database runs it on the phone's own SQLite: the
  * full-text index, the match expressions that the query builder in `:core:data` writes, which
  * videos a search covers, the order and the cap, the offsets, and the index following every write.
  * The match expressions here are written as that builder writes them, quoted phrases with a star
- * after a last part of two or more characters.
+ * after a last part of two or more characters. It also checks the query of which videos have saved
+ * subtitles, which the video rows' searchable mark reads.
  */
 @RunWith(AndroidJUnit4::class)
 class SubtitleSearchDaoTest {
@@ -346,6 +356,80 @@ class SubtitleSearchDaoTest {
         assertTrue(plan.isNotEmpty())
         assertTrue(plan.none { "TEMP B-TREE" in it }, "The plan sorts: $plan")
     }
+
+    /** The IDs that [SubtitleSearchDao.savedVideoIds] gives now. */
+    private suspend fun savedIds() = search.savedVideoIds().first().toSet()
+
+    @Test
+    fun onlySavedSubtitlesCountAsSaved() = runTest {
+        save(videoId(1), "a saved line")
+        subtitles.want(videoId(2))
+        subtitles.want(videoId(3))
+        subtitles.setNone(videoId(3), MONDAY)
+        subtitles.want(videoId(4))
+        subtitles.setUnavailable(videoId(4), MONDAY)
+        subtitles.want(videoId(5))
+        subtitles.failed(videoId(5), MONDAY)
+
+        assertEquals(setOf(videoId(1)), savedIds())
+    }
+
+    @Test
+    fun savedSubtitlesCountWatchedOrNot() = runTest {
+        saveWatched(videoId(1), "a watched line")
+        save(videoId(2), "an unwatched line")
+        save(videoId(3), "a line marked unwatched")
+        watch(videoId(3))
+        watchStates.markUnwatched(videoId(3), TUESDAY + 1.days)
+
+        assertEquals(setOf(videoId(1), videoId(2), videoId(3)), savedIds())
+    }
+
+    @Test
+    fun aSaveAddsItsVideoToTheSavedSet() = runTest {
+        save(videoId(1), "the first line")
+        subtitles.want(videoId(2))
+        val seen = Channel<Set<String>>(Channel.UNLIMITED)
+        val collector =
+            launch(Dispatchers.Default) {
+                search.savedVideoIds().collect { seen.send(it.toSet()) }
+            }
+        seen.next(setOf(videoId(1)))
+
+        save(videoId(2), "the second line")
+
+        seen.next(setOf(videoId(1), videoId(2)))
+        collector.cancel()
+    }
+
+    @Test
+    fun aDeleteRemovesItsVideoFromTheSavedSet() = runTest {
+        save(videoId(1), "an old line", savedAt = MONDAY)
+        save(videoId(2), "a newer line", savedAt = MONDAY + 2.days)
+        val seen = Channel<Set<String>>(Channel.UNLIMITED)
+        val collector =
+            launch(Dispatchers.Default) {
+                search.savedVideoIds().collect { seen.send(it.toSet()) }
+            }
+        seen.next(setOf(videoId(1), videoId(2)))
+
+        subtitles.deleteOlderThan(cutoff = MONDAY + 1.days, maxTries = 3)
+
+        seen.next(setOf(videoId(2)))
+        collector.cancel()
+    }
+
+    /** Waits for the Flow to send [expected], skipping the sets it sent before. */
+    private suspend fun Channel<Set<String>>.next(expected: Set<String>) =
+        withContext(Dispatchers.Default) {
+            withTimeout(EMIT_TIMEOUT_MS) {
+                var latest = receive()
+                while (latest != expected) {
+                    latest = receive()
+                }
+                latest
+            }
+        }
 
     /**
      * How many rows the index alone matches for [token], without the joins, so an entry left behind

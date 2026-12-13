@@ -10,6 +10,9 @@ import io.github.dewfallapp.core.model.VideoId
 import io.github.dewfallapp.core.model.matchRanges
 import javax.inject.Inject
 import kotlin.time.Duration.Companion.milliseconds
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 
 /** The most lines a search returns, as the transcript-search spec says. */
 internal const val MAX_SEARCH_LINES = 500
@@ -37,6 +40,9 @@ internal class RoomSubtitleSearch @Inject constructor(private val dao: SubtitleS
                 )
         return SubtitleSearchResults(videos = videos, hasMore = rows.size > MAX_SEARCH_LINES)
     }
+
+    override fun savedVideoIds(): Flow<Set<VideoId>> =
+        dao.savedVideoIds().map { ids -> ids.mapTo(HashSet(), ::VideoId) }.distinctUntilChanged()
 
     /** One video's result from its matched [lines], which all share its details. */
     private fun videoOf(lines: List<SubtitleMatchRow>): SubtitleSearchVideo {

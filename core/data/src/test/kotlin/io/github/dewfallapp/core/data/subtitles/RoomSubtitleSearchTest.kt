@@ -17,6 +17,10 @@ import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Instant
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.runTest
 
 private val TODAY = Instant.parse("2026-11-18T09:00:00Z")
@@ -48,12 +52,18 @@ private fun row(
         watchedAt = watchedAt,
     )
 
-/** Records each call and answers with [rows], or throws [failure]. */
+/**
+ * Records each call and answers with [rows], or throws [failure]. Its saved IDs are [savedIds], a
+ * Flow that a test may give any answers.
+ */
 private class FakeSubtitleSearchDao(
     private val rows: List<SubtitleMatchRow> = emptyList(),
     private val failure: Exception? = null,
+    private val savedIds: Flow<List<String>> = MutableStateFlow(emptyList()),
 ) : SubtitleSearchDao() {
     val calls = mutableListOf<Pair<String, Int>>()
+
+    override fun savedVideoIds(): Flow<List<String>> = savedIds
 
     override suspend fun search(match: String, limit: Int): List<SubtitleMatchRow> {
         calls += match to limit
@@ -222,6 +232,51 @@ class RoomSubtitleSearchTest {
         val thrown =
             assertFailsWith<IllegalStateException> {
                 RoomSubtitleSearch(FakeSubtitleSearchDao(failure = failure)).search("light")
+            }
+
+        assertSame(failure, thrown)
+    }
+
+    @Test
+    fun `saved IDs become a set of video IDs`() = runTest {
+        val dao = FakeSubtitleSearchDao(savedIds = flow { emit(listOf(videoId(2), videoId(1))) })
+
+        val sets = RoomSubtitleSearch(dao).savedVideoIds().toList()
+
+        assertEquals(listOf(setOf(VideoId(videoId(1)), VideoId(videoId(2)))), sets)
+    }
+
+    @Test
+    fun `the same saved set twice in a row comes once`() = runTest {
+        val answers = flow {
+            emit(listOf(videoId(1)))
+            emit(listOf(videoId(1)))
+            emit(listOf(videoId(1), videoId(2)))
+            emit(listOf(videoId(2), videoId(1)))
+            emit(emptyList())
+        }
+
+        val sets =
+            RoomSubtitleSearch(FakeSubtitleSearchDao(savedIds = answers)).savedVideoIds().toList()
+
+        assertEquals(
+            listOf(
+                setOf(VideoId(videoId(1))),
+                setOf(VideoId(videoId(1)), VideoId(videoId(2))),
+                emptySet(),
+            ),
+            sets,
+        )
+    }
+
+    @Test
+    fun `a failed read of the saved IDs is thrown on`() = runTest {
+        val failure = IllegalStateException("The database failed")
+        val dao = FakeSubtitleSearchDao(savedIds = flow { throw failure })
+
+        val thrown =
+            assertFailsWith<IllegalStateException> {
+                RoomSubtitleSearch(dao).savedVideoIds().toList()
             }
 
         assertSame(failure, thrown)

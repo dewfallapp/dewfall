@@ -9,6 +9,7 @@ import androidx.room3.PrimaryKey
 import androidx.room3.Query
 import io.github.dewfallapp.core.model.Thumbnail
 import kotlin.time.Instant
+import kotlinx.coroutines.flow.Flow
 
 /**
  * The full-text index over the text of [SubtitleLineEntity]. It keeps only the index and reads the
@@ -88,4 +89,13 @@ abstract class SubtitleSearchDao {
      */
     @Query(SEARCH_QUERY)
     abstract suspend fun search(match: String, limit: Int): List<SubtitleMatchRow>
+
+    /**
+     * The IDs of the videos whose subtitles are saved, watched or not, in no order, again after
+     * every write to `video_subtitles`. It reads no other table, so playback, which writes
+     * `watch_state`, never runs it again. The video rows' searchable mark reads it. See
+     * docs/architecture.md#searching-subtitles.
+     */
+    @Query("SELECT video_id FROM video_subtitles WHERE state = 'SAVED'")
+    abstract fun savedVideoIds(): Flow<List<String>>
 }
