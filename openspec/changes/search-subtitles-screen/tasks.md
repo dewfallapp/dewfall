@@ -4,21 +4,21 @@ Two pull requests, as design.md's "The pull requests" says. Groups 1 to 3 are th
 
 ## 1. Which videos have saved subtitles (`:core:database`, `:core:data`)
 
-- [ ] 1.1 Add the `savedVideoIds()` Flow query to SubtitleSearchDao, as design.md's "Two read queries" says, with DAO tests in core/database/src/androidTest for SAVED, WAITING, NONE and UNAVAILABLE rows, watched and unwatched videos, and a new set after a save and after a delete; verify `ANDROID_SERIAL=emulator-5556 ./gradlew :core:database:connectedDebugAndroidTest` passes on Android 10 and on Android 17, and the schema file doesn't change
-- [ ] 1.2 Add `savedVideoIds()` to SubtitleSearch and RoomSubtitleSearch, as `Flow<Set<VideoId>>` without repeats, with JVM tests on a fake DAO; verify `./gradlew :core:data:testDebugUnitTest` passes
+- [x] 1.1 Add the `savedVideoIds()` Flow query to SubtitleSearchDao, as design.md's "Two read queries" says, with DAO tests in core/database/src/androidTest for SAVED, WAITING, NONE and UNAVAILABLE rows, watched and unwatched videos, and a new set after a save and after a delete; verify `ANDROID_SERIAL=emulator-5556 ./gradlew :core:database:connectedDebugAndroidTest` passes on Android 10 and on Android 17, and the schema file doesn't change
+- [x] 1.2 Add `savedVideoIds()` to SubtitleSearch and RoomSubtitleSearch, as `Flow<Set<VideoId>>` without repeats, with JVM tests on a fake DAO; verify `./gradlew :core:data:testDebugUnitTest` passes
 
 ## 2. The searchable mark (`:core:ui`, four lists)
 
-- [ ] 2.1 Add SubtitlesBadge to `:core:ui`, "CC" with the content description "Searchable subtitles"; `:core:ui` has no screenshot tests, so the rows that show it are recorded in the four lists' previews in 2.2 to 2.4, as KeptBadge's are in the Downloads screen's
-- [ ] 2.2 Add the saved set to the inbox's state, an intent its ViewModel sends from `savedVideoIds()`, and the badge in its rows, with reducer and ViewModel tests; verify `./gradlew :feature:inbox-logic:test :feature:inbox-ui:testDebugUnitTest` passes
-- [ ] 2.3 Do the same for the channel page, the Downloads screen and Search YouTube's results; verify each module's tests pass
-- [ ] 2.4 Record the changed screenshot images and look at each; verify `./gradlew testDebugScreenshotTestDefaultTestSuite` and `python3 scripts/scan_screenshot_tests.py` pass
+- [x] 2.1 Add SubtitlesBadge to `:core:ui`, "CC" with the content description "Searchable subtitles"; `:core:ui` has no screenshot tests, so the rows that show it are recorded in the four lists' previews in 2.2 to 2.4, as KeptBadge's are in the Downloads screen's
+- [x] 2.2 Add the saved set to the inbox's state, an intent its ViewModel sends from `savedVideoIds()`, and the badge in its rows, with reducer and ViewModel tests; verify `./gradlew :feature:inbox-logic:test :feature:inbox-ui:testDebugUnitTest` passes
+- [x] 2.3 Do the same for the channel page, the Downloads screen and Search YouTube's results; verify each module's tests pass
+- [x] 2.4 Record the changed screenshot images and look at each; verify `./gradlew testDebugScreenshotTestDefaultTestSuite` and `python3 scripts/scan_screenshot_tests.py` pass
 
 ## 3. First pull request checks
 
-- [ ] 3.1 Add the two queries to docs/architecture.md's subtitles sections and the badge to its `:core:ui` list; verify the links resolve
-- [ ] 3.2 Hand check on emulator-5556: the mark on a downloaded video with subtitles in the inbox, on its channel page, on the Downloads screen and in Search YouTube's results, its absence on a video without subtitles, TalkBack reading "Searchable subtitles", light, dark and the largest font; verify by screenshots in the notes folder
-- [ ] 3.3 Run every check of the pull request workflow and the pre-push gate; verify all pass
+- [x] 3.1 Add the saved query to docs/architecture.md's subtitles sections and the badge to its `:core:ui` list; verify the links resolve
+- [x] 3.2 Hand check on emulator-5556: the mark on a downloaded video with subtitles in the inbox, on its channel page, on the Downloads screen and in Search YouTube's results, its absence on a video without subtitles, TalkBack reading "Searchable subtitles", light, dark and the largest font; verify by screenshots in the notes folder
+- [x] 3.3 Run every check of the pull request workflow and the pre-push gate; verify all pass
 
 ## 4. The sheet and the keys (`:core:ui`, `:app`)
 
@@ -53,4 +53,4 @@ Two pull requests, as design.md's "The pull requests" says. Groups 1 to 3 are th
 ## Workflow follow-up
 
 - Run the reviewer subagent before each pull request and after each round of fixes.
-- Archive this change with `openspec archive search-subtitles-screen --yes` as the second pull request's last commit, point links to openspec/changes/search-subtitles-screen/ at the archived paths, and run the reviewer again on that commit.
+- Archive this change with `openspec archive search-subtitles-screen --yes` as the second pull request's last commit, point links to openspec/changes/search-subtitles-screen/, such as SubtitlesBadge's KDoc, at the living specs in openspec/specs/ or the archived paths, and run the reviewer again on that commit.
