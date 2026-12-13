@@ -34,7 +34,7 @@ Recommended: "3 months", "6 months", "1 year" and "Forever", in a dialog like th
 - The brief asks for "the last few months" besides the default "Forever". Three choices keep the dialog short, and 1 year covers a user who wants a long but finite history. 1 month is left out: it would delete what the user watched only weeks ago, which is too short for searching past watching.
 - The design draws the row as a title, a line of text and a value at the end, like "Storage limit", not as the Cleanup card's radio group, so it opens a dialog like the storage limit's, in ascending order like that one, with "Forever" last.
 - Lengths are fixed days, 90, 180 and 365, not calendar months. They need no time zone or calendar, so the cutoff is one subtraction from the run's start, and a few days' difference from a calendar month doesn't matter for this choice. The cutoff counts from the run's start, the same instant for the whole run.
-- The words "3 months", "6 months" and "1 year" come from plural resources with the number formatted in the phone's locale, as the storage limit's "10 GB" is.
+- The words "3 months", "6 months" and "1 year" each come from a plural resource, months or years, with the number formatted in the phone's locale, as the storage limit's "10 GB" is.
 - The dialog has no extra line, such as "Older subtitles are deleted overnight". The storage limit's dialog has none, the row's title already says "Keep", and the deletion waits for the night, so a wrong tap can be undone.
 
 Alternatives: radio buttons in the card, like "Delete watched videos" (the design doesn't draw it that way); 1, 3, 6 and 12 months (four plus Forever makes a longer dialog for little gain); calendar months (needs the phone's time zone, for no visible gain).
@@ -57,7 +57,7 @@ Recommended: only in the overnight work, right after its cleanup of downloads an
 - The overnight work already holds every deletion that runs by itself, so this needs no new scheduled work and adds no rule outside the overnight conditions. AGENTS.md's background rule doesn't bend, and no dated note is needed.
 - A shorter choice deletes nothing at once, so a mis-tap of "3 months" can be taken back before the night. Deleted subtitles come back only by watching each video again, so the delay protects the user.
 - It sits next to cleanup, not after the downloads, so a run that YouTube blocks or that ends for its lost job still deletes, because the step sends nothing. A failure is logged and changes nothing else, as cleanup's does.
-- It runs in every overnight run, a night's later runs too. The query finds nothing new in a later run of the same night, and costs one scan of `video_subtitles`, which has no index on the times and holds one row per watched or downloaded video, thousands at most.
+- It runs in every overnight run, a night's later runs too. Each run counts its cutoff from its own start, unlike cleanup, which counts from the night's first run, so a later run of the same night may delete rows a few hours newer than the first did; against 90 days and more that doesn't matter. The query costs one scan of `video_subtitles`, which has no index on the times and holds one row per watched or downloaded video, thousands at most.
 
 Alternatives: at once when the choice gets shorter (simple for the user to understand, but a mis-tap deletes months of subtitles for good, and it adds a second path, outside the overnight conditions, which the "Right away" cleanup note shows needs its own accepted bend); both (the cost of each).
 
@@ -85,7 +85,7 @@ Recommended: yes, the file carries the choice, under a new key, and the version 
 
 - The file's `settings` object gains `"keepSubtitles"`, one of `"three_months"`, `"six_months"`, `"one_year"` and `"forever"`, names of their own mapped by a table, as ADR 0014 asks.
 - `ExportFormat.VERSION` becomes 2. The reader keeps a strict reader for version 1, the current `FileV1`, and adds `FileV2`. A version 1 file maps to the same data with no subtitle choice, and its import leaves the phone's choice as it is. ADR 0014 allows dropping version 1, because only nightly builds wrote it, but keeping it costs one class and spares a nightly user an unreadable file.
-- The import writes the choice in the same edit of the store as the other three settings, under the same locks, so it lands with them.
+- The import writes the choice in the same edit of the store as the other three settings, under the same locks, so it lands with them. That widens the exception that ADR 0013's note of December 8, 2026 records, from three settings of two repositories to four settings of three, so ADR 0013 gets a dated note, and `CleanupSettingsWrites`' KDoc names the subtitle setting.
 - The export reads the choice with the background work's nullable read, so an export never writes a default it didn't read, as it does for the other settings today.
 - ADR 0014's decision doesn't change; its format example gains the key, with a dated note.
 
@@ -106,6 +106,11 @@ Alternative: leave it out (the choice is about data the file doesn't carry, but 
 - [A video watched again often still loses its subtitles at its age] → They come back on its next watch. Question 2 explains why the age doesn't refresh.
 - [#71 changes how the index follows `subtitle_lines`] → The delete goes through `video_subtitles` and the cascade only. If #71 merges first, this change's DAO test also checks that a deleted video no longer matches a search; if this merges first, #71's own cascade test covers it.
 - [The export's version 2 makes files from this build unreadable by older nightly builds] → Those builds already refuse a newer version with the "newer version" message, as the data-export spec says.
+
+- [The phone's date set far ahead makes one night delete every saved video's subtitles under a finite choice, since both `saved_at` and the run's start come from the phone's clock] → Accepted, as cleanup accepts it for downloads. The step can't tell a wrong clock from a user who watched nothing for months. Subtitles come back when each video is watched again, except for videos gone from YouTube.
+- [An import of a file whose choice is shorter than the phone's makes the next night delete subtitles] → The import itself still removes nothing, as its dialog says; the next overnight run follows the saved choice, as it would after the user chose it in Settings. The data-export delta's "The import saves the file's time for subtitles" says so.
+
+- [The user changes the choice while a night's step runs] → That run may still use the choice it read a moment before; the next run follows the new one. A longer choice made during the step can't save what the step already deleted, but the step runs only while the phone charges at night.
 
 ## Migration Plan
 

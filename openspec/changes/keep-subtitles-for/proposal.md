@@ -38,3 +38,9 @@ None.
 - `:feature:settings-logic` and `:feature:settings-ui`: the card, the dialog, their intents, the reducer and the ViewModel, strings, previews and screenshot tests.
 - Docs: docs/architecture.md (the settings store's keys, the overnight run's steps, the export file), ADR 0014's format example with a dated note, ADR 0012's list of the run's steps with a dated note, and PRIVACY.md's settings and export lines.
 - No new dependency. No new permission. No request leaves the phone.
+
+## The maintainer's answers
+
+On December 13, 2026, by cross-session message, the coordinating session was asked "#75: approve the OpenSpec change keep-subtitles-for, with the six choices below?", with questions 1 to 6 as design.md gives them and the options "Accept all (Recommended)" / or answer per question. It answered: "#75: "Accept all (Recommended)". The OpenSpec change keep-subtitles-for is approved with Q1-Q6 as you proposed them. Answered by the coordinating session under the maintainer's delegation of December 1, 2026, on 2026-12-13, by cross-session message."
+
+Answered by the coordinating session under the maintainer's delegation of December 1, 2026.
