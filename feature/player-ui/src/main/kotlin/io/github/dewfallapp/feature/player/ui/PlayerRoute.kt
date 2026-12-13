@@ -4,14 +4,9 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableLongStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.HasDefaultViewModelProviderFactory
 import androidx.lifecycle.Lifecycle
@@ -28,30 +23,32 @@ import io.github.dewfallapp.core.model.PlaybackFailure
 import io.github.dewfallapp.core.model.VideoId
 import io.github.dewfallapp.feature.player.logic.PlayerIntent
 import io.github.dewfallapp.feature.player.logic.PlayerState
-import io.github.dewfallapp.feature.player.logic.StartAction
 import io.github.dewfallapp.feature.player.logic.StoredPosition
 import io.github.dewfallapp.feature.player.logic.WaitingPosition
 import io.github.dewfallapp.feature.player.logic.page
-import io.github.dewfallapp.feature.player.logic.startAction
+import io.github.dewfallapp.feature.player.logic.retryFrom
 import io.github.dewfallapp.feature.player.logic.videoAreaFailure
 import io.github.dewfallapp.feature.player.logic.waitingPosition
 import java.time.ZoneId
 import kotlin.time.Clock
+import kotlin.time.Duration
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 
 /**
- * The video screen for [videoId], with its ViewModel and its playback. [onMinimize] runs when the
- * user taps the minimize button, and [onOpenChannel] when the user taps the channel. The app's
- * navigation gives each screen its own ViewModelStoreOwner, so each video gets its own ViewModel.
- * See openspec/specs/player/spec.md.
+ * The video screen for [videoId], with its ViewModel and its playback. [startAt] is the moment of
+ * Search subtitles that it opened at, or null. [onMinimize] runs when the user taps the minimize
+ * button, and [onOpenChannel] when the user taps the channel. The app's navigation gives each
+ * screen its own ViewModelStoreOwner, so each video gets its own ViewModel. See
+ * openspec/specs/player/spec.md.
  *
- * Playback starts the first time the screen opens, unless the player already plays this video,
- * which goes on as it is. Leaving the app keeps it playing in the background, unless it hasn't
- * played yet, as the connection decides, and minimizing leaves it to the mini player. When the
- * screen comes back after the system ended the process or stopped the player, it waits for the user
- * to press play at the position stored in the database, or its own saved one, as [waitingPosition]
- * decides. The fullscreen button shows the fullscreen player, and the back gesture leaves it.
+ * Playback starts the first time the screen opens, from [startAt] when there is one, unless the
+ * player already plays this video, which goes on as it is, or, at a moment, plays and jumps there.
+ * Leaving the app keeps it playing in the background, unless it hasn't played yet, as the
+ * connection decides, and minimizing leaves it to the mini player. When the screen comes back after
+ * the system ended the process or stopped the player, it waits for the user to press play at the
+ * position stored in the database, or its own saved one, as [waitingPosition] decides. The
+ * fullscreen button shows the fullscreen player, and the back gesture leaves it.
  */
 @Composable
 fun PlayerRoute(
@@ -59,8 +56,10 @@ fun PlayerRoute(
     onMinimize: () -> Unit,
     onOpenChannel: (ChannelId) -> Unit,
     modifier: Modifier = Modifier,
+    startAt: Duration? = null,
 ) {
     PlayerContent(
+        startAtMs = startAt?.inWholeMilliseconds,
         onMinimize = onMinimize,
         onOpenChannel = onOpenChannel,
         viewModel = playerViewModel(videoId),
@@ -68,9 +67,13 @@ fun PlayerRoute(
     )
 }
 
-/** Connects the screen to its ViewModel and to the player. */
+/**
+ * Connects the screen to its ViewModel and to the player. [startAtMs] is the moment it opened at,
+ * or null.
+ */
 @Composable
 internal fun PlayerContent(
+    startAtMs: Long?,
     onMinimize: () -> Unit,
     onOpenChannel: (ChannelId) -> Unit,
     viewModel: PlayerViewModel,
@@ -80,55 +83,49 @@ internal fun PlayerContent(
     val playback = viewModel.playback
     val player by playback.player.collectAsStateWithLifecycle()
     val failure by playback.failure.collectAsStateWithLifecycle()
-    // Android's saved state keeps these through process death, as the privacy requirement says.
-    var started by rememberSaveable { mutableStateOf(false) }
-    var playbackId by rememberSaveable { mutableStateOf<String?>(null) }
-    var savedPositionMs by rememberSaveable { mutableLongStateOf(C.TIME_UNSET) }
+    val screen = rememberScreenPlayback(startAtMs, viewModel::startPlayback)
+    val playbackId = screen.playbackId
     // Read again when the player connects or goes, because the session's end clears the IDs.
     val known = remember(player, playbackId) { playbackId?.let(playback::videoOf) != null }
-
-    // Each start keeps its playback ID and the position it starts from, so a retry that fails
-    // before the player has an item still goes on from that position.
-    fun recordStart(id: String, positionMs: Long) {
-        playbackId = id
-        started = true
-        if (positionMs != C.TIME_UNSET) savedPositionMs = positionMs
-    }
-
-    fun start(positionMs: Long) {
-        recordStart(viewModel.startPlayback(positionMs), positionMs)
-    }
+    val failed = { playback.failure.value != null }
 
     StartOnOpen(
-        started = started,
+        screen = screen,
         known = known,
-        playbackId = playbackId,
+        player = { playback.player.value },
+        failed = failed,
         playbackOfThisVideo = viewModel::playbackOfThisVideo,
-        onPlay = { start(C.TIME_UNSET) },
-        onGoOn = { id -> recordStart(id, C.TIME_UNSET) },
         onFollow = viewModel::follow,
         onLeave = viewModel::cancelStoredAnswer,
     )
-    FollowPlayback(player, playbackId, onSave = { savedPositionMs = it })
-    SaveOnStop(player, playbackId, onSave = { savedPositionMs = it })
+    ReachMoment(screen, player, failed)
+    FollowPlayback(player, playbackId, onSave = { screen.positionMs = it })
+    SaveOnStop(player, playbackId, onSave = { screen.positionMs = it })
     // Called every time, with enabled, as BackHandler's reference asks, so the order of the back
     // handlers stays the same. The entry composes after NavDisplay's handler, so this one runs.
     BackHandler(enabled = state.fullscreen) { viewModel.dispatch(PlayerIntent.ExitFullscreen) }
-    val waiting = started && !known
+    val waiting = screen.started && !known
     // Where a screen that waits for play stands: the database's stored position wins over the
     // screen's own, because the video may have played on in the background since. The route reads
     // it only while the screen waits, and never in screen state.
-    val waitingAt = waitingPositionWhile(waiting, viewModel.storedPosition, savedPositionMs)
-    // Try again, or play after the session was gone, goes on from the last position.
+    val stored = waitingPositionWhile(waiting, viewModel.storedPosition, screen.positionMs)
+    // A moment that playback hasn't reached yet wins: the screen waits there.
+    val waitingAt = screen.momentMs?.let { WaitingPosition(it, it) } ?: stored
+    // Try again, or play after the session was gone, goes on from the last position, or from a
+    // moment that playback hasn't reached yet, such as one whose playback failed while it loaded.
     fun last(action: (Long) -> Unit) =
-        viewModel.withLastPosition(playingAt(player, playbackId), waitingAt, action)
+        viewModel.withLastPosition(
+            retryFrom(screen.momentMs, playingAt(player, playbackId)),
+            waitingAt,
+            action,
+        )
     if (state.fullscreen) {
         FullscreenPlayer(
             // Fullscreen has no details' message to share a failure with, so it shows the player's.
             content = videoAreaContent(failure, waiting, waitingAt.shownMs, player),
             page = state.details.page,
-            onPlay = { last(::start) },
-            onTryAgain = { last(::start) },
+            onPlay = { last(screen::start) },
+            onTryAgain = { last(screen::start) },
             onExit = { viewModel.dispatch(PlayerIntent.ExitFullscreen) },
             modifier = modifier,
         )
@@ -145,58 +142,16 @@ internal fun PlayerContent(
             onTryAgainDetails = {
                 last { positionMs ->
                     viewModel.tryAgainDetails(failure, positionMs)?.let { id ->
-                        recordStart(id, positionMs)
+                        screen.record(id, positionMs)
                     }
                 }
             },
-            onPlay = { last(::start) },
+            onPlay = { last(screen::start) },
             onIntent = viewModel::dispatch,
             onMinimize = onMinimize,
             onOpenChannel = onOpenChannel,
             modifier = modifier,
         )
-    }
-}
-
-/**
- * Starts playback the first time the screen opens, or goes on with the playback of this screen's
- * video that [playbackOfThisVideo] finds, as [startAction] decides from whether playback [started],
- * whether its [playbackId] is still [known], and that playback. [onPlay] starts it, and [onGoOn]
- * keeps the playback it goes on with. [onFollow] tells the ViewModel which playback is its own: the
- * one it goes on with, or its own after it was made again, as after "Don't keep activities".
- * [onLeave] runs when this composition leaves, such as on a rotation.
- */
-@Composable
-private fun StartOnOpen(
-    started: Boolean,
-    known: Boolean,
-    playbackId: String?,
-    playbackOfThisVideo: () -> String?,
-    onPlay: () -> Unit,
-    onGoOn: (String) -> Unit,
-    onFollow: (String) -> Unit,
-    onLeave: () -> Unit,
-) {
-    val find by rememberUpdatedState(playbackOfThisVideo)
-    val play by rememberUpdatedState(onPlay)
-    val goOn by rememberUpdatedState(onGoOn)
-    val follow by rememberUpdatedState(onFollow)
-    val leave by rememberUpdatedState(onLeave)
-    // A wait that a tap started for the database's answer ends with this composition.
-    DisposableEffect(Unit) { onDispose { leave() } }
-    LaunchedEffect(Unit) {
-        val playing = find()
-        when (startAction(started, known, playsThisVideo = playing != null)) {
-            StartAction.PLAY -> play()
-            StartAction.GO_ON -> {
-                if (playing != null) {
-                    goOn(playing)
-                    follow(playing)
-                }
-            }
-            StartAction.NOTHING -> playbackId?.let(follow)
-            StartAction.WAIT_FOR_PLAY -> Unit
-        }
     }
 }
 
