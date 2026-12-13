@@ -3,16 +3,20 @@ package io.github.dewfallapp.core.data.subtitles
 /** Only this many words of a query count, as the transcript-search spec says. */
 internal const val MAX_QUERY_WORDS = 20
 
-/** A last part with at least this many code points matches the words that start with it. */
-private const val PREFIX_MIN_CODE_POINTS = 2
+/**
+ * A last part with at least this many letters or digits matches the words that start with it. Marks
+ * don't count, so a letter typed with a combining accent counts once, like the same letter with the
+ * accent built in.
+ */
+private const val PREFIX_MIN_LETTERS_OR_DIGITS = 2
 
 /**
  * The full-text match expression that finds the saved lines holding every word of [query], or null
  * when [query] holds no letter or digit, so nothing needs searching. The query is plain words: each
  * of its first [MAX_QUERY_WORDS] words, split at white space, becomes one quoted phrase of its
  * parts, the runs of letters, numbers, marks and private-use characters, with a star after the last
- * part when it has two or more code points. Other characters, quotes included, only separate parts,
- * so no word can act as an operator. See openspec/specs/transcript-search/spec.md and
+ * part when it has two or more letters or digits. Other characters, quotes included, only separate
+ * parts, so no word can act as an operator. See openspec/specs/transcript-search/spec.md and
  * docs/architecture.md#searching-subtitles.
  */
 internal fun subtitleMatch(query: String): String? {
@@ -33,7 +37,8 @@ private fun phraseOf(word: String): String? {
     val parts = partsOf(word).filter { part -> part.codePoints().anyMatch(::isLetterOrDigit) }
     if (parts.isEmpty()) return null
     val last = parts.last()
-    val star = if (last.codePointCount(0, last.length) >= PREFIX_MIN_CODE_POINTS) "*" else ""
+    val letters = last.codePoints().filter(::isLetterOrDigit).count()
+    val star = if (letters >= PREFIX_MIN_LETTERS_OR_DIGITS) "*" else ""
     return "\"" + parts.joinToString(" ") + star + "\""
 }
 

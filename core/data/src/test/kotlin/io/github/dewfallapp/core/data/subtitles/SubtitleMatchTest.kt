@@ -10,7 +10,7 @@ import kotlin.test.assertNull
  */
 class SubtitleMatchTest {
     @Test
-    fun aQueryWithNoLetterOrDigitGivesNothing() {
+    fun `a query with no letter or digit gives nothing`() {
         assertNull(subtitleMatch(""))
         assertNull(subtitleMatch("   "))
         assertNull(subtitleMatch("?! --"))
@@ -18,17 +18,17 @@ class SubtitleMatchTest {
     }
 
     @Test
-    fun oneWordMatchesWordsThatStartWithIt() {
+    fun `one word matches words that start with it`() {
         assertEquals("\"light*\"", subtitleMatch("light"))
     }
 
     @Test
-    fun wordsBecomeOnePhraseEach() {
+    fun `words become one phrase each`() {
         assertEquals("\"light*\" \"straightedge*\"", subtitleMatch("light straightedge"))
     }
 
     @Test
-    fun whiteSpaceOfEveryKindSeparatesWords() {
+    fun `white space of every kind separates words`() {
         assertEquals(
             "\"light*\" \"lamp*\" \"glass*\" \"star*\"",
             subtitleMatch("  light\tlamp\n\u00A0glass\u00A0star  "),
@@ -36,21 +36,21 @@ class SubtitleMatchTest {
     }
 
     @Test
-    fun aOneCharacterWordMatchesOnlyItself() {
+    fun `a one-character word matches only itself`() {
         assertEquals("\"a\"", subtitleMatch("a"))
         assertEquals("\"plan*\" \"a\" \"route*\"", subtitleMatch("plan a route"))
         assertEquals("\"7\"", subtitleMatch("7"))
     }
 
     @Test
-    fun operatorWordsStayPlainWordsInEitherCase() {
+    fun `operator words stay plain words in either case`() {
         assertEquals("\"now*\" \"OR*\" \"never*\"", subtitleMatch("now OR never"))
         assertEquals("\"AND*\" \"NOT*\" \"NEAR*\"", subtitleMatch("AND NOT NEAR"))
         assertEquals("\"near*\" \"or*\"", subtitleMatch("near or"))
     }
 
     @Test
-    fun quotesMinusStarsBracketsAndParenthesesAreDropped() {
+    fun `quotes, minus signs, stars, brackets and parentheses are dropped`() {
         assertEquals("\"lamp*\" \"light*\"", subtitleMatch("\"lamp\" -light"))
         assertEquals("\"light*\"", subtitleMatch("light*"))
         assertEquals("\"Music*\"", subtitleMatch("[Music]"))
@@ -59,7 +59,7 @@ class SubtitleMatchTest {
     }
 
     @Test
-    fun aWordWithPunctuationInsideIsItsPartsInARow() {
+    fun `a word with punctuation inside is its parts in a row`() {
         assertEquals("\"don t\"", subtitleMatch("don't"))
         assertEquals("\"well known*\"", subtitleMatch("well-known"))
         assertEquals("\"t square*\"", subtitleMatch("t-square"))
@@ -67,12 +67,12 @@ class SubtitleMatchTest {
     }
 
     @Test
-    fun aWordOfPunctuationOnlyIsDropped() {
+    fun `a word of punctuation only is dropped`() {
         assertEquals("\"lamp*\" \"light*\"", subtitleMatch("lamp - light"))
     }
 
     @Test
-    fun accentsAndLettersOutsideAsciiStayAsTyped() {
+    fun `accents and letters outside ASCII stay as typed`() {
         assertEquals("\"Caf\u00E9*\"", subtitleMatch("Caf\u00E9"))
         assertEquals(
             "\"\u041C\u043E\u0441\u043A\u0432\u0430*\"",
@@ -82,31 +82,41 @@ class SubtitleMatchTest {
     }
 
     @Test
-    fun aCombiningAccentStaysWithItsLetter() {
+    fun `a combining accent stays with its letter`() {
         assertEquals("\"cafe\u0301*\"", subtitleMatch("cafe\u0301"))
     }
 
     @Test
-    fun aPartOfMarksAloneIsDropped() {
+    fun `marks don't count toward the two letters of a prefix`() {
+        // An a with a combining acute accent (U+0301) is one letter, like the built-in U+00E1.
+        assertEquals("\"a\u0301\"", subtitleMatch("a\u0301"))
+        assertEquals("\"\u00E1\"", subtitleMatch("\u00E1"))
+        assertEquals("\"a\u0301b*\"", subtitleMatch("a\u0301b"))
+        assertEquals("\"\u00E1b*\"", subtitleMatch("\u00E1b"))
+        assertEquals("\"ab*\"", subtitleMatch("ab"))
+    }
+
+    @Test
+    fun `a part of marks alone is dropped`() {
         assertEquals("\"light*\"", subtitleMatch("\u0301 light"))
         assertEquals("\"don*\"", subtitleMatch("don'\u0301"))
     }
 
     @Test
-    fun aLetterOutsideTheBasicMultilingualPlaneIsOneCodePoint() {
+    fun `a letter outside the Basic Multilingual Plane is one letter`() {
         // U+10400, a Deseret capital letter, is one code point in two chars.
         assertEquals("\"\uD801\uDC00\"", subtitleMatch("\uD801\uDC00"))
         assertEquals("\"\uD801\uDC00\uD801\uDC00*\"", subtitleMatch("\uD801\uDC00\uD801\uDC00"))
     }
 
     @Test
-    fun digitsAreWords() {
+    fun `digits are words`() {
         assertEquals("\"1984*\"", subtitleMatch("1984"))
         assertEquals("\"3 5\"", subtitleMatch("3.5"))
     }
 
     @Test
-    fun onlyTheFirstTwentyWordsCount() {
+    fun `only the first twenty words count`() {
         val words = (1..25).map { "word" + ('a' + it) }
 
         assertEquals(
@@ -116,7 +126,7 @@ class SubtitleMatchTest {
     }
 
     @Test
-    fun theTwentyWordsAreCountedBeforePunctuationIsDropped() {
+    fun `the twenty words are counted before punctuation is dropped`() {
         val query = (List(MAX_QUERY_WORDS) { "-" } + "light").joinToString(" ")
 
         assertNull(subtitleMatch(query))
