@@ -58,12 +58,13 @@ private const val DURATION_SCRIM_ALPHA = 0.8f
  * before the links, with or without a connection, and gives way to them when it can't be read. Its
  * text reads as one node to a screen reader, and the image adds nothing to it.
  *
- * The meta line starts with [badges], when a list gives them, such as KeptBadge, which read with
- * the row's text. It ends with the video's download status, when a list gives one: [statusWords],
- * such as DownloadStatusWords, which wrap with the rest of the meta line and read with the row's
- * text, and [statusControl], such as DownloadStatusControl, right-aligned at the line's end, which
- * is a focus target of its own. [supporting], such as the Downloads screen's progress bar and
- * status line, goes under the meta line and reads with the row's text.
+ * The meta line starts with [badges], when a list gives them, such as SubtitlesBadge and KeptBadge,
+ * in that order, which read with the row's text. It ends with the video's download status, when a
+ * list gives one: [statusWords], such as DownloadStatusWords, which wrap with the rest of the meta
+ * line and read with the row's text, and [statusControl], such as DownloadStatusControl,
+ * right-aligned at the line's end, which is a focus target of its own. [supporting], such as the
+ * Downloads screen's progress bar and status line, goes under the meta line and reads with the
+ * row's text.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable

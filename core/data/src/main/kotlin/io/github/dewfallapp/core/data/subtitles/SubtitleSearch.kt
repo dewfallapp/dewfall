@@ -1,6 +1,8 @@
 package io.github.dewfallapp.core.data.subtitles
 
 import io.github.dewfallapp.core.model.SubtitleSearchResults
+import io.github.dewfallapp.core.model.VideoId
+import kotlinx.coroutines.flow.Flow
 
 /**
  * Searches the saved subtitles of watched videos for what was said, on the phone only. See
@@ -16,4 +18,12 @@ interface SubtitleSearch {
      * hold the query. See ADR 0007.
      */
     suspend fun search(query: String): SubtitleSearchResults
+
+    /**
+     * The IDs of the videos whose subtitles are saved on the phone, watched or not, again whenever
+     * that set changes, and never the same set twice in a row. The video rows' searchable mark
+     * reads it. Main-safe. The Flow throws when the database fails. The IDs are user data: never
+     * log them. See ADR 0007.
+     */
+    fun savedVideoIds(): Flow<Set<VideoId>>
 }

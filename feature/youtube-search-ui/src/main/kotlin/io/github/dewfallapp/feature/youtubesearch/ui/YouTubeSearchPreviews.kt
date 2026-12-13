@@ -113,6 +113,9 @@ private val previewChannels =
 /** The user subscribes to Kettle and Crumb, as in the "Search YouTube, results" frames. */
 private val previewSubscribed = setOf(kettleId)
 
+/** The first preview video's subtitles are saved, so its row shows the searchable mark. */
+private val previewSavedSubtitles = setOf(VideoId("aaaaaaaaaaa"))
+
 private fun results(
     channels: List<ChannelRow> = previewChannels,
     videos: List<VideoRow> = previewRows,
@@ -121,6 +124,7 @@ private fun results(
         lastRequestNumber = 1,
         results = ResultsArea.Results(sourdough, channels, videos),
         subscribedIds = previewSubscribed,
+        savedSubtitleIds = previewSavedSubtitles,
     )
 
 @Composable

@@ -57,7 +57,9 @@ sealed interface Subscription {
  * The channel page's state. The page's IDs are [openedId], the ID it was opened with, and
  * [answeredId], the one YouTube answered for when it sends the channel on to another. The
  * subscription covers both, so a subscription under an old ID still shows, and Unsubscribe removes
- * it. Channel IDs, names and descriptions are user data, so never log them.
+ * it. [savedSubtitleIds] are the videos whose subtitles are saved on the phone, whose rows show the
+ * searchable mark; it is empty until the phone answers and while it can't be read. Channel IDs,
+ * names, descriptions and video IDs are user data, so never log them.
  */
 data class ChannelState(
     val openedId: ChannelId,
@@ -76,6 +78,7 @@ data class ChannelState(
     val shownChannel: Channel? = null,
     val descriptionExpanded: Boolean = false,
     val confirmingUnsubscribe: Boolean = false,
+    val savedSubtitleIds: Set<VideoId> = emptySet(),
 ) : MviState {
     /** The page's IDs, the answered one first. */
     val pageIds: List<ChannelId>
@@ -127,4 +130,10 @@ sealed interface ChannelIntent : MviIntent {
 
     /** The user tapped "More" or "Less" under the description. */
     data object DescriptionToggled : ChannelIntent
+
+    /**
+     * The phone answered that the subtitles of the videos with [videoIds] are saved. A read that
+     * throws comes as an empty set, so the rows show no mark and the page works as before.
+     */
+    data class SavedSubtitlesRead(val videoIds: Set<VideoId>) : ChannelIntent
 }

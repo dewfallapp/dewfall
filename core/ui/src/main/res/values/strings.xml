@@ -1,5 +1,5 @@
 <resources>
-    <!-- Text that several features share: a video row's length and how long ago it was published, the Unsubscribe dialog, a video's download status, and the "Kept" badge. -->
+    <!-- Text that several features share: a video row's length and how long ago it was published, the Unsubscribe dialog, a video's download status, and the "Kept" and "CC" badges. -->
     <!-- The length tag on a video's thumbnail box. -->
     <string name="core_ui_length_hours">%1$dh %2$02dm</string>
     <string name="core_ui_length_minutes">%1$dm</string>
@@ -80,4 +80,8 @@
 
     <!-- The badge in a kept video's meta line, next to the keep glyph. -->
     <string name="core_ui_kept">Kept</string>
+    <!-- The badge in the meta line of a video whose subtitles are saved on the phone: the abbreviation of closed captions. -->
+    <string name="core_ui_subtitles_badge">CC</string>
+    <!-- What a screen reader says for the "CC" badge. -->
+    <string name="core_ui_subtitles_badge_description">Searchable subtitles</string>
 </resources>

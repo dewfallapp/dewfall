@@ -98,6 +98,7 @@ internal fun DownloadsScreen(
                             list = list,
                             state = state,
                             kept = state.kept.ids,
+                            savedSubtitleIds = state.savedSubtitleIds,
                             actions = actions,
                             modifier = Modifier.weight(1f),
                         )
@@ -174,16 +175,17 @@ private fun TopStorageCard(
 
 /**
  * The storage card, then the two sections, each a header and one card of rows, whose videos in
- * [kept] show the "Kept" badge. The card scrolls with the list. The list and its scroll state live
- * only here, so after process death the list is first laid out with its rows, and the saved scroll
- * position holds. The items hold no saveable state, so the state Android saves holds no video ID or
- * title.
+ * [kept] show the "Kept" badge, and whose videos in [savedSubtitleIds] show the "CC" badge. The
+ * card scrolls with the list. The list and its scroll state live only here, so after process death
+ * the list is first laid out with its rows, and the saved scroll position holds. The items hold no
+ * saveable state, so the state Android saves holds no video ID or title.
  */
 @Composable
 private fun DownloadList(
     list: DownloadsList.Shown,
     state: DownloadsState,
     kept: Set<VideoId>,
+    savedSubtitleIds: Set<VideoId>,
     actions: DownloadsActions,
     modifier: Modifier = Modifier,
 ) {
@@ -209,6 +211,7 @@ private fun DownloadList(
             UnfinishedRow(
                 download = download,
                 kept = download.video.id in kept,
+                subtitlesSaved = download.video.id in savedSubtitleIds,
                 actions = actions,
             )
         }
@@ -217,7 +220,12 @@ private fun DownloadList(
             title = R.string.downloads_section_on_phone,
             downloads = list.onPhone,
         ) { download ->
-            FinishedRow(download = download, kept = download.video.id in kept, actions = actions)
+            FinishedRow(
+                download = download,
+                kept = download.video.id in kept,
+                subtitlesSaved = download.video.id in savedSubtitleIds,
+                actions = actions,
+            )
         }
     }
 }

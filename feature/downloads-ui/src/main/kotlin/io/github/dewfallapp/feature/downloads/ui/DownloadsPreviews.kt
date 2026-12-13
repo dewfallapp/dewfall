@@ -132,6 +132,13 @@ private val previewDownloads =
  */
 private val previewKept = setOf(previewDownloads[1].video.id, previewDownloads[2].video.id)
 
+/**
+ * The videos whose subtitles are saved among them: the finished kept one, so its row shows "CC"
+ * before "Kept" as the "Downloads" frame does, and the running one.
+ */
+private val previewSavedSubtitles =
+    setOf(previewDownloads[0].video.id, previewDownloads[1].video.id)
+
 /** The space the preview's downloads keep: the running, paused and finished ones' bytes. */
 private const val PREVIEW_BYTES_IN_USE = (345 + 160 + 940 + 1_234) * MB
 
@@ -139,13 +146,15 @@ private fun read(
     downloads: List<Download>,
     bytesInUse: Long,
     kept: Set<VideoId> = emptySet(),
+    savedSubtitles: Set<VideoId> = emptySet(),
 ): DownloadsState {
     val listed =
         DownloadsReducer.reduce(DownloadsState(), DownloadsIntent.DownloadsRead(downloads)).state
     val measured = DownloadsReducer.reduce(listed, DownloadsIntent.BytesInUseRead(bytesInUse)).state
     val limited =
         DownloadsReducer.reduce(measured, DownloadsIntent.LimitRead(StorageLimit.DEFAULT)).state
-    return DownloadsReducer.reduce(limited, DownloadsIntent.KeptRead(kept)).state
+    val marked = DownloadsReducer.reduce(limited, DownloadsIntent.KeptRead(kept)).state
+    return DownloadsReducer.reduce(marked, DownloadsIntent.SavedSubtitlesRead(savedSubtitles)).state
 }
 
 /**
@@ -205,12 +214,15 @@ private fun Preview(state: DownloadsState, dynamicColor: Boolean = false) {
 
 @Composable
 internal fun DownloadsPreview() {
-    Preview(read(previewDownloads, PREVIEW_BYTES_IN_USE, previewKept))
+    Preview(read(previewDownloads, PREVIEW_BYTES_IN_USE, previewKept, previewSavedSubtitles))
 }
 
 @Composable
 internal fun DownloadsDynamicPreview() {
-    Preview(read(previewDownloads, PREVIEW_BYTES_IN_USE, previewKept), dynamicColor = true)
+    Preview(
+        read(previewDownloads, PREVIEW_BYTES_IN_USE, previewKept, previewSavedSubtitles),
+        dynamicColor = true,
+    )
 }
 
 @Composable

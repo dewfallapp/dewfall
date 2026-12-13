@@ -348,6 +348,17 @@ class YouTubeSearchReducerTest {
     }
 
     @Test
+    fun `the videos with saved subtitles are copied as they come, and a new search keeps them`() {
+        val saved = setOf(VideoId("aaaaaaaaaaa"))
+        assertEquals(emptySet(), YouTubeSearchState().savedSubtitleIds)
+
+        val read = YouTubeSearchState().after(YouTubeSearchIntent.SavedSubtitlesRead(saved))
+        assertEquals(YouTubeSearchState(savedSubtitleIds = saved), read)
+        assertEquals(saved, read.after(YouTubeSearchIntent.Submit("bread")).savedSubtitleIds)
+        assertEquals(saved, read.after(YouTubeSearchIntent.Clear).savedSubtitleIds)
+    }
+
+    @Test
     fun `a new search and clearing keep what the database said`() {
         val state = withResults(listOf(channel(KETTLE)))
 

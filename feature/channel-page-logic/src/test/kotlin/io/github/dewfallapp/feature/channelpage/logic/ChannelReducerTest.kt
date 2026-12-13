@@ -356,4 +356,24 @@ class ChannelReducerTest {
         assertTrue(unfolded.descriptionExpanded)
         assertFalse(unfolded.after(ChannelIntent.DescriptionToggled).descriptionExpanded)
     }
+
+    @Test
+    fun `no row has the searchable mark before the phone answers`() {
+        assertEquals(emptySet(), opened().savedSubtitleIds)
+    }
+
+    @Test
+    fun `the videos with saved subtitles are copied as they come, and the rest stays`() {
+        val saved = VideoId("aaaaaaaaaa1")
+        val before = loaded()
+
+        val after = before.after(ChannelIntent.SavedSubtitlesRead(setOf(saved)))
+
+        assertEquals(setOf(saved), after.savedSubtitleIds)
+        assertEquals(before.copy(savedSubtitleIds = setOf(saved)), after)
+        assertEquals(
+            emptySet(),
+            after.after(ChannelIntent.SavedSubtitlesRead(emptySet())).savedSubtitleIds,
+        )
+    }
 }

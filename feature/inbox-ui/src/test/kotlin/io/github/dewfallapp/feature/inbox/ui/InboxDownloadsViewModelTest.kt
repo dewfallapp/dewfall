@@ -34,6 +34,7 @@ class InboxDownloadsViewModelTest {
     private val storedVideos = FakeStoredVideos()
     private val checker = FakeChecker()
     private val downloads = FakeDownloads()
+    private val subtitles = FakeSubtitleSearch()
 
     @BeforeTest
     fun setUp() {
@@ -52,7 +53,7 @@ class InboxDownloadsViewModelTest {
 
     @Test
     fun `a shown inbox gives each row its download status`() = runTest {
-        val viewModel = InboxViewModel(subscriptions, storedVideos, checker, downloads)
+        val viewModel = InboxViewModel(subscriptions, storedVideos, checker, downloads, subtitles)
         backgroundScope.launch { viewModel.state.collect {} }
         runCurrent()
         assertEquals(DownloadStatus.NotDownloaded, viewModel.state.value.downloadOf(VIDEO.id))
@@ -69,7 +70,8 @@ class InboxDownloadsViewModelTest {
     fun `a status read that throws leaves the rows without a control and the inbox as it was`() =
         runTest {
             downloads.failReads = true
-            val viewModel = InboxViewModel(subscriptions, storedVideos, checker, downloads)
+            val viewModel =
+                InboxViewModel(subscriptions, storedVideos, checker, downloads, subtitles)
             backgroundScope.launch { viewModel.state.collect {} }
             runCurrent()
 
@@ -81,7 +83,7 @@ class InboxDownloadsViewModelTest {
 
     @Test
     fun `a row's taps download and pause its video`() = runTest {
-        val viewModel = InboxViewModel(subscriptions, storedVideos, checker, downloads)
+        val viewModel = InboxViewModel(subscriptions, storedVideos, checker, downloads, subtitles)
 
         viewModel.dispatch(InboxIntent.Download(VIDEO))
         viewModel.dispatch(InboxIntent.PauseDownload(VIDEO.id))
@@ -95,7 +97,7 @@ class InboxDownloadsViewModelTest {
     @Test
     fun `a write that throws doesn't crash`() = runTest {
         downloads.failWrites = true
-        val viewModel = InboxViewModel(subscriptions, storedVideos, checker, downloads)
+        val viewModel = InboxViewModel(subscriptions, storedVideos, checker, downloads, subtitles)
 
         viewModel.dispatch(InboxIntent.Download(VIDEO))
         viewModel.dispatch(InboxIntent.PauseDownload(VIDEO.id))
@@ -105,7 +107,7 @@ class InboxDownloadsViewModelTest {
 
     @Test
     fun `a shown inbox follows the wait for space`() = runTest {
-        val viewModel = InboxViewModel(subscriptions, storedVideos, checker, downloads)
+        val viewModel = InboxViewModel(subscriptions, storedVideos, checker, downloads, subtitles)
         backgroundScope.launch { viewModel.state.collect {} }
         runCurrent()
         assertNull(viewModel.state.value.storageBanner)
@@ -123,7 +125,7 @@ class InboxDownloadsViewModelTest {
     @Test
     fun `a wait read that throws shows no storage banner and the inbox as it was`() = runTest {
         downloads.failSpaceWait = true
-        val viewModel = InboxViewModel(subscriptions, storedVideos, checker, downloads)
+        val viewModel = InboxViewModel(subscriptions, storedVideos, checker, downloads, subtitles)
         backgroundScope.launch { viewModel.state.collect {} }
         runCurrent()
 

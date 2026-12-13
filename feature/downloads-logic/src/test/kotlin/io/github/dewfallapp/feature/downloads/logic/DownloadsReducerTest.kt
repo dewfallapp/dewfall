@@ -250,6 +250,21 @@ class DownloadsReducerTest {
     }
 
     @Test
+    fun `the videos with saved subtitles are copied as they come and change nothing else`() {
+        val state =
+            DownloadsState(
+                DownloadsList.NoDownloads,
+                BytesInUse.Read(420),
+                KeptMarks.Read(setOf(video(1).id)),
+            )
+        assertEquals(emptySet(), state.savedSubtitleIds)
+
+        val next = reduce(state, DownloadsIntent.SavedSubtitlesRead(setOf(video(2).id)))
+
+        assertEquals(Next(state.copy(savedSubtitleIds = setOf(video(2).id))), next)
+    }
+
+    @Test
     fun `a read of the list or the space keeps the marks`() {
         val kept = KeptMarks.Read(setOf(video(1).id))
         val state = DownloadsState(kept = kept)

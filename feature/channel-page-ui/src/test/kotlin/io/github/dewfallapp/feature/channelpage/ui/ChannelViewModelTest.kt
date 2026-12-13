@@ -3,12 +3,15 @@ package io.github.dewfallapp.feature.channelpage.ui
 import io.github.dewfallapp.core.data.channel.ChannelUploadsRepository
 import io.github.dewfallapp.core.data.subscriptions.SubscribeWithUploads
 import io.github.dewfallapp.core.data.subscriptions.SubscriptionsRepository
+import io.github.dewfallapp.core.data.subtitles.SubtitleSearch
 import io.github.dewfallapp.core.data.video.StoredVideosRepository
 import io.github.dewfallapp.core.model.Channel
 import io.github.dewfallapp.core.model.ChannelId
 import io.github.dewfallapp.core.model.ChannelOverview
 import io.github.dewfallapp.core.model.ChannelUploads
 import io.github.dewfallapp.core.model.SubscribedChannel
+import io.github.dewfallapp.core.model.SubtitleSearchResults
+import io.github.dewfallapp.core.model.VideoId
 import io.github.dewfallapp.core.model.VideoSummary
 import io.github.dewfallapp.core.model.YouTubeError
 import io.github.dewfallapp.core.model.YouTubeResult
@@ -148,8 +151,24 @@ private class FakeSubscribeWithUploads(
 }
 
 /**
+ * Answers which videos have saved subtitles from [saved], or throws when [fails]. The page doesn't
+ * search.
+ */
+private class FakeSubtitleSearch : SubtitleSearch {
+    val saved = MutableStateFlow<Set<VideoId>>(emptySet())
+    var fails = false
+
+    override suspend fun search(query: String): SubtitleSearchResults =
+        error("The channel page doesn't search")
+
+    override fun savedVideoIds(): Flow<Set<VideoId>> =
+        if (fails) flow { throw IllegalStateException("The database can't be read") } else saved
+}
+
+/**
  * Tests which loads the ViewModel starts, that their answers come back through the reducer, and
- * when it subscribes and saves the loaded uploads. The reducer's own tests cover the rest.
+ * when it subscribes and saves the loaded uploads, and that it follows which videos have saved
+ * subtitles. The reducer's own tests cover the rest.
  */
 // setMain, resetMain and UnconfinedTestDispatcher are still marked experimental.
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -158,6 +177,7 @@ class ChannelViewModelTest {
     private val subscriptions = FakeSubscriptions()
     private val storedVideos = FakeStoredVideos(subscriptions)
     private val subscribeWithUploads = FakeSubscribeWithUploads(subscriptions, storedVideos)
+    private val subtitles = FakeSubtitleSearch()
 
     private fun viewModel() =
         ChannelViewModel(
@@ -166,6 +186,7 @@ class ChannelViewModelTest {
             subscriptions,
             storedVideos,
             subscribeWithUploads,
+            subtitles,
         )
 
     @BeforeTest
@@ -453,4 +474,29 @@ class ChannelViewModelTest {
         assertEquals(Subscription.NotSubscribed, viewModel.state.value.subscription)
         assertEquals(emptyList(), storedVideos.saves)
     }
+
+    @Test
+    fun `the page follows the videos with saved subtitles`() = runTest {
+        val viewModel = viewModel()
+        assertEquals(emptySet(), viewModel.state.value.savedSubtitleIds)
+
+        subtitles.saved.value = setOf(SAVED_VIDEO)
+        assertEquals(setOf(SAVED_VIDEO), viewModel.state.value.savedSubtitleIds)
+
+        subtitles.saved.value = emptySet()
+        assertEquals(emptySet(), viewModel.state.value.savedSubtitleIds)
+    }
+
+    @Test
+    fun `a read of the saved subtitles that throws shows no mark and the page as it was`() =
+        runTest {
+            subtitles.fails = true
+            val viewModel = viewModel()
+            uploads.loads.single().answer.complete(uploads())
+
+            assertEquals(emptySet(), viewModel.state.value.savedSubtitleIds)
+            assertEquals(LoadArea.Loaded(1, emptyList()), viewModel.state.value.load)
+        }
 }
+
+private val SAVED_VIDEO = VideoId("aaaaaaaaaa1")

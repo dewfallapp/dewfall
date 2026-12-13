@@ -3,6 +3,7 @@ package io.github.dewfallapp.feature.downloads.ui
 import io.github.dewfallapp.core.data.download.DownloadsRepository
 import io.github.dewfallapp.core.data.keep.KeptVideosRepository
 import io.github.dewfallapp.core.data.storage.StorageLimitRepository
+import io.github.dewfallapp.core.data.subtitles.SubtitleSearch
 import io.github.dewfallapp.core.model.ChannelId
 import io.github.dewfallapp.core.model.Download
 import io.github.dewfallapp.core.model.DownloadProgress
@@ -10,6 +11,7 @@ import io.github.dewfallapp.core.model.DownloadStatus
 import io.github.dewfallapp.core.model.SpaceRoom
 import io.github.dewfallapp.core.model.SpaceWait
 import io.github.dewfallapp.core.model.StorageLimit
+import io.github.dewfallapp.core.model.SubtitleSearchResults
 import io.github.dewfallapp.core.model.VideoId
 import io.github.dewfallapp.core.model.VideoKind
 import io.github.dewfallapp.core.model.VideoSummary
@@ -123,6 +125,21 @@ private class FakeKeptVideos : KeptVideosRepository {
 }
 
 /**
+ * Answers which videos have saved subtitles from [saved], or throws when [failReads]. The Downloads
+ * screen doesn't search.
+ */
+private class FakeSubtitleSearch : SubtitleSearch {
+    val saved = MutableStateFlow<Set<VideoId>>(emptySet())
+    var failReads = false
+
+    override suspend fun search(query: String): SubtitleSearchResults =
+        error("The Downloads screen doesn't search")
+
+    override fun savedVideoIds(): Flow<Set<VideoId>> =
+        if (failReads) flow { throw IllegalStateException("Damaged database") } else saved
+}
+
+/**
  * Tests that the ViewModel turns the read into the screen's state, reads only while its state has a
  * collector, and runs each tap's write. The reducer's own tests cover the lists.
  */
@@ -133,6 +150,7 @@ class DownloadsViewModelTest {
     private val repository = FakeDownloads()
     private val kept = FakeKeptVideos()
     private val limits = FakeLimits()
+    private val subtitles = FakeSubtitleSearch()
 
     @BeforeTest
     fun setUp() {
@@ -153,7 +171,7 @@ class DownloadsViewModelTest {
 
     @Test
     fun `nothing is read while nothing shows the state`() = runTest {
-        val viewModel = DownloadsViewModel(repository, kept, limits)
+        val viewModel = DownloadsViewModel(repository, kept, limits, subtitles)
         runCurrent()
 
         assertEquals(0, readers())
@@ -162,7 +180,7 @@ class DownloadsViewModelTest {
 
     @Test
     fun `a shown screen turns each read into its list`() = runTest {
-        val viewModel = DownloadsViewModel(repository, kept, limits)
+        val viewModel = DownloadsViewModel(repository, kept, limits, subtitles)
         backgroundScope.launch { viewModel.state.collect {} }
         runCurrent()
         assertEquals(DownloadsList.NoDownloads, viewModel.state.value.list)
@@ -174,7 +192,7 @@ class DownloadsViewModelTest {
 
     @Test
     fun `reading stops 5 seconds after the last collector leaves`() = runTest {
-        val viewModel = DownloadsViewModel(repository, kept, limits)
+        val viewModel = DownloadsViewModel(repository, kept, limits, subtitles)
         val shown = backgroundScope.launch { viewModel.state.collect {} }
         runCurrent()
         assertEquals(1, readers())
@@ -190,7 +208,7 @@ class DownloadsViewModelTest {
     fun `a read that throws shows unreadable, and the screen reads again when it shows again`() =
         runTest {
             repository.failReads = true
-            val viewModel = DownloadsViewModel(repository, kept, limits)
+            val viewModel = DownloadsViewModel(repository, kept, limits, subtitles)
             val shown = backgroundScope.launch { viewModel.state.collect {} }
             runCurrent()
             assertEquals(DownloadsList.Unreadable, viewModel.state.value.list)
@@ -211,7 +229,7 @@ class DownloadsViewModelTest {
 
     @Test
     fun `each tap runs its write`() = runTest {
-        val viewModel = DownloadsViewModel(repository, kept, limits)
+        val viewModel = DownloadsViewModel(repository, kept, limits, subtitles)
 
         viewModel.dispatch(DownloadsIntent.Pause(VIDEO.id))
         viewModel.dispatch(DownloadsIntent.Resume(VIDEO))
@@ -227,7 +245,7 @@ class DownloadsViewModelTest {
     @Test
     fun `removing a finished download says so once it is gone, and a cancel says nothing`() =
         runTest {
-            val viewModel = DownloadsViewModel(repository, kept, limits)
+            val viewModel = DownloadsViewModel(repository, kept, limits, subtitles)
 
             viewModel.dispatch(DownloadsIntent.Remove(VIDEO.id, finished = false))
             runCurrent()
@@ -244,7 +262,7 @@ class DownloadsViewModelTest {
     @Test
     fun `a write that throws changes nothing and says nothing`() = runTest {
         repository.failWrites = true
-        val viewModel = DownloadsViewModel(repository, kept, limits)
+        val viewModel = DownloadsViewModel(repository, kept, limits, subtitles)
         backgroundScope.launch { viewModel.state.collect {} }
         repository.downloads.value = listOf(WAITING)
         runCurrent()
@@ -262,7 +280,7 @@ class DownloadsViewModelTest {
 
     @Test
     fun `a shown screen follows the space downloads take`() = runTest {
-        val viewModel = DownloadsViewModel(repository, kept, limits)
+        val viewModel = DownloadsViewModel(repository, kept, limits, subtitles)
         assertEquals(BytesInUse.Reading, viewModel.state.value.bytesInUse)
         backgroundScope.launch { viewModel.state.collect {} }
         runCurrent()
@@ -276,7 +294,7 @@ class DownloadsViewModelTest {
     @Test
     fun `a shown screen follows the wait for space, and a read that throws shows none`() = runTest {
         val wait = SpaceWait(videos = 2, SpaceRoom.BelowLimit(StorageLimit.GB_10))
-        val viewModel = DownloadsViewModel(repository, kept, limits)
+        val viewModel = DownloadsViewModel(repository, kept, limits, subtitles)
         backgroundScope.launch { viewModel.state.collect {} }
         runCurrent()
         assertEquals(null, viewModel.state.value.spaceWait)
@@ -286,7 +304,7 @@ class DownloadsViewModelTest {
         assertEquals(wait, viewModel.state.value.spaceWait)
 
         repository.failSpaceWait = true
-        val failing = DownloadsViewModel(repository, kept, limits)
+        val failing = DownloadsViewModel(repository, kept, limits, subtitles)
         backgroundScope.launch { failing.state.collect {} }
         runCurrent()
         assertEquals(null, failing.state.value.spaceWait)
@@ -294,7 +312,7 @@ class DownloadsViewModelTest {
 
     @Test
     fun `the space is read only while the state has a collector`() = runTest {
-        val viewModel = DownloadsViewModel(repository, kept, limits)
+        val viewModel = DownloadsViewModel(repository, kept, limits, subtitles)
         runCurrent()
         assertEquals(0, spaceReaders())
 
@@ -316,7 +334,7 @@ class DownloadsViewModelTest {
     fun `a read of the space that throws shows no amount and leaves the list`() = runTest {
         repository.failBytesInUse = true
         repository.downloads.value = listOf(WAITING)
-        val viewModel = DownloadsViewModel(repository, kept, limits)
+        val viewModel = DownloadsViewModel(repository, kept, limits, subtitles)
         backgroundScope.launch { viewModel.state.collect {} }
         runCurrent()
 
@@ -329,7 +347,7 @@ class DownloadsViewModelTest {
     fun `after a failed read of the wait for space, a screen that shows again reads it again`() =
         runTest {
             repository.failSpaceWait = true
-            val viewModel = DownloadsViewModel(repository, kept, limits)
+            val viewModel = DownloadsViewModel(repository, kept, limits, subtitles)
             val shown = backgroundScope.launch { viewModel.state.collect {} }
             runCurrent()
             assertEquals(null, viewModel.state.value.spaceWait)
@@ -349,7 +367,7 @@ class DownloadsViewModelTest {
     @Test
     fun `after a failed read of the space, a screen that shows again reads it again`() = runTest {
         repository.failBytesInUse = true
-        val viewModel = DownloadsViewModel(repository, kept, limits)
+        val viewModel = DownloadsViewModel(repository, kept, limits, subtitles)
         val shown = backgroundScope.launch { viewModel.state.collect {} }
         runCurrent()
         assertEquals(BytesInUse.Unreadable, viewModel.state.value.bytesInUse)
@@ -367,7 +385,7 @@ class DownloadsViewModelTest {
 
     @Test
     fun `a shown screen follows the kept videos, only while it shows`() = runTest {
-        val viewModel = DownloadsViewModel(repository, kept, limits)
+        val viewModel = DownloadsViewModel(repository, kept, limits, subtitles)
         runCurrent()
         assertEquals(KeptMarks.Reading, viewModel.state.value.kept)
         assertEquals(0, kept.ids.subscriptionCount.value)
@@ -392,7 +410,7 @@ class DownloadsViewModelTest {
             kept.failReads = true
             repository.downloads.value = listOf(WAITING)
             repository.bytesInUse.value = 420
-            val viewModel = DownloadsViewModel(repository, kept, limits)
+            val viewModel = DownloadsViewModel(repository, kept, limits, subtitles)
             backgroundScope.launch { viewModel.state.collect {} }
             runCurrent()
 
@@ -407,7 +425,7 @@ class DownloadsViewModelTest {
     @Test
     fun `after a failed read of the marks, a screen that shows again reads them again`() = runTest {
         kept.failReads = true
-        val viewModel = DownloadsViewModel(repository, kept, limits)
+        val viewModel = DownloadsViewModel(repository, kept, limits, subtitles)
         val shown = backgroundScope.launch { viewModel.state.collect {} }
         runCurrent()
         assertEquals(KeptMarks.Unreadable, viewModel.state.value.kept)
@@ -424,8 +442,41 @@ class DownloadsViewModelTest {
     }
 
     @Test
+    fun `a shown screen follows the videos with saved subtitles, only while it shows`() = runTest {
+        val viewModel = DownloadsViewModel(repository, kept, limits, subtitles)
+        runCurrent()
+        assertEquals(0, subtitles.saved.subscriptionCount.value)
+
+        val shown = backgroundScope.launch { viewModel.state.collect {} }
+        subtitles.saved.value = setOf(VIDEO.id)
+        runCurrent()
+        assertEquals(setOf(VIDEO.id), viewModel.state.value.savedSubtitleIds)
+
+        subtitles.saved.value = emptySet()
+        runCurrent()
+        assertEquals(emptySet(), viewModel.state.value.savedSubtitleIds)
+
+        shown.cancel()
+        advanceTimeBy(5_001)
+        runCurrent()
+        assertEquals(0, subtitles.saved.subscriptionCount.value)
+    }
+
+    @Test
+    fun `a read of the saved subtitles that throws shows no mark and leaves the list`() = runTest {
+        subtitles.failReads = true
+        repository.downloads.value = listOf(WAITING)
+        val viewModel = DownloadsViewModel(repository, kept, limits, subtitles)
+        backgroundScope.launch { viewModel.state.collect {} }
+        runCurrent()
+
+        assertEquals(emptySet(), viewModel.state.value.savedSubtitleIds)
+        assertEquals(DownloadsList.Shown(listOf(WAITING), emptyList()), viewModel.state.value.list)
+    }
+
+    @Test
     fun `a shown screen reads the storage limit and follows it`() = runTest {
-        val viewModel = DownloadsViewModel(repository, kept, limits)
+        val viewModel = DownloadsViewModel(repository, kept, limits, subtitles)
         backgroundScope.launch { viewModel.state.collect {} }
         runCurrent()
         assertEquals(StorageLimit.GB_10, viewModel.state.value.limit)

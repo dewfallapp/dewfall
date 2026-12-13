@@ -2,11 +2,13 @@ package io.github.dewfallapp.feature.youtubesearch.ui
 
 import io.github.dewfallapp.core.data.search.YouTubeSearchRepository
 import io.github.dewfallapp.core.data.subscriptions.SubscriptionsRepository
+import io.github.dewfallapp.core.data.subtitles.SubtitleSearch
 import io.github.dewfallapp.core.model.Channel
 import io.github.dewfallapp.core.model.ChannelId
 import io.github.dewfallapp.core.model.ChannelOverview
 import io.github.dewfallapp.core.model.SearchResults
 import io.github.dewfallapp.core.model.SubscribedChannel
+import io.github.dewfallapp.core.model.SubtitleSearchResults
 import io.github.dewfallapp.core.model.Thumbnail
 import io.github.dewfallapp.core.model.VideoId
 import io.github.dewfallapp.core.model.VideoKind
@@ -36,6 +38,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -137,8 +140,24 @@ private class FakeRepository : YouTubeSearchRepository {
 }
 
 /**
+ * Answers which videos have saved subtitles from [saved], or throws when [fails]. Search YouTube
+ * doesn't search subtitles.
+ */
+private class FakeSubtitleSearch : SubtitleSearch {
+    val saved = MutableStateFlow<Set<VideoId>>(emptySet())
+    var fails = false
+
+    override suspend fun search(query: String): SubtitleSearchResults =
+        error("Search YouTube doesn't search subtitles")
+
+    override fun savedVideoIds(): Flow<Set<VideoId>> =
+        if (fails) flow { throw IllegalStateException("The database can't be read") } else saved
+}
+
+/**
  * Tests which searches the ViewModel starts and stops, and that their answers come back through the
- * reducer. The reducer's own tests cover the rest.
+ * reducer, and that it follows which videos have saved subtitles. The reducer's own tests cover the
+ * rest.
  */
 // setMain, resetMain and UnconfinedTestDispatcher are still marked experimental.
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -146,6 +165,8 @@ class YouTubeSearchViewModelTest {
     private val repository = FakeRepository()
 
     private val subscriptions = FakeSubscriptions()
+
+    private val subtitles = FakeSubtitleSearch()
 
     @BeforeTest
     fun setUp() {
@@ -161,7 +182,7 @@ class YouTubeSearchViewModelTest {
 
     @Test
     fun `a search sends one request, and its answer shows`() = runTest {
-        val viewModel = YouTubeSearchViewModel(repository, subscriptions)
+        val viewModel = YouTubeSearchViewModel(repository, subscriptions, subtitles)
 
         viewModel.dispatch(Submit(" sourdough "))
         assertEquals(listOf("sourdough"), repository.searches.map { it.query })
@@ -173,7 +194,7 @@ class YouTubeSearchViewModelTest {
 
     @Test
     fun `a new search cancels the running one, whose answer never shows`() = runTest {
-        val viewModel = YouTubeSearchViewModel(repository, subscriptions)
+        val viewModel = YouTubeSearchViewModel(repository, subscriptions, subtitles)
 
         viewModel.dispatch(Submit("bread"))
         viewModel.dispatch(Submit("sourdough"))
@@ -190,7 +211,7 @@ class YouTubeSearchViewModelTest {
 
     @Test
     fun `clearing cancels the running search`() = runTest {
-        val viewModel = YouTubeSearchViewModel(repository, subscriptions)
+        val viewModel = YouTubeSearchViewModel(repository, subscriptions, subtitles)
 
         viewModel.dispatch(Submit("sourdough"))
         viewModel.dispatch(Clear)
@@ -201,7 +222,7 @@ class YouTubeSearchViewModelTest {
 
     @Test
     fun `a blank search, or trying again with nothing to try, sends nothing`() = runTest {
-        val viewModel = YouTubeSearchViewModel(repository, subscriptions)
+        val viewModel = YouTubeSearchViewModel(repository, subscriptions, subtitles)
 
         viewModel.dispatch(Submit("  "))
         viewModel.dispatch(TryAgain)
@@ -217,7 +238,7 @@ class YouTubeSearchViewModelTest {
 
     @Test
     fun `trying again after a failure sends the same search again`() = runTest {
-        val viewModel = YouTubeSearchViewModel(repository, subscriptions)
+        val viewModel = YouTubeSearchViewModel(repository, subscriptions, subtitles)
 
         viewModel.dispatch(Submit("sourdough"))
         repository.searches.single().answer.complete(YouTubeResult.Failure(YouTubeError.NETWORK))
@@ -232,7 +253,7 @@ class YouTubeSearchViewModelTest {
 
     /** A ViewModel showing [channels] as results, with the database's answer read. */
     private fun showing(vararg channels: Channel): YouTubeSearchViewModel {
-        val viewModel = YouTubeSearchViewModel(repository, subscriptions)
+        val viewModel = YouTubeSearchViewModel(repository, subscriptions, subtitles)
         viewModel.dispatch(Submit("sourdough"))
         repository.searches.last().answer.complete(foundChannels(*channels))
         return viewModel
@@ -242,7 +263,7 @@ class YouTubeSearchViewModelTest {
     fun `the subscribed channels reach the state, and follow the database`() = runTest {
         subscriptions.kept.value =
             listOf(SubscribedChannel(KETTLE, Instant.parse("2027-03-14T10:30:00Z")))
-        val viewModel = YouTubeSearchViewModel(repository, subscriptions)
+        val viewModel = YouTubeSearchViewModel(repository, subscriptions, subtitles)
         assertEquals(setOf(KETTLE.id), viewModel.state.value.subscribedIds)
 
         subscriptions.kept.value = emptyList()
@@ -270,7 +291,7 @@ class YouTubeSearchViewModelTest {
             assertEquals(emptyList(), subscriptions.subscribed)
 
             subscriptions.kept.value = null
-            val unread = YouTubeSearchViewModel(repository, subscriptions)
+            val unread = YouTubeSearchViewModel(repository, subscriptions, subtitles)
             unread.dispatch(Submit("rye"))
             repository.searches.last().answer.complete(foundChannels(JAR))
             unread.dispatch(Subscribe(JAR.id))
@@ -303,4 +324,29 @@ class YouTubeSearchViewModelTest {
         assertEquals(emptyList(), subscriptions.unsubscribed)
         assertEquals(setOf(KETTLE.id), viewModel.state.value.subscribedIds)
     }
+
+    @Test
+    fun `the screen follows the videos with saved subtitles`() = runTest {
+        val viewModel = YouTubeSearchViewModel(repository, subscriptions, subtitles)
+        assertEquals(emptySet(), viewModel.state.value.savedSubtitleIds)
+
+        subtitles.saved.value = setOf(VideoId("aaaaaaaaaaa"))
+        assertEquals(setOf(VideoId("aaaaaaaaaaa")), viewModel.state.value.savedSubtitleIds)
+
+        subtitles.saved.value = emptySet()
+        assertEquals(emptySet(), viewModel.state.value.savedSubtitleIds)
+    }
+
+    @Test
+    fun `a read of the saved subtitles that throws shows no mark, and searches still run`() =
+        runTest {
+            subtitles.fails = true
+            val viewModel = YouTubeSearchViewModel(repository, subscriptions, subtitles)
+
+            viewModel.dispatch(Submit("sourdough"))
+            repository.searches.single().answer.complete(found("aaaaaaaaaaa"))
+
+            assertEquals(emptySet(), viewModel.state.value.savedSubtitleIds)
+            assertIs<ResultsArea.Results>(viewModel.state.value.results)
+        }
 }

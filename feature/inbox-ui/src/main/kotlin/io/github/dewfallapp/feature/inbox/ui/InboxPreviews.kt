@@ -139,6 +139,12 @@ private val previewDownloads: Map<VideoId, DownloadStatus> =
         VideoId("aaaaaaaaaa7") to DownloadStatus.Downloaded(bytes = 100),
     )
 
+/**
+ * The preview videos whose subtitles are saved, so their rows show the searchable mark: one that
+ * isn't downloaded, and the downloaded one.
+ */
+private val previewSavedSubtitles = setOf(VideoId("aaaaaaaaaa1"), VideoId("aaaaaaaaaa7"))
+
 /** The state the reducer makes from [videos] and [subscribed] channels. */
 internal fun loaded(subscribed: Int, videos: List<VideoSummary>): InboxState =
     InboxReducer.reduce(InboxState(), InboxIntent.Loaded(subscribed, previewAvatars, videos)).state
@@ -170,13 +176,17 @@ internal fun InboxPreview(state: InboxState, dynamicColor: Boolean = false) {
 
 @Composable
 internal fun VideosPreview() {
-    InboxPreview(loaded(PREVIEW_CHANNELS, previewVideos).copy(downloads = previewDownloads))
+    InboxPreview(
+        loaded(PREVIEW_CHANNELS, previewVideos)
+            .copy(downloads = previewDownloads, savedSubtitleIds = previewSavedSubtitles),
+    )
 }
 
 @Composable
 internal fun VideosDynamicPreview() {
     InboxPreview(
-        loaded(PREVIEW_CHANNELS, previewVideos).copy(downloads = previewDownloads),
+        loaded(PREVIEW_CHANNELS, previewVideos)
+            .copy(downloads = previewDownloads, savedSubtitleIds = previewSavedSubtitles),
         dynamicColor = true,
     )
 }
