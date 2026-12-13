@@ -30,7 +30,7 @@ The work lands in two pull requests. The first holds groups 1 to 4: the setting'
 - [x] 5.2 Read and save the choice in `SettingsViewModel`, saving only once read; verify with ViewModel tests with Dispatchers.setMain: the read value shows, a choice is saved, a failed save keeps the phone's value, a choice before the read is ignored.
 - [x] 5.3 Add the "Subtitles" card and the "Keep subtitles for" dialog to `:feature:settings-ui`, with string and plural resources, between Cleanup and Your data, and PRIVACY.md's saved subtitles line, which names the choice once users can make it; verify with previews and screenshot tests in light, dark, large font and dynamic color, of the card, the card before the read, and the dialog, and by looking at every new image.
 - [x] 5.4 Check by hand on emulator-5556: the row, the dialog, a choice that survives a restart, rotation with the dialog open, TalkBack reading the row as one item; verify with screenshots in the pull request.
-- [ ] 5.5 Run every check of the pull request workflow and the pre-push gate; verify each passes.
+- [x] 5.5 Run every check of the pull request workflow and the pre-push gate; verify each passes.
 
 ## Workflow follow-up
 
