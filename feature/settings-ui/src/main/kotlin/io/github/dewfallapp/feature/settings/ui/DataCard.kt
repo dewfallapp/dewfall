@@ -175,7 +175,10 @@ internal fun MessageSnackbar(message: String, modifier: Modifier = Modifier) {
     }
 }
 
-/** The storage limit's dialog while it is open, and the "Import data?" dialog while it asks. */
+/**
+ * The storage limit's dialog and the "Keep subtitles for" dialog while each is open, and the
+ * "Import data?" dialog while it asks.
+ */
 @Composable
 internal fun SettingsDialogs(state: SettingsState, onIntent: (SettingsIntent) -> Unit) {
     val limit = state.limit
@@ -184,6 +187,14 @@ internal fun SettingsDialogs(state: SettingsState, onIntent: (SettingsIntent) ->
             chosen = limit,
             onChoose = { onIntent(SettingsIntent.ChooseLimit(it)) },
             onClose = { onIntent(SettingsIntent.CloseLimit) },
+        )
+    }
+    val retention = state.retention
+    if (state.choosingRetention && retention != null) {
+        RetentionDialog(
+            chosen = retention,
+            onChoose = { onIntent(SettingsIntent.ChooseRetention(it)) },
+            onClose = { onIntent(SettingsIntent.CloseRetention) },
         )
     }
     val counts = state.confirm

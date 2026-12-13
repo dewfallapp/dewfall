@@ -21,6 +21,20 @@
     <string name="settings_cleanup_never">Never</string>
     <string name="settings_cleanup_unwatched_title">Clear unwatched videos after two weeks</string>
     <string name="settings_cleanup_unwatched_text">Removes downloads you haven\'t opened in 14 days.</string>
+    <!-- The "Subtitles" card and its dialog. See the settings spec in openspec/. -->
+    <string name="settings_subtitles">Subtitles</string>
+    <string name="settings_subtitles_title">Keep subtitles for</string>
+    <string name="settings_subtitles_text">Saved subtitles make watched videos searchable.</string>
+    <string name="settings_subtitles_forever">Forever</string>
+    <!-- How long subtitles are kept. %s is the number, in the phone's own number format. -->
+    <plurals name="settings_subtitles_months">
+        <item quantity="one">%s month</item>
+        <item quantity="other">%s months</item>
+    </plurals>
+    <plurals name="settings_subtitles_years">
+        <item quantity="one">%s year</item>
+        <item quantity="other">%s years</item>
+    </plurals>
     <!-- The "Your data" card. See the data-export spec in openspec/. -->
     <string name="settings_data">Your data</string>
     <string name="settings_data_export_title">Export data</string>

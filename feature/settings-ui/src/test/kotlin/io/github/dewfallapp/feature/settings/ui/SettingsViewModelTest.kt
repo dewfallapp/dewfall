@@ -6,6 +6,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import io.github.dewfallapp.core.data.cleanup.CleanupSettingsRepository
 import io.github.dewfallapp.core.data.storage.StorageLimitRepository
+import io.github.dewfallapp.core.data.subtitles.SubtitleRetentionRepository
 import io.github.dewfallapp.core.data.userdata.ExportResult
 import io.github.dewfallapp.core.data.userdata.ImportRead
 import io.github.dewfallapp.core.data.userdata.ImportResult
@@ -15,6 +16,7 @@ import io.github.dewfallapp.core.data.userdata.UserDataRun
 import io.github.dewfallapp.core.data.userdata.UserDataRuns
 import io.github.dewfallapp.core.model.CleanupSettings
 import io.github.dewfallapp.core.model.StorageLimit
+import io.github.dewfallapp.core.model.SubtitleRetention
 import io.github.dewfallapp.core.model.WatchedCleanup
 import io.github.dewfallapp.feature.settings.logic.DataMessage
 import io.github.dewfallapp.feature.settings.logic.ImportCounts
@@ -84,6 +86,26 @@ private class FakeCleanupSettings(initial: CleanupSettings = CleanupSettings.DEF
     }
 }
 
+/**
+ * How long subtitles are kept, which the test sets, and which counts its writes and can refuse
+ * them.
+ */
+private class FakeRetention(initial: SubtitleRetention = SubtitleRetention.DEFAULT) :
+    SubtitleRetentionRepository {
+    val stored = MutableStateFlow(initial)
+    val writes = mutableListOf<SubtitleRetention>()
+    var refuseWrites = false
+
+    override val retention: Flow<SubtitleRetention> = stored
+
+    override val retentionForDeletion: Flow<SubtitleRetention?> = stored
+
+    override suspend fun setRetention(choice: SubtitleRetention) {
+        writes += choice
+        if (!refuseWrites) stored.value = choice
+    }
+}
+
 /** A read file's counts, which only the fake repository makes. */
 private class FakePending(
     override val channels: Int = 42,
@@ -132,7 +154,8 @@ private fun TestScope.settingsViewModel(
     limits: StorageLimitRepository,
     cleanup: CleanupSettingsRepository,
     data: UserDataRepository,
-) = SettingsViewModel(limits, cleanup, data, UserDataRuns(data, backgroundScope))
+    retention: SubtitleRetentionRepository = FakeRetention(),
+) = SettingsViewModel(limits, cleanup, retention, data, UserDataRuns(data, backgroundScope))
 
 /**
  * A ViewModel that [store] holds, so the test can clear it as Android does when its activity is
@@ -146,6 +169,7 @@ private fun storedViewModel(store: ViewModelStore, runs: UserDataRuns, data: Fak
                     SettingsViewModel(
                         FakeLimits(StorageLimit.GB_10),
                         FakeCleanupSettings(),
+                        FakeRetention(),
                         data,
                         runs,
                     )
@@ -216,7 +240,11 @@ class SettingsViewModelTest {
 
         assertEquals(listOf(StorageLimit.GB_5), limits.writes)
         assertEquals(
-            SettingsState(StorageLimit.GB_5, choosing = false, CleanupSettings.DEFAULT),
+            SettingsState(
+                StorageLimit.GB_5,
+                cleanup = CleanupSettings.DEFAULT,
+                retention = SubtitleRetention.DEFAULT,
+            ),
             viewModel.state.value,
         )
     }
@@ -234,7 +262,11 @@ class SettingsViewModelTest {
         runCurrent()
 
         assertEquals(
-            SettingsState(StorageLimit.GB_10, choosing = false, CleanupSettings.DEFAULT),
+            SettingsState(
+                StorageLimit.GB_10,
+                cleanup = CleanupSettings.DEFAULT,
+                retention = SubtitleRetention.DEFAULT,
+            ),
             viewModel.state.value,
         )
     }
@@ -251,7 +283,11 @@ class SettingsViewModelTest {
 
         assertEquals(emptyList(), limits.writes)
         assertEquals(
-            SettingsState(StorageLimit.GB_10, choosing = false, CleanupSettings.DEFAULT),
+            SettingsState(
+                StorageLimit.GB_10,
+                cleanup = CleanupSettings.DEFAULT,
+                retention = SubtitleRetention.DEFAULT,
+            ),
             viewModel.state.value,
         )
     }
@@ -319,12 +355,103 @@ class SettingsViewModelTest {
         assertEquals(emptyList(), cleanup.writes)
     }
 
+    // The "Subtitles" card
+
+    @Test
+    fun `the stored subtitle choice fills the row, and follows the phone`() = runTest {
+        val retention = FakeRetention(SubtitleRetention.ONE_YEAR)
+        val viewModel = retentionViewModel(retention)
+        backgroundScope.launch { viewModel.state.collect {} }
+        runCurrent()
+        assertEquals(SubtitleRetention.ONE_YEAR, viewModel.state.value.retention)
+
+        retention.stored.value = SubtitleRetention.THREE_MONTHS
+        runCurrent()
+
+        assertEquals(SubtitleRetention.THREE_MONTHS, viewModel.state.value.retention)
+    }
+
+    @Test
+    fun `a subtitle choice closes the dialog, is saved once, and shows once the phone holds it`() =
+        runTest {
+            val retention = FakeRetention()
+            val viewModel = retentionViewModel(retention)
+            backgroundScope.launch { viewModel.state.collect {} }
+            runCurrent()
+
+            viewModel.dispatch(SettingsIntent.OpenRetention)
+            viewModel.dispatch(SettingsIntent.ChooseRetention(SubtitleRetention.SIX_MONTHS))
+            runCurrent()
+
+            assertEquals(listOf(SubtitleRetention.SIX_MONTHS), retention.writes)
+            assertEquals(SubtitleRetention.SIX_MONTHS, viewModel.state.value.retention)
+            assertEquals(false, viewModel.state.value.choosingRetention)
+        }
+
+    @Test
+    fun `a subtitle choice that can't be saved leaves the row as the phone holds it`() = runTest {
+        val retention = FakeRetention()
+        retention.refuseWrites = true
+        val viewModel = retentionViewModel(retention)
+        backgroundScope.launch { viewModel.state.collect {} }
+        runCurrent()
+
+        viewModel.dispatch(SettingsIntent.OpenRetention)
+        viewModel.dispatch(SettingsIntent.ChooseRetention(SubtitleRetention.THREE_MONTHS))
+        runCurrent()
+
+        assertEquals(listOf(SubtitleRetention.THREE_MONTHS), retention.writes)
+        assertEquals(SubtitleRetention.FOREVER, viewModel.state.value.retention)
+    }
+
+    @Test
+    fun `cancelling the subtitle dialog saves nothing`() = runTest {
+        val retention = FakeRetention()
+        val viewModel = retentionViewModel(retention)
+        backgroundScope.launch { viewModel.state.collect {} }
+        runCurrent()
+
+        viewModel.dispatch(SettingsIntent.OpenRetention)
+        viewModel.dispatch(SettingsIntent.CloseRetention)
+        runCurrent()
+
+        assertEquals(emptyList(), retention.writes)
+        assertEquals(false, viewModel.state.value.choosingRetention)
+    }
+
+    @Test
+    fun `no subtitle choice is saved before the choice is read`() = runTest {
+        val retention = FakeRetention()
+        val viewModel = retentionViewModel(retention)
+
+        // The screen isn't collecting, so nothing was read.
+        viewModel.dispatch(SettingsIntent.ChooseRetention(SubtitleRetention.THREE_MONTHS))
+        runCurrent()
+
+        assertEquals(emptyList(), retention.writes)
+    }
+
+    private fun TestScope.retentionViewModel(retention: FakeRetention) =
+        settingsViewModel(
+            FakeLimits(StorageLimit.GB_10),
+            FakeCleanupSettings(),
+            FakeUserData(),
+            retention,
+        )
+
     // The "Your data" card
 
     private fun TestScope.dataViewModel(
         data: FakeUserData,
         runs: UserDataRuns = UserDataRuns(data, backgroundScope),
-    ) = SettingsViewModel(FakeLimits(StorageLimit.GB_10), FakeCleanupSettings(), data, runs)
+    ) =
+        SettingsViewModel(
+            FakeLimits(StorageLimit.GB_10),
+            FakeCleanupSettings(),
+            FakeRetention(),
+            data,
+            runs,
+        )
 
     private fun SettingsViewModel.messages() = pendingEffects.value.map { it.effect }
 

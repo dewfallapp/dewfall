@@ -4,6 +4,7 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.dewfallapp.core.data.cleanup.CleanupSettingsRepository
 import io.github.dewfallapp.core.data.storage.StorageLimitRepository
+import io.github.dewfallapp.core.data.subtitles.SubtitleRetentionRepository
 import io.github.dewfallapp.core.data.userdata.ImportRead
 import io.github.dewfallapp.core.data.userdata.PendingImport
 import io.github.dewfallapp.core.data.userdata.UserDataEnd
@@ -36,12 +37,14 @@ import kotlinx.coroutines.launch
 private const val STOP_TIMEOUT_MS = 5_000L
 
 /**
- * Reads the storage limit and the cleanup settings while the screen collects its state, and for
- * [STOP_TIMEOUT_MS] after, and dispatches each answer as [SettingsIntent.LimitRead] or
- * [SettingsIntent.CleanupRead]. The repositories' Flows never throw: they give the defaults while
- * the settings can't be read. A choice is saved through its repository, whose write logs and
- * swallows its own failure, so the row then keeps the value the phone holds. A cleanup choice or
- * toggle is saved only once the cleanup settings are read, as the card can't be tapped before.
+ * Reads the storage limit, the cleanup settings and how long subtitles are kept while the screen
+ * collects its state, and for [STOP_TIMEOUT_MS] after, and dispatches each answer as
+ * [SettingsIntent.LimitRead], [SettingsIntent.CleanupRead] or [SettingsIntent.RetentionRead]. The
+ * repositories' Flows never throw: they give the defaults while the settings can't be read. A
+ * choice is saved through its repository, whose write logs and swallows its own failure, so the row
+ * then keeps the value the phone holds. A cleanup choice or toggle is saved only once the cleanup
+ * settings are read, as the card can't be tapped before, and a subtitle choice only once the
+ * subtitle choice is read.
  *
  * A picked file runs its read through [data], and its export, like a confirmed import, through
  * [runs], one at a time: a file picked while one runs is ignored, also when an earlier ViewModel of
@@ -65,6 +68,7 @@ internal class SettingsViewModel
 constructor(
     private val limits: StorageLimitRepository,
     private val cleanup: CleanupSettingsRepository,
+    private val retention: SubtitleRetentionRepository,
     private val data: UserDataRepository,
     private val runs: UserDataRuns,
 ) : MviViewModel<SettingsState, SettingsIntent, SettingsEffect>(SettingsState(), SettingsReducer) {
@@ -100,6 +104,11 @@ constructor(
             }
             is SettingsIntent.SetClearUnwatched -> {
                 if (cleanupRead) viewModelScope.launch { cleanup.setClearUnwatched(intent.on) }
+            }
+            is SettingsIntent.ChooseRetention -> {
+                if (state.value.retention != null) {
+                    viewModelScope.launch { retention.setRetention(intent.retention) }
+                }
             }
             else -> Unit
         }
@@ -202,6 +211,7 @@ constructor(
                         merge(
                             limits.limit.map { SettingsIntent.LimitRead(it) },
                             cleanup.settings.map { SettingsIntent.CleanupRead(it) },
+                            retention.retention.map { SettingsIntent.RetentionRead(it) },
                         )
                     } else {
                         emptyFlow()

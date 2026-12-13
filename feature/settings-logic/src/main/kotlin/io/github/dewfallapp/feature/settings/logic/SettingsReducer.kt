@@ -9,6 +9,7 @@ import io.github.dewfallapp.core.mvi.Reducer
  * phone answers with it, so a save that fails leaves the row as the phone holds it. The cleanup
  * settings work the same way: a choice or a toggle changes no state, and the card shows the new
  * value when the phone answers with it. The ViewModel saves one only once the settings are read.
+ * The "Keep subtitles for" dialog works like the storage limit's.
  *
  * A picked file makes the "Your data" rows busy until its export or import ends. A picked file
  * while they are busy changes nothing, and the ViewModel ignores it too. A read file opens the
@@ -43,6 +44,12 @@ object SettingsReducer : Reducer<SettingsState, SettingsIntent, SettingsEffect> 
             is SettingsIntent.CleanupRead,
             is SettingsIntent.ChooseWatched,
             is SettingsIntent.SetClearUnwatched -> Next(settingsState(state, intent))
+            is SettingsIntent.RetentionRead -> Next(state.copy(retention = intent.retention))
+            SettingsIntent.OpenRetention -> {
+                Next(if (state.retention == null) state else state.copy(choosingRetention = true))
+            }
+            SettingsIntent.CloseRetention,
+            is SettingsIntent.ChooseRetention -> Next(state.copy(choosingRetention = false))
         }
 
     /** The storage limit's and the cleanup settings' intents, which have no effects. */
@@ -55,8 +62,8 @@ object SettingsReducer : Reducer<SettingsState, SettingsIntent, SettingsEffect> 
             SettingsIntent.CloseLimit,
             is SettingsIntent.ChooseLimit -> state.copy(choosing = false)
             is SettingsIntent.CleanupRead -> state.copy(cleanup = intent.settings)
-            // The "Your data" intents, which reduce handles before it comes here, and the cleanup
-            // choices, which change the state only once the setting is read back.
+            // The "Your data" and subtitle intents, which reduce handles before it comes here, and
+            // the cleanup choices, which change the state only once the setting is read back.
             is SettingsIntent.ChooseWatched,
             is SettingsIntent.SetClearUnwatched,
             is SettingsIntent.ExportTo,
@@ -65,6 +72,10 @@ object SettingsReducer : Reducer<SettingsState, SettingsIntent, SettingsEffect> 
             SettingsIntent.ConfirmImport,
             SettingsIntent.CancelImport,
             is SettingsIntent.DataEnded,
-            is SettingsIntent.DataRunning -> state
+            is SettingsIntent.DataRunning,
+            is SettingsIntent.RetentionRead,
+            SettingsIntent.OpenRetention,
+            SettingsIntent.CloseRetention,
+            is SettingsIntent.ChooseRetention -> state
         }
 }

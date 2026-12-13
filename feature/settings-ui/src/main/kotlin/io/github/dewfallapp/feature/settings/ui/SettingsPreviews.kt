@@ -11,6 +11,7 @@ import io.github.dewfallapp.core.designsystem.theme.DewfallSpacing
 import io.github.dewfallapp.core.designsystem.theme.DewfallTheme
 import io.github.dewfallapp.core.model.CleanupSettings
 import io.github.dewfallapp.core.model.StorageLimit
+import io.github.dewfallapp.core.model.SubtitleRetention
 import io.github.dewfallapp.feature.settings.logic.SettingsState
 
 // Previews of the Settings screen. The @PreviewTest wrappers in src/screenshotTest carry their
@@ -37,7 +38,12 @@ internal fun ScreenPreview(state: SettingsState, dynamicColor: Boolean = false) 
 }
 
 /** Every setting read, with the defaults. */
-internal val READ = SettingsState(limit = StorageLimit.GB_10, cleanup = CleanupSettings.DEFAULT)
+internal val READ =
+    SettingsState(
+        limit = StorageLimit.GB_10,
+        cleanup = CleanupSettings.DEFAULT,
+        retention = SubtitleRetention.DEFAULT,
+    )
 
 @Composable
 internal fun SettingsPreview() {

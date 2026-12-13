@@ -2,6 +2,7 @@ package io.github.dewfallapp.feature.settings.logic
 
 import io.github.dewfallapp.core.model.CleanupSettings
 import io.github.dewfallapp.core.model.StorageLimit
+import io.github.dewfallapp.core.model.SubtitleRetention
 import io.github.dewfallapp.core.model.WatchedCleanup
 import io.github.dewfallapp.core.mvi.MviEffect
 import io.github.dewfallapp.core.mvi.MviIntent
@@ -11,15 +12,18 @@ import java.util.Locale
 
 /**
  * The Settings screen's state: the storage [limit], null until it is read, whether the storage
- * limit's dialog shows, [choosing], the [cleanup] settings, null until they are read, whether an
- * export or an import runs, [dataBusy], which disables the "Your data" rows, and the counts of a
- * read file while the "Import data?" dialog asks, [confirm]. See the settings and data-export specs
- * in openspec/.
+ * limit's dialog shows, [choosing], the [cleanup] settings, null until they are read, how long
+ * subtitles are kept, [retention], null until it is read, whether its dialog shows,
+ * [choosingRetention], whether an export or an import runs, [dataBusy], which disables the "Your
+ * data" rows, and the counts of a read file while the "Import data?" dialog asks, [confirm]. See
+ * the settings and data-export specs in openspec/.
  */
 data class SettingsState(
     val limit: StorageLimit? = null,
     val choosing: Boolean = false,
     val cleanup: CleanupSettings? = null,
+    val retention: SubtitleRetention? = null,
+    val choosingRetention: Boolean = false,
     val dataBusy: Boolean = false,
     val confirm: ImportCounts? = null,
 ) : MviState
@@ -90,6 +94,18 @@ sealed interface SettingsIntent : MviIntent {
 
     /** The user turned clearing unwatched downloads [on] or off. The ViewModel saves it. */
     data class SetClearUnwatched(val on: Boolean) : SettingsIntent
+
+    /** The phone answered that subtitles are kept for [retention]. */
+    data class RetentionRead(val retention: SubtitleRetention) : SettingsIntent
+
+    /** The user tapped the "Keep subtitles for" row. */
+    data object OpenRetention : SettingsIntent
+
+    /** The user tapped "Cancel", made the back gesture or tapped outside the dialog. */
+    data object CloseRetention : SettingsIntent
+
+    /** The user chose [retention] in the dialog. The ViewModel saves it. */
+    data class ChooseRetention(val retention: SubtitleRetention) : SettingsIntent
 
     /** The user picked [file], a content URI as text, to export to. The ViewModel writes it. */
     data class ExportTo(val file: String) : SettingsIntent
