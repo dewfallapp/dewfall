@@ -60,6 +60,7 @@ class InboxSubtitlesViewModelTest {
 
     @Test
     fun `a read that throws shows no mark and the inbox as it was`() = runTest {
+        subtitles.saved.value = setOf(VIDEO.id)
         subtitles.fails = true
         val viewModel = viewModel()
         backgroundScope.launch { viewModel.state.collect {} }

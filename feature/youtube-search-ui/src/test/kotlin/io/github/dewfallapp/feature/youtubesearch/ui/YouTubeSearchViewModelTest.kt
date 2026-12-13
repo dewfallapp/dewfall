@@ -141,8 +141,8 @@ private class FakeRepository : YouTubeSearchRepository {
 }
 
 /**
- * Answers which videos have saved subtitles from [saved], or throws when [fails]. Search YouTube
- * doesn't search subtitles.
+ * Answers which videos have saved subtitles from [saved], or, when [fails], [saved]'s set and then
+ * a throw. Search YouTube doesn't search subtitles.
  */
 private class FakeSubtitleSearch : SubtitleSearch {
     val saved = MutableStateFlow<Set<VideoId>>(emptySet())
@@ -152,7 +152,15 @@ private class FakeSubtitleSearch : SubtitleSearch {
         error("Search YouTube doesn't search subtitles")
 
     override fun savedVideoIds(): Flow<Set<VideoId>> =
-        if (fails) flow { throw IllegalStateException("The database can't be read") } else saved
+        if (fails) {
+            flow {
+                // The set first, so a test sees that the failure clears a set it showed.
+                emit(saved.value)
+                throw IllegalStateException("The database can't be read")
+            }
+        } else {
+            saved
+        }
 
     /** This screen doesn't read it. */
     override fun coveredVideoIds(): Flow<Set<VideoId>> = emptyFlow()
@@ -344,6 +352,7 @@ class YouTubeSearchViewModelTest {
     @Test
     fun `a read of the saved subtitles that throws shows no mark, and searches still run`() =
         runTest {
+            subtitles.saved.value = setOf(VideoId("aaaaaaaaaaa"))
             subtitles.fails = true
             val viewModel = YouTubeSearchViewModel(repository, subscriptions, subtitles)
 

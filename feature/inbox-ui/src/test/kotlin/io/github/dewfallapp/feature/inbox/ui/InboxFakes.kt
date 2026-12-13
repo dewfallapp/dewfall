@@ -143,8 +143,8 @@ internal class FakeDownloads : DownloadsRepository {
 }
 
 /**
- * A subtitle search that answers which videos have saved subtitles from [saved], or throws when
- * [fails]. The inbox doesn't search.
+ * A subtitle search that answers which videos have saved subtitles from [saved], or, when [fails],
+ * [saved]'s set and then a throw. The inbox doesn't search.
  */
 internal class FakeSubtitleSearch : SubtitleSearch {
     val saved = MutableStateFlow<Set<VideoId>>(emptySet())
@@ -154,7 +154,15 @@ internal class FakeSubtitleSearch : SubtitleSearch {
         error("The inbox doesn't search")
 
     override fun savedVideoIds(): Flow<Set<VideoId>> =
-        if (fails) flow { throw IllegalStateException("The database can't be read") } else saved
+        if (fails) {
+            flow {
+                // The set first, so a test sees that the failure clears a set it showed.
+                emit(saved.value)
+                throw IllegalStateException("The database can't be read")
+            }
+        } else {
+            saved
+        }
 
     /** This screen doesn't read it. */
     override fun coveredVideoIds(): Flow<Set<VideoId>> = emptyFlow()

@@ -126,8 +126,8 @@ private class FakeKeptVideos : KeptVideosRepository {
 }
 
 /**
- * Answers which videos have saved subtitles from [saved], or throws when [failReads]. The Downloads
- * screen doesn't search.
+ * Answers which videos have saved subtitles from [saved], or, when [failReads], [saved]'s set and
+ * then a throw. The Downloads screen doesn't search.
  */
 private class FakeSubtitleSearch : SubtitleSearch {
     val saved = MutableStateFlow<Set<VideoId>>(emptySet())
@@ -137,7 +137,15 @@ private class FakeSubtitleSearch : SubtitleSearch {
         error("The Downloads screen doesn't search")
 
     override fun savedVideoIds(): Flow<Set<VideoId>> =
-        if (failReads) flow { throw IllegalStateException("Damaged database") } else saved
+        if (failReads) {
+            flow {
+                // The set first, so a test sees that the failure clears a set it showed.
+                emit(saved.value)
+                throw IllegalStateException("Damaged database")
+            }
+        } else {
+            saved
+        }
 
     /** This screen doesn't read it. */
     override fun coveredVideoIds(): Flow<Set<VideoId>> = emptyFlow()
@@ -468,6 +476,7 @@ class DownloadsViewModelTest {
 
     @Test
     fun `a read of the saved subtitles that throws shows no mark and leaves the list`() = runTest {
+        subtitles.saved.value = setOf(WAITING.video.id)
         subtitles.failReads = true
         repository.downloads.value = listOf(WAITING)
         val viewModel = DownloadsViewModel(repository, kept, limits, subtitles)
