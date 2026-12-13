@@ -21,11 +21,11 @@ Tapping "Export data" SHALL open Android's file picker to create a file, with th
 - **THEN** the file holds only the new export, with nothing of its old content after it
 
 ### Requirement: The export holds the user's data
-The file SHALL hold each subscription with its channel's ID, name and time of subscribing; each watch state with its position, time of marking watched, if any, and time of last change; each Keep mark with its time; the list of videos that had a download; and the storage limit, when watched videos are deleted and whether unwatched videos are cleared. It SHALL read the subscriptions, watch states, Keep marks and the list as they were at one moment.
+The file SHALL hold each subscription with its channel's ID, name and time of subscribing; each watch state with its position, time of marking watched, if any, and time of last change; each Keep mark with its time; the list of videos that had a download; and the storage limit, when watched videos are deleted, whether unwatched videos are cleared and how long subtitles are kept. It SHALL read the subscriptions, watch states, Keep marks and the list as they were at one moment.
 
 #### Scenario: What the file holds
-- **WHEN** the user subscribes to 3 channels, watched 2 videos, stopped a third at 4:10, keeps 1 video, chose 20 GB and "After a week", and exports
-- **THEN** the file holds the 3 channels with their names and times of subscribing, the 3 videos' watch states with the position of 4:10, the kept video with its time, the 20 GB limit, "After a week" and that unwatched videos aren't cleared
+- **WHEN** the user subscribes to 3 channels, watched 2 videos, stopped a third at 4:10, keeps 1 video, chose 20 GB, "After a week" and "1 year" for subtitles, and exports
+- **THEN** the file holds the 3 channels with their names and times of subscribing, the 3 videos' watch states with the position of 4:10, the kept video with its time, the 20 GB limit, "After a week", that unwatched videos aren't cleared, and "1 year"
 
 #### Scenario: Nothing to export yet
 - **WHEN** the user subscribes to no channel, watched nothing and exports
@@ -245,3 +245,14 @@ The app SHALL send the export nowhere but the file the user picks, and SHALL rea
 #### Scenario: Importing offline
 - **WHEN** the phone has no connection and the user imports a file from the phone
 - **THEN** the data is imported, and no request leaves the phone
+
+### Requirement: The import saves the file's time for subtitles
+An import of a file that holds "Keep subtitles for" SHALL save the file's choice on the phone, with the other settings and before the data. Dewfall SHALL also read version 1 files, which hold no such choice, and their import SHALL leave the phone's choice as it is. The import SHALL delete no subtitles itself: the next overnight run follows the saved choice.
+
+#### Scenario: A file with 6 months
+- **WHEN** the phone keeps subtitles "Forever", and the user imports a file whose choice is "6 months"
+- **THEN** Settings says "6 months", and the next overnight run deletes subtitles older than 180 days
+
+#### Scenario: A version 1 file
+- **WHEN** the phone keeps subtitles for "1 year", and the user imports a version 1 file
+- **THEN** the import brings the file's data and other settings, and Settings still says "1 year"

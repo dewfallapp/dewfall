@@ -2,6 +2,7 @@ package io.github.dewfallapp.feature.settings.logic
 
 import io.github.dewfallapp.core.model.CleanupSettings
 import io.github.dewfallapp.core.model.StorageLimit
+import io.github.dewfallapp.core.model.SubtitleRetention
 import io.github.dewfallapp.core.model.WatchedCleanup
 import java.time.LocalDate
 import kotlin.test.Test
@@ -17,10 +18,23 @@ private val CHOOSING_WITH_CLEANUP = CHOOSING.copy(cleanup = CleanupSettings.DEFA
 private val COUNTS = ImportCounts(channels = 42, videos = 310, kept = 5)
 private val BUSY = CLEANUP_READ.copy(dataBusy = true)
 private val ASKING = BUSY.copy(confirm = COUNTS)
+private val RETENTION_READ = CLEANUP_READ.copy(retention = SubtitleRetention.FOREVER)
+private val CHOOSING_RETENTION = RETENTION_READ.copy(choosingRetention = true)
 
 /** Every kind of state the screen can be in. */
 private val ALL_STATES =
-    listOf(UNREAD, READ, CHOOSING, CLEANUP_READ, CLEANUP_ONLY, CHOOSING_WITH_CLEANUP, BUSY, ASKING)
+    listOf(
+        UNREAD,
+        READ,
+        CHOOSING,
+        CLEANUP_READ,
+        CLEANUP_ONLY,
+        CHOOSING_WITH_CLEANUP,
+        BUSY,
+        ASKING,
+        RETENTION_READ,
+        CHOOSING_RETENTION,
+    )
 
 private fun reduce(state: SettingsState, intent: SettingsIntent) =
     SettingsReducer.reduce(state, intent)
@@ -93,6 +107,55 @@ class SettingsReducerTest {
     }
 
     @Test
+    fun `a read subtitle choice shows in every state, and leaves the rest as it is`() {
+        for (state in ALL_STATES) {
+            val next = reduce(state, SettingsIntent.RetentionRead(SubtitleRetention.SIX_MONTHS))
+
+            assertEquals(state.copy(retention = SubtitleRetention.SIX_MONTHS), next.state)
+        }
+    }
+
+    @Test
+    fun `the subtitle row opens its dialog once the choice is read`() {
+        for (state in listOf(RETENTION_READ, CHOOSING_RETENTION)) {
+            assertEquals(CHOOSING_RETENTION, reduce(state, SettingsIntent.OpenRetention).state)
+        }
+    }
+
+    @Test
+    fun `the subtitle row opens nothing before the choice is read`() {
+        for (state in ALL_STATES.filter { it.retention == null }) {
+            assertEquals(state, reduce(state, SettingsIntent.OpenRetention).state)
+        }
+    }
+
+    @Test
+    fun `closing the subtitle dialog keeps the choice`() {
+        for (state in listOf(RETENTION_READ, CHOOSING_RETENTION)) {
+            assertEquals(RETENTION_READ, reduce(state, SettingsIntent.CloseRetention).state)
+        }
+    }
+
+    @Test
+    fun `a subtitle choice closes the dialog and leaves the row to the phone's answer`() {
+        val choice = SettingsIntent.ChooseRetention(SubtitleRetention.THREE_MONTHS)
+        for (state in listOf(RETENTION_READ, CHOOSING_RETENTION)) {
+            assertEquals(RETENTION_READ, reduce(state, choice).state)
+        }
+    }
+
+    @Test
+    fun `the subtitle dialog and the storage limit's dialog close apart`() {
+        val both = CHOOSING_RETENTION.copy(choosing = true)
+
+        assertEquals(CHOOSING_RETENTION, reduce(both, SettingsIntent.CloseLimit).state)
+        assertEquals(
+            both.copy(choosingRetention = false),
+            reduce(both, SettingsIntent.CloseRetention).state,
+        )
+    }
+
+    @Test
     fun `no intent has an effect`() {
         val intents =
             listOf(
@@ -103,6 +166,10 @@ class SettingsReducerTest {
                 SettingsIntent.CleanupRead(CleanupSettings.DEFAULT),
                 SettingsIntent.ChooseWatched(WatchedCleanup.RIGHT_AWAY),
                 SettingsIntent.SetClearUnwatched(true),
+                SettingsIntent.RetentionRead(SubtitleRetention.ONE_YEAR),
+                SettingsIntent.OpenRetention,
+                SettingsIntent.CloseRetention,
+                SettingsIntent.ChooseRetention(SubtitleRetention.THREE_MONTHS),
             )
         for (state in ALL_STATES) {
             for (intent in intents) {
@@ -195,6 +262,10 @@ class SettingsReducerTest {
                 SettingsIntent.CleanupRead(CleanupSettings.DEFAULT),
                 SettingsIntent.ChooseWatched(WatchedCleanup.NEVER),
                 SettingsIntent.SetClearUnwatched(true),
+                SettingsIntent.RetentionRead(SubtitleRetention.ONE_YEAR),
+                SettingsIntent.OpenRetention,
+                SettingsIntent.CloseRetention,
+                SettingsIntent.ChooseRetention(SubtitleRetention.THREE_MONTHS),
             )
         for (state in ALL_STATES) {
             for (intent in intents) {

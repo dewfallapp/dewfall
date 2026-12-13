@@ -726,12 +726,13 @@ The deletion of a running download's folder, the sweep and a remove that races a
 
 ### What settings checks
 
-SettingsTest is #63's test, and #64 added the Cleanup card to it. It runs the real StorageLimitRepository and CleanupSettingsRepository on TestSettingsModule's store, which is new for each test, so every test starts at the default limit and the default cleanup settings.
+SettingsTest is #63's test, #64 added the Cleanup card to it, and #75 the Subtitles card. It runs the real StorageLimitRepository, CleanupSettingsRepository and SubtitleRetentionRepository on TestSettingsModule's store, which is new for each test, so every test starts at the default limit, the default cleanup settings and "Forever".
 
 - **Choosing a limit.** "Settings" in the navigation bar opens the Settings screen, whose "Storage limit" row says "10 GB". The row opens the dialog, "20 GB" closes it, the row says "20 GB", the repository holds it, and on the Downloads screen the card's description then holds "Offline storage, " and "of 20 GB used", which is what a screen reader reads. The card itself shows "Offline storage" and "/ 20 GB". The test finds those words in the unmerged tree, because the description replaces them in the merged one.
 - **Cancel.** The dialog marks "10 GB", its body can scroll, and "Cancel" closes it with the limit unchanged.
 - **The Wi-Fi row and back.** The Wi-Fi row has no click action, and the back gesture on Settings shows the inbox, with "Inbox" selected.
 - **Cleanup.** The Cleanup card marks "The next night". "After a week" and the switch to clear unwatched downloads are saved in the repository, and both are still set after the activity is made again.
+- **Subtitles.** "Keep subtitles for" says "Forever". The row opens the dialog with "Forever" marked, "6 months" closes it, the row says "6 months", the repository holds it, and the row still says it after the activity is made again.
 
 RightAwayDownloadsTest is #64's test. It writes a finished download of the test video with a file in its folder, marks it watched, and starts RightAwayCleanup, which the test application doesn't start. The download shows on the Downloads screen until "Right away" is chosen on the Settings screen, and then leaves it, and its folder goes. A video that the player holds is covered by RoomCleanupTest and RightAwayCleanupTest in `:core:data`, and by hand.
 
@@ -1165,6 +1166,7 @@ The Settings screen's reducer, ViewModel and screenshot tests, the storage limit
 - **TalkBack.** The Wi-Fi row reads as one item with no action; "Storage limit" as one item with its text and limit that can be activated; the dialog's choices as a radio group with the chosen one selected; the card as "Offline storage" and the space "of" the limit "used" as one reading, followed at the limit by the message, with nothing read after it, and "Raise limit" its own control.
 - **Layout.** Light, dark, dynamic color, the largest font size, with the dialog open too, because the screenshot tests draw the dialog's body without its window and its scrim, and a tablet-sized window: everything shows and scrolls above the mini player and the navigation bar.
 - **The log.** `adb logcat` shows "Storage limit changed" once for each choice, and never a limit.
+- **Subtitles (#75).** Under "Cleanup", "Subtitles" with "Keep subtitles for", its text and "Forever" on a fresh install. The row opens the dialog with "3 months", "6 months", "1 year" and "Forever", the chosen one marked. A choice closes it and the row shows it; "Cancel", the back gesture and a tap outside change nothing. Rotate with the dialog open: it stays open with the same choice marked. Choose "1 year", close the app from the recent apps and open it again: the row says "1 year". TalkBack reads the row as one item with its title, text and time that can be activated, and the dialog's choices as a radio group. In the largest font the row's words and time all show. `adb logcat` shows "Subtitle setting changed" once for each choice, and never the choice.
 
 ## Checking cleanup by hand
 

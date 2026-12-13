@@ -22,8 +22,10 @@ import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
 import io.github.dewfallapp.core.data.cleanup.CleanupSettingsRepository
 import io.github.dewfallapp.core.data.storage.StorageLimitRepository
+import io.github.dewfallapp.core.data.subtitles.SubtitleRetentionRepository
 import io.github.dewfallapp.core.model.CleanupSettings
 import io.github.dewfallapp.core.model.StorageLimit
+import io.github.dewfallapp.core.model.SubtitleRetention
 import io.github.dewfallapp.core.model.WatchedCleanup
 import io.github.dewfallapp.core.ui.R as CoreUiR
 import io.github.dewfallapp.feature.downloads.ui.R as DownloadsR
@@ -47,7 +49,8 @@ private const val SCREEN_TIMEOUT_MS = 10_000L
 /**
  * The Settings screen with the real repository and TestSettingsModule's store: the navigation bar's
  * Settings destination, the storage limit's dialog, a choice that the Downloads card then shows,
- * the Cleanup card's choice and switch, which stay after the activity is made again, and the back
+ * the Cleanup card's choice and switch, which stay after the activity is made again, the "Keep
+ * subtitles for" dialog, whose choice stays after the activity is made again too, and the back
  * gesture to the inbox. See docs/testing.md#emulator-tests.
  */
 @HiltAndroidTest
@@ -71,6 +74,8 @@ class SettingsTest {
 
     @Inject lateinit var cleanup: CleanupSettingsRepository
 
+    @Inject lateinit var retention: SubtitleRetentionRepository
+
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
 
     private val inboxLabel = context.getString(R.string.navigation_inbox)
@@ -84,6 +89,14 @@ class SettingsTest {
     private val nextNight = context.getString(SettingsR.string.settings_cleanup_next_night)
     private val clearUnwatched =
         context.getString(SettingsR.string.settings_cleanup_unwatched_title)
+    private val subtitlesTitle = context.getString(SettingsR.string.settings_subtitles_title)
+    private val forever = context.getString(SettingsR.string.settings_subtitles_forever)
+    private val sixMonths =
+        context.resources.getQuantityString(
+            SettingsR.plurals.settings_subtitles_months,
+            6,
+            NumberFormat.getIntegerInstance(context.resources.configuration.locales[0]).format(6),
+        )
 
     @BeforeTest
     fun setUp() {
@@ -161,6 +174,30 @@ class SettingsTest {
             .onNode(hasText(clearUnwatched, substring = true) and isToggleable())
             .performScrollTo()
             .assertIsOn()
+    }
+
+    @Test
+    fun aSubtitleChoiceIsSavedAndStaysAfterTheActivityIsMadeAgain() {
+        openSettings()
+        val row = hasText(subtitlesTitle, substring = true) and hasClickAction()
+        waitFor(row and hasText(forever, substring = true))
+
+        compose.onNode(row).performScrollTo().performClick()
+        waitFor(hasText(cancel))
+        compose.onNode(hasText(forever) and isSelectable()).assertIsSelected()
+        compose.onNode(hasText(sixMonths) and isSelectable()).performClick()
+
+        waitForNo(hasText(cancel))
+        waitFor(row and hasText(sixMonths, substring = true))
+        // The write finishes in the app-wide scope, maybe after the row shows it.
+        compose.waitUntil(SCREEN_TIMEOUT_MS) {
+            runBlocking { retention.retention.first() } == SubtitleRetention.SIX_MONTHS
+        }
+        assertEquals(SubtitleRetention.SIX_MONTHS, runBlocking { retention.retention.first() })
+
+        compose.activityRule.scenario.recreate()
+
+        waitFor(row and hasText(sixMonths, substring = true))
     }
 
     @Test
