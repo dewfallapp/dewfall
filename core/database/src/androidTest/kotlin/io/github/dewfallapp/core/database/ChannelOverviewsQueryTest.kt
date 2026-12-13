@@ -1,7 +1,5 @@
 package io.github.dewfallapp.core.database
 
-import android.database.sqlite.SQLiteDatabase
-import androidx.room3.useReaderConnection
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.dewfallapp.core.model.VideoKind
 import kotlin.test.AfterTest
@@ -143,42 +141,10 @@ class ChannelOverviewsQueryTest {
         assertEquals(listOf(LastUpload(CHANNEL_A, MONDAY, false)), lastUploads())
     }
 
-    /**
-     * AndroidSQLiteDriver runs only SELECT-like statements as queries, so EXPLAIN QUERY PLAN goes
-     * through a plain framework database instead. It gets the same tables and indexes, copied from
-     * the Room database's sqlite_master, and the phone's same SQLite library plans the query.
-     */
+    /** The query reads the index in its order, so it sorts nothing. See [queryPlan]. */
     @Test
     fun thePlanUsesTheIndexAndSortsNothing() = runTest {
-        val schema = database.useReaderConnection { connection ->
-            connection.usePrepared(
-                "SELECT sql FROM sqlite_master WHERE sql IS NOT NULL AND " +
-                    "type IN ('table', 'index') AND name NOT LIKE 'sqlite_%' AND " +
-                    "name != 'android_metadata' AND name != 'room_master_table'",
-            ) { statement ->
-                buildList {
-                    while (statement.step()) {
-                        add(statement.getText(0))
-                    }
-                }
-            }
-        }
-        val plain = SQLiteDatabase.create(null)
-        val plan =
-            try {
-                for (sql in schema) {
-                    plain.execSQL(sql)
-                }
-                plain.rawQuery("EXPLAIN QUERY PLAN $CHANNEL_OVERVIEWS_QUERY", null).use { cursor ->
-                    buildList {
-                        while (cursor.moveToNext()) {
-                            add(cursor.getString(cursor.getColumnIndexOrThrow("detail")))
-                        }
-                    }
-                }
-            } finally {
-                plain.close()
-            }
+        val plan = database.queryPlan(CHANNEL_OVERVIEWS_QUERY)
 
         assertTrue(
             plan.any { "index_videos_channel_id_published_at" in it },
