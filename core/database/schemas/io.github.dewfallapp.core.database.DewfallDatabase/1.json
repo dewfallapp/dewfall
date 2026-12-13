@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 1,
-    "identityHash": "344fc9bb28a12fc18391926a659975a3",
+    "identityHash": "b06e975f2bde6b1574240be8e0caf6d2",
     "entities": [
       {
         "tableName": "channels",
@@ -560,11 +560,48 @@
             ]
           }
         ]
+      },
+      {
+        "tableName": "subtitle_lines_fts",
+        "createSql": "CREATE VIRTUAL TABLE IF NOT EXISTS `${TABLE_NAME}` USING FTS4(`text` TEXT NOT NULL, tokenize=unicode61 `remove_diacritics=1`, content=`subtitle_lines`)",
+        "fields": [
+          {
+            "fieldPath": "text",
+            "columnName": "text",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "rowid"
+          ]
+        },
+        "ftsVersion": "FTS4",
+        "ftsOptions": {
+          "tokenizer": "unicode61",
+          "tokenizerArgs": [
+            "remove_diacritics=1"
+          ],
+          "contentTable": "subtitle_lines",
+          "languageIdColumnName": "",
+          "matchInfo": "FTS4",
+          "notIndexedColumns": [],
+          "prefixSizes": [],
+          "preferredOrder": "ASC"
+        },
+        "contentSyncTriggers": [
+          "CREATE TRIGGER IF NOT EXISTS room_fts_content_sync_subtitle_lines_fts_BEFORE_UPDATE BEFORE UPDATE ON `subtitle_lines` BEGIN DELETE FROM `subtitle_lines_fts` WHERE `docid`=OLD.`rowid`; END",
+          "CREATE TRIGGER IF NOT EXISTS room_fts_content_sync_subtitle_lines_fts_BEFORE_DELETE BEFORE DELETE ON `subtitle_lines` BEGIN DELETE FROM `subtitle_lines_fts` WHERE `docid`=OLD.`rowid`; END",
+          "CREATE TRIGGER IF NOT EXISTS room_fts_content_sync_subtitle_lines_fts_AFTER_UPDATE AFTER UPDATE ON `subtitle_lines` BEGIN INSERT INTO `subtitle_lines_fts`(`docid`, `text`) VALUES (NEW.`rowid`, NEW.`text`); END",
+          "CREATE TRIGGER IF NOT EXISTS room_fts_content_sync_subtitle_lines_fts_AFTER_INSERT AFTER INSERT ON `subtitle_lines` BEGIN INSERT INTO `subtitle_lines_fts`(`docid`, `text`) VALUES (NEW.`rowid`, NEW.`text`); END"
+        ]
       }
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '344fc9bb28a12fc18391926a659975a3')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'b06e975f2bde6b1574240be8e0caf6d2')"
     ]
   }
 }

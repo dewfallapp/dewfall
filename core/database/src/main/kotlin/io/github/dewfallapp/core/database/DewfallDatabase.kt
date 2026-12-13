@@ -26,10 +26,13 @@ const val DATABASE_NAME = "dewfall.db"
             SpaceWaitEntity::class,
             VideoSubtitlesEntity::class,
             SubtitleLineEntity::class,
+            SubtitleLineFtsEntity::class,
         ],
     version = 1,
     exportSchema = true,
 )
+// One accessor for each DAO, which Room implements; they are the class's only functions.
+@Suppress("TooManyFunctions")
 @ColumnTypeConverters(DatabaseConverters::class)
 abstract class DewfallDatabase : RoomDatabase() {
     abstract fun channelDao(): ChannelDao
@@ -53,6 +56,8 @@ abstract class DewfallDatabase : RoomDatabase() {
     abstract fun userDataDao(): UserDataDao
 
     abstract fun subtitlesDao(): SubtitlesDao
+
+    abstract fun subtitleSearchDao(): SubtitleSearchDao
 }
 
 /**
