@@ -18,7 +18,7 @@ A search of saved subtitles SHALL look only at the lines of videos whose subtitl
 - **THEN** the search doesn't find that line, and the video's subtitles stay saved
 
 ### Requirement: A search finds the lines that hold every word of the query
-A search SHALL find each saved line that holds every word of the query, in any order. The words SHALL match within one line, never across two lines. Case SHALL NOT matter, and neither SHALL a single accent on a Latin letter.
+A search SHALL find each saved line that holds every word of the query, in any order. The words SHALL match within one line, never across two lines. Case SHALL NOT matter for the capital and small letters that Unicode 6.1 paired, and neither SHALL a single accent on a Latin letter.
 
 #### Scenario: Two words in any order
 - **WHEN** a saved line reads "Hold the straightedge against the light" and the user searches for "light straightedge"
@@ -52,7 +52,7 @@ The last part of each word of a query, as "A query is plain words" splits it, SH
 - **THEN** the search finds "plan a route" only
 
 ### Requirement: A query is plain words
-A query SHALL hold plain words only. Quotes, minus signs, stars, brackets, other punctuation and words such as AND, OR, NOT and NEAR SHALL have no special meaning. White space SHALL separate words. Inside a word, any character other than a letter, digit or accent mark SHALL split it into parts, which a line SHALL hold in a row. Only the first 20 words of a query SHALL count.
+A query SHALL hold plain words only. Quotes, minus signs, stars, brackets, other punctuation and words such as AND, OR, NOT and NEAR SHALL have no special meaning. White space SHALL separate words. Inside a word, letters, digits, marks and private-use characters SHALL make up its parts, and any other character SHALL separate two parts. Accents and vowel signs are marks. A line SHALL hold a word's parts in a row. Only the first 20 words of a query SHALL count.
 
 #### Scenario: Words that look like operators
 - **WHEN** a saved line reads "now or never" and the user searches for "now OR never"
