@@ -22,7 +22,7 @@ Two pull requests, as design.md's "The pull requests" says. Groups 1 to 3 are th
 
 ## 4. The sheet and the keys (`:core:ui`, `:app`)
 
-- [ ] 4.0 Add the `coveredVideoIds()` Flow query to SubtitleSearchDao and `coveredVideoIds()` to SubtitleSearch, with DAO tests (saved and watched only, unwatched dropped, a new set after a save, a delete and a watch mark) and JVM tests; verify `ANDROID_SERIAL=emulator-5556 ./gradlew :core:database:connectedDebugAndroidTest` on Android 10 and 17 and `./gradlew :core:data:testDebugUnitTest` pass
+- [x] 4.0 Add the `coveredVideoIds()` Flow query to SubtitleSearchDao and `coveredVideoIds()` to SubtitleSearch, with DAO tests (saved and watched only, unwatched dropped, a new set after a save, a delete and a watch mark) and JVM tests; verify `ANDROID_SERIAL=emulator-5556 ./gradlew :core:database:connectedDebugAndroidTest` on Android 10 and 17 and `./gradlew :core:data:testDebugUnitTest` pass
 
 - [x] 4.1 Add the Material Symbols "subtitles" glyph to `:core:designsystem`; verify it renders in a preview
 - [x] 4.2 Add SearchChoiceSheet to `:core:ui`, with previews and screenshot tests in light, dark, large font and dynamic color; verify the screenshot tests pass after recording
@@ -30,7 +30,7 @@ Two pull requests, as design.md's "The pull requests" says. Groups 1 to 3 are th
 
 ## 5. Search YouTube's start text (`:feature:youtube-search-*`)
 
-- [ ] 5.1 Give YouTubeSearch a `startText` parameter that its route passes to `rememberTextFieldState`, with the cursor after it, focus and the keyboard open and nothing sent, with a screenshot test of a field with a start text and an emulator test in 7.1 that no request reaches the fake; verify `./gradlew :feature:youtube-search-ui:testDebugUnitTest` passes
+- [x] 5.1 Give YouTubeSearch a `startText` parameter that its route passes to `rememberTextFieldState`, with the cursor after it, focus and the keyboard open and nothing sent, with a screenshot test of a field with a start text and an emulator test in 7.1 that no request reaches the fake; verify `./gradlew :feature:youtube-search-ui:testDebugUnitTest` passes
 
 ## 6. Search subtitles (`:feature:subtitle-search-*`)
 
@@ -41,13 +41,13 @@ Two pull requests, as design.md's "The pull requests" says. Groups 1 to 3 are th
 
 ## 7. Tests on the emulator and docs
 
-- [ ] 7.1 Add `:app` emulator tests, with seeded rows that hold no link on YouTube's image hosts: the sheet from the inbox, Search subtitles from it, a seeded watched video's line found by a word, back to the inbox, and "Search YouTube instead" with the text and no request; add a `StateRestorationTester` test that after a restore the field holds the text and the fake search's call count doesn't go up; verify `ANDROID_SERIAL=emulator-5556 ./gradlew :app:connectedDebugAndroidTest` passes
-- [ ] 7.2 Add the two modules to AGENTS.md's module list and "Where things are", and the screen, the sheet and the keys to docs/architecture.md, and the new emulator tests to docs/testing.md; verify the links resolve
-- [ ] 7.3 Update PRIVACY.md: the images paragraph names the results of a subtitle search and says that loading a result's thumbnail can show YouTube which watched videos matched a search, never the words searched for; the subtitles paragraph says the subtitles are kept so Search subtitles can search what was said; verify the wording against the transcript-search and list-images deltas
+- [x] 7.1 Add `:app` emulator tests, with seeded rows that hold no link on YouTube's image hosts: the sheet from the inbox, Search subtitles from it, a seeded watched video's line found by a word, back to the inbox, and "Search YouTube instead" with the text and no request; add a test that after a restore, by recreating the activity, the field holds the text and the count of searches doesn't go up; verify `ANDROID_SERIAL=emulator-5556 ./gradlew :app:connectedDebugAndroidTest` passes
+- [x] 7.2 Add the two modules to AGENTS.md's module list and "Where things are", and the screen, the sheet and the keys to docs/architecture.md, and the new emulator tests to docs/testing.md; verify the links resolve
+- [x] 7.3 Update PRIVACY.md: the images paragraph names the results of a subtitle search and says that loading a result's thumbnail can show YouTube which watched videos matched a search, never the words searched for; the subtitles paragraph says the subtitles are kept so Search subtitles can search what was said; verify the wording against the transcript-search and list-images deltas
 
 ## 8. Second pull request checks
 
-- [ ] 8.1 Hand check on emulator-5556 with real saved subtitles: the sheet from the inbox, Channels and Downloads, results, a highlighted match, the no-results state, the "more matched" state, light, dark, the largest font, TalkBack, rotation and back, "Marked unwatched on the video screen" with more than 5 seconds away, and "Marked watched while the screen shows"; verify by screenshots in the notes folder
+- [x] 8.1 Hand check on emulator-5556 with real saved subtitles: the sheet from the inbox, Channels and Downloads, results, a highlighted match, the no-results state, the "more matched" state, light, dark, the largest font, TalkBack, rotation and back, "Marked unwatched on the video screen" with more than 5 seconds away, and "Marked watched while the screen shows"; verify by screenshots in the notes folder
 - [ ] 8.2 Run every check of the pull request workflow and the pre-push gate; verify all pass
 
 ## Workflow follow-up
