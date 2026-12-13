@@ -171,13 +171,33 @@ internal fun DewfallNavigation(
         }
     }
     choosingSearch.value?.let { from ->
-        val fromKey = from.firstKey
-        SearchChoiceSheet(
+        ChoosingSearch(
+            from = from,
+            stillChoosing = { choosingSearch.value == from },
+            navigation = navigation,
             onDismiss = { choosingSearch.value = null },
-            onSearchYouTube = { navigation.openSearch(fromKey) },
-            onSearchSubtitles = { navigation.openSubtitleSearch(fromKey) },
         )
     }
+}
+
+/**
+ * The "Choosing a search" sheet over [from]'s first screen. A choice opens its search only while
+ * [stillChoosing] says the sheet still stands for [from]: an incoming destination clears the sheet
+ * before the sheet leaves the screen, so a hide that finishes in that frame opens nothing.
+ */
+@Composable
+private fun ChoosingSearch(
+    from: Destination,
+    stillChoosing: () -> Boolean,
+    navigation: AppNavigation,
+    onDismiss: () -> Unit,
+) {
+    val fromKey = from.firstKey
+    SearchChoiceSheet(
+        onDismiss = onDismiss,
+        onSearchYouTube = { if (stillChoosing()) navigation.openSearch(fromKey) },
+        onSearchSubtitles = { if (stillChoosing()) navigation.openSubtitleSearch(fromKey) },
+    )
 }
 
 /** The first screen of the destination, from which its search button shows the sheet. */

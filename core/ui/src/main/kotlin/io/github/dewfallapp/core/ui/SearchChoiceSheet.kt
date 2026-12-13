@@ -44,9 +44,10 @@ import kotlinx.coroutines.launch
 /**
  * The "Choosing a search" sheet, which the search button of the inbox, the Channels screen and the
  * Downloads screen opens, as the design's SearchA-sheet frame shows. Choosing a row hides the
- * sheet, then calls [onDismiss] and [onSearchYouTube] or [onSearchSubtitles]. The back gesture, a
- * tap outside and a drag down call only [onDismiss]. See
- * openspec/changes/search-subtitles-screen/specs/transcript-search/spec.md.
+ * sheet, then, only once the hide finishes, calls [onSearchYouTube] or [onSearchSubtitles] and then
+ * [onDismiss]. A hide that doesn't finish, because of a drag, the sheet leaving the screen or a
+ * configuration change, calls neither. The back gesture, a tap outside and a drag down call only
+ * [onDismiss]. See openspec/changes/search-subtitles-screen/specs/transcript-search/spec.md.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -70,8 +71,8 @@ fun SearchChoiceSheet(
             .launch { sheetState.hide() }
             .invokeOnCompletion { cause ->
                 if (cause == null) {
-                    onDismiss()
                     open()
+                    onDismiss()
                 }
             }
     }
