@@ -53,6 +53,31 @@ data class SubtitleMoment(
     val matches: List<IntRange>,
 )
 
+/**
+ * Whether [text] holds a letter or a digit, by [isLetterOrDigit]'s rule. A search for a text with
+ * none finds nothing and reads nothing, so Search subtitles shows its screen as before a search.
+ */
+fun hasLetterOrDigit(text: CharSequence): Boolean = text.codePoints().anyMatch(::isLetterOrDigit)
+
+/**
+ * Whether [codePoint] is a letter or a number by its Unicode category: an upper, lower, title case,
+ * modifier or other letter, a decimal digit, a letter number such as a Roman numeral, or another
+ * number such as a superscript. The search's query builder and Search subtitles share this rule, so
+ * the screen searches exactly the texts that can find something.
+ */
+fun isLetterOrDigit(codePoint: Int): Boolean =
+    when (Character.getType(codePoint).toByte()) {
+        Character.UPPERCASE_LETTER,
+        Character.LOWERCASE_LETTER,
+        Character.TITLECASE_LETTER,
+        Character.MODIFIER_LETTER,
+        Character.OTHER_LETTER,
+        Character.DECIMAL_DIGIT_NUMBER,
+        Character.LETTER_NUMBER,
+        Character.OTHER_NUMBER -> true
+        else -> false
+    }
+
 /** The numbers that SQLite's offsets() gives for each matched token. */
 private const val OFFSETS_PER_TOKEN = 4
 
