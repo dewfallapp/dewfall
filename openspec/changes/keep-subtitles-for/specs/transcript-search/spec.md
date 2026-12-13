@@ -32,7 +32,7 @@ A record that a video has no subtitles, or is unavailable, SHALL be deleted in t
 
 #### Scenario: A save that still waits
 - **WHEN** "3 months" is chosen, and a save that has had 2 tries waits, its last try 100 days ago
-- **THEN** the overnight run keeps it and tries it again
+- **THEN** the overnight run keeps it, for the next run that tries waiting saves
 
 #### Scenario: A save whose tries ran out
 - **WHEN** "3 months" is chosen, and a save failed 6 times, the last time 100 days ago
