@@ -62,13 +62,17 @@ fun SearchChoiceSheet(
             enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
         )
     val scope = rememberCoroutineScope()
-    // The sheet slides away before the search opens, so the search doesn't open under it.
+    // The sheet slides away before the search opens, so the search doesn't open under it. A hide
+    // that doesn't finish opens nothing: it is cancelled when the sheet leaves the screen, such as
+    // when an incoming destination replaces it, or when a drag takes the sheet over.
     val choose: (() -> Unit) -> Unit = { open ->
         scope
             .launch { sheetState.hide() }
-            .invokeOnCompletion {
-                onDismiss()
-                open()
+            .invokeOnCompletion { cause ->
+                if (cause == null) {
+                    onDismiss()
+                    open()
+                }
             }
     }
     val shape = sheetShape()
