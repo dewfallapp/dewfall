@@ -159,6 +159,11 @@ internal class RecordingAppDownloads(
         }
     }
 
+    override suspend fun deleteOldSubtitles(runStart: Instant): Int {
+        events += "delete old"
+        return 0
+    }
+
     override suspend fun retrySubtitles() = Unit
 }
 

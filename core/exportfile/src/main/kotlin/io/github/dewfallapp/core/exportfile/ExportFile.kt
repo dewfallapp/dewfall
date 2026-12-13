@@ -25,7 +25,9 @@ object ExportFileWriter {
      * closing [out] to the caller. It throws IOException when the stream fails, when a list holds
      * more than [ExportFormat.MAX_ENTRIES] entries, before it writes anything, or when the file
      * would be larger than [ExportFormat.MAX_BYTES], all of which the reader refuses, so an export
-     * never ends with a file that Dewfall can't read. Some bytes may already be written then.
+     * never ends with a file that Dewfall can't read. Some bytes may already be written then. It
+     * throws IllegalArgumentException, before it writes anything, when [data]'s settings have no
+     * choice of how long subtitles are kept, which only a version 1 file's data lacks.
      */
     fun write(data: UserData, exportedAt: Instant, out: OutputStream) {
         write(data, exportedAt, out, ExportFormat.MAX_BYTES)
@@ -50,11 +52,8 @@ object ExportFileWriter {
     @OptIn(ExperimentalSerializationApi::class)
     internal fun write(data: UserData, exportedAt: Instant, out: OutputStream, maxBytes: Long) {
         if (!fitsEntryLimit(data)) throw IOException("Export list over the entry limit")
-        strict.encodeToStream(
-            FileV1.serializer(),
-            data.toFile(exportedAt),
-            CappedStream(out, maxBytes),
-        )
+        val file = data.toFile(exportedAt)
+        strict.encodeToStream(FileV2.serializer(), file, CappedStream(out, maxBytes))
     }
 }
 
@@ -103,8 +102,12 @@ object ExportFileReader {
                 ExportRead.NotReadable
             }
             version > ExportFormat.VERSION -> ExportRead.Newer(version)
-            else -> {
+            version == 1 -> {
                 val file = decodeOrNull(strict, FileV1.serializer(), bytes)
+                file?.toUserDataOrNull()?.let(ExportRead::Read) ?: ExportRead.NotReadable
+            }
+            else -> {
+                val file = decodeOrNull(strict, FileV2.serializer(), bytes)
                 file?.toUserDataOrNull()?.let(ExportRead::Read) ?: ExportRead.NotReadable
             }
         }
@@ -138,8 +141,10 @@ private fun <T> decodeOrNull(
         null
     }
 
-private fun UserData.toFile(exportedAt: Instant) =
-    FileV1(
+private fun UserData.toFile(exportedAt: Instant): FileV2 {
+    val keepSubtitles =
+        requireNotNull(settings.keepSubtitles) { "Every exported file holds the subtitle choice" }
+    return FileV2(
         format = ExportFormat.NAME,
         version = ExportFormat.VERSION,
         exportedAt = exportedAt.toString(),
@@ -157,20 +162,61 @@ private fun UserData.toFile(exportedAt: Instant) =
         kept = kept.map { KeepV1(it.videoId.value, it.keptAt.toString()) },
         hadDownload = hadDownload.map { it.value },
         settings =
-            SettingsV1(
+            SettingsV2(
                 storageLimitGb = settings.storageLimit.gigabytes,
                 deleteWatched = settings.deleteWatched.fileName(),
                 clearUnwatched = settings.clearUnwatched,
+                keepSubtitles = keepSubtitles.fileName(),
             ),
     )
+}
+
+/** A version 1 file's data, as [userDataOrNull] reads it, with no subtitle choice. */
+private fun FileV1.toUserDataOrNull(): UserData? =
+    if (version != 1) {
+        null
+    } else {
+        userDataOrNull(
+            exportedAt,
+            subscriptions,
+            watchStates,
+            kept,
+            hadDownload,
+            settings.toSettingsOrNull(),
+        )
+    }
+
+/** A version 2 file's data, as [userDataOrNull] reads it. */
+private fun FileV2.toUserDataOrNull(): UserData? =
+    if (version != 2) {
+        null
+    } else {
+        userDataOrNull(
+            exportedAt,
+            subscriptions,
+            watchStates,
+            kept,
+            hadDownload,
+            settings.toSettingsOrNull(),
+        )
+    }
 
 /**
  * The file's data, or null when anything in it is something the app can't use: an ID that isn't a
  * channel's or a video's, a time that isn't an ISO-8601 instant, a negative position, a setting
- * that isn't one of its choices, or a channel or video listed twice in one list.
+ * that isn't one of its choices, which [settings] is null for, or a channel or video listed twice
+ * in one list.
  */
-private fun FileV1.toUserDataOrNull(): UserData? {
-    if (version != ExportFormat.VERSION || instantOrNull(exportedAt) == null) return null
+@Suppress("LongParameterList")
+private fun userDataOrNull(
+    exportedAt: String,
+    subscriptions: List<ChannelV1>,
+    watchStates: List<WatchStateV1>,
+    kept: List<KeepV1>,
+    hadDownload: List<String>,
+    settings: ExportedSettings?,
+): UserData? {
+    if (instantOrNull(exportedAt) == null || settings == null) return null
     return run body@{
         UserData(
             subscriptions =
@@ -181,7 +227,7 @@ private fun FileV1.toUserDataOrNull(): UserData? {
                     ?: return@body null,
             kept = kept.uniqueOrNull(KeepV1::toKeepOrNull) { it.videoId } ?: return@body null,
             hadDownload = hadDownload.uniqueOrNull(VideoId::parseOrNull) { it } ?: return@body null,
-            settings = settings.toSettingsOrNull() ?: return@body null,
+            settings = settings,
         )
     }
 }

@@ -131,7 +131,10 @@ class OvernightScheduleTest {
         val after = awaitNextPeriod(work.id, start)
 
         assertEquals(1, workers.get())
-        assertEquals(listOf("night", "check", "queue", "cleanup", "run"), events.toList())
+        assertEquals(
+            listOf("night", "check", "queue", "cleanup", "delete old", "run"),
+            events.toList(),
+        )
         assertEquals(0, after.runAttemptCount)
         assertEquals(0, after.generation)
         assertEquals(0, tries.count)

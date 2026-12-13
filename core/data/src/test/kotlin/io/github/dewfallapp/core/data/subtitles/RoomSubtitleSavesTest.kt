@@ -137,6 +137,10 @@ private class FakeSubtitlesDao(
         }
     }
 
+    // The saves never delete by age; RoomOldSubtitlesTest covers that query's caller.
+    override suspend fun deleteOlderThan(cutoff: Instant, maxTries: Int): Int =
+        error("The saves never delete by age")
+
     private fun change(videoId: String, change: (VideoSubtitlesEntity) -> VideoSubtitlesEntity) {
         val row = rows[videoId] ?: return
         if (row.state != SubtitlesState.SAVED) rows[videoId] = change(row)

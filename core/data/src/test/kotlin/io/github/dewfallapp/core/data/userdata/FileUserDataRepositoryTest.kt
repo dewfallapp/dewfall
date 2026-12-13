@@ -18,6 +18,8 @@ import io.github.dewfallapp.core.data.download.spaceWaitRecord
 import io.github.dewfallapp.core.data.storage.DataStoreStorageLimitRepository
 import io.github.dewfallapp.core.data.storage.STORAGE_LIMIT_GB
 import io.github.dewfallapp.core.data.storage.StorageLimitRepository
+import io.github.dewfallapp.core.data.subtitles.KEEP_SUBTITLES
+import io.github.dewfallapp.core.data.subtitles.SubtitleRetentionRepository
 import io.github.dewfallapp.core.data.takeout.DocumentOpener
 import io.github.dewfallapp.core.database.ChannelEntity
 import io.github.dewfallapp.core.database.DownloadHistoryEntity
@@ -41,6 +43,7 @@ import io.github.dewfallapp.core.logging.Logger
 import io.github.dewfallapp.core.model.ChannelId
 import io.github.dewfallapp.core.model.CleanupSettings
 import io.github.dewfallapp.core.model.StorageLimit
+import io.github.dewfallapp.core.model.SubtitleRetention
 import io.github.dewfallapp.core.model.VideoId
 import io.github.dewfallapp.core.model.WatchedCleanup
 import java.io.ByteArrayInputStream
@@ -130,7 +133,12 @@ private fun fileData(settings: ExportedSettings) =
     )
 
 private val FILE_SETTINGS =
-    ExportedSettings(StorageLimit.GB_20, WatchedCleanup.AFTER_A_WEEK, clearUnwatched = true)
+    ExportedSettings(
+        StorageLimit.GB_20,
+        WatchedCleanup.AFTER_A_WEEK,
+        clearUnwatched = true,
+        keepSubtitles = SubtitleRetention.SIX_MONTHS,
+    )
 
 /** A file's bytes, as the export writes them. */
 private fun fileBytes(data: UserData): ByteArray =
@@ -194,6 +202,15 @@ private class FakeLimits(initial: StorageLimit? = StorageLimit.DEFAULT) : Storag
     override val limitForDownloads: Flow<StorageLimit?> = MutableStateFlow(initial)
 
     override suspend fun set(limit: StorageLimit) = error("Not used")
+}
+
+/** How long subtitles are kept, null while the settings can't be read. */
+private class FakeRetention(initial: SubtitleRetention? = SubtitleRetention.DEFAULT) :
+    SubtitleRetentionRepository {
+    override val retention: Flow<SubtitleRetention> = MutableStateFlow(SubtitleRetention.DEFAULT)
+    override val retentionForDeletion: Flow<SubtitleRetention?> = MutableStateFlow(initial)
+
+    override suspend fun setRetention(choice: SubtitleRetention) = error("Not used")
 }
 
 /** Opens the picked file with [open], which may return null or throw. */
@@ -293,6 +310,7 @@ class FileUserDataRepositoryTest {
         downloadDao: FakeDownloadDao = FakeDownloadDao(),
         limits: StorageLimitRepository = FakeLimits(),
         cleanup: FakeCleanupSettings = FakeCleanupSettings(),
+        retention: SubtitleRetentionRepository = FakeRetention(),
         store: DataStore<Preferences> = fileStore(backgroundScope),
         opener: DocumentOpener = FakeOpener { null },
         creator: DocumentCreator = FakeCreator(),
@@ -304,6 +322,7 @@ class FileUserDataRepositoryTest {
             downloadDao = downloadDao,
             limits = limits,
             cleanup = cleanup,
+            retention = retention,
             cleanupLock = cleanupLock,
             settingsWrites = settingsWrites,
             store = store,
@@ -333,6 +352,7 @@ class FileUserDataRepositoryTest {
             repository(
                 limits = FakeLimits(StorageLimit.GB_50),
                 cleanup = cleanup,
+                retention = FakeRetention(SubtitleRetention.ONE_YEAR),
                 creator = creator,
             )
 
@@ -367,6 +387,7 @@ class FileUserDataRepositoryTest {
                         StorageLimit.GB_50,
                         WatchedCleanup.NEVER,
                         clearUnwatched = true,
+                        keepSubtitles = SubtitleRetention.ONE_YEAR,
                     ),
             )
         assertEquals(ExportRead.Read(expected), read)
@@ -421,10 +442,11 @@ class FileUserDataRepositoryTest {
 
     @Test
     fun `an export fails while the settings can't be read, and creates no file`() = runTest {
-        for ((limits, cleanup) in
+        for ((limits, cleanup, retention) in
             listOf(
-                FakeLimits(null) to FakeCleanupSettings(),
-                FakeLimits() to FakeCleanupSettings(null),
+                Triple(FakeLimits(null), FakeCleanupSettings(), FakeRetention()),
+                Triple(FakeLimits(), FakeCleanupSettings(null), FakeRetention()),
+                Triple(FakeLimits(), FakeCleanupSettings(), FakeRetention(null)),
             )) {
             lines.clear()
             var created = false
@@ -432,7 +454,13 @@ class FileUserDataRepositoryTest {
                 created = true
                 ByteArrayOutputStream()
             }
-            val repository = repository(limits = limits, cleanup = cleanup, creator = creator)
+            val repository =
+                repository(
+                    limits = limits,
+                    cleanup = cleanup,
+                    retention = retention,
+                    creator = creator,
+                )
 
             assertEquals(ExportResult.FAILED, repository.export(FILE))
             assertFalse(created)
@@ -505,7 +533,7 @@ class FileUserDataRepositoryTest {
 
     @Test
     fun `a file from a newer version is newer`() = runTest {
-        val newer = """{"format":"dewfall-export","version":2}""".toByteArray()
+        val newer = """{"format":"dewfall-export","version":3}""".toByteArray()
         val repository = repository(opener = FakeOpener { ByteArrayInputStream(newer) })
 
         assertEquals(ImportRead.Newer, repository.read(FILE))
@@ -578,7 +606,7 @@ class FileUserDataRepositoryTest {
     }
 
     @Test
-    fun `an import merges the file and writes its three settings`() = runTest {
+    fun `an import merges the file and writes its four settings`() = runTest {
         val dao = FakeUserDataDao()
         val downloadDao = FakeDownloadDao()
         val store = fileStore(backgroundScope)
@@ -616,6 +644,7 @@ class FileUserDataRepositoryTest {
         assertEquals(20, settings[STORAGE_LIMIT_GB])
         assertEquals("after_a_week", settings[DELETE_WATCHED])
         assertEquals(true, settings[CLEAR_UNWATCHED])
+        assertEquals("six_months", settings[KEEP_SUBTITLES])
         // 20 GB is higher than the default 10 GB, so the wait for space ends.
         assertEquals(listOf("endSpaceWaitUnder ${StorageLimit.GB_20.bytes}"), downloadDao.calls)
         assertEquals(
@@ -626,6 +655,27 @@ class FileUserDataRepositoryTest {
             lines,
         )
         assertNoUserDataLogged()
+    }
+
+    @Test
+    fun `an import of a version 1 file leaves the phone's subtitle choice`() = runTest {
+        // A version 1 file holds no subtitle choice, so the phone's own stays. See ADR 0013.
+        val store = MemoryStore()
+        store.updateData { mutablePreferencesOf(KEEP_SUBTITLES to "three_months") }
+        val repository = repository(store = store)
+
+        assertEquals(
+            ImportResult.IMPORTED,
+            repository.import(
+                FilePendingImport(fileData(FILE_SETTINGS.copy(keepSubtitles = null))),
+            ),
+        )
+
+        val settings = store.data.first()
+        assertEquals(20, settings[STORAGE_LIMIT_GB])
+        assertEquals("after_a_week", settings[DELETE_WATCHED])
+        assertEquals(true, settings[CLEAR_UNWATCHED])
+        assertEquals("three_months", settings[KEEP_SUBTITLES])
     }
 
     @Test
@@ -803,6 +853,7 @@ class FileUserDataRepositoryTest {
         assertEquals(20, settings[STORAGE_LIMIT_GB])
         assertEquals("after_a_week", settings[DELETE_WATCHED])
         assertEquals(true, settings[CLEAR_UNWATCHED])
+        assertEquals("six_months", settings[KEEP_SUBTITLES])
         // 20 GB is higher than the default 10 GB, so the wait for space still ends.
         assertEquals(listOf("endSpaceWaitUnder ${StorageLimit.GB_20.bytes}"), downloadDao.calls)
         assertEquals(listOf("Dewfall.UserData Import couldn't save the data"), lines)

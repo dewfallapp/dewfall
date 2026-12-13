@@ -2,6 +2,7 @@ package io.github.dewfallapp.core.exportfile
 
 import io.github.dewfallapp.core.model.ChannelId
 import io.github.dewfallapp.core.model.StorageLimit
+import io.github.dewfallapp.core.model.SubtitleRetention
 import io.github.dewfallapp.core.model.VideoId
 import io.github.dewfallapp.core.model.WatchedCleanup
 import java.io.ByteArrayInputStream
@@ -39,7 +40,15 @@ class ExportFileTest {
             for (limit in StorageLimit.entries) {
                 val data =
                     emptyData()
-                        .copy(settings = ExportedSettings(limit, watched, clearUnwatched = true))
+                        .copy(
+                            settings =
+                                ExportedSettings(
+                                    limit,
+                                    watched,
+                                    clearUnwatched = true,
+                                    keepSubtitles = SubtitleRetention.DEFAULT,
+                                ),
+                        )
 
                 assertEquals(data, readBack(data))
             }
@@ -47,13 +56,42 @@ class ExportFileTest {
     }
 
     @Test
-    fun `the file is exactly the format of version 1`() {
+    fun `every subtitle choice reads back under its own name`() {
+        val names =
+            mapOf(
+                SubtitleRetention.THREE_MONTHS to "three_months",
+                SubtitleRetention.SIX_MONTHS to "six_months",
+                SubtitleRetention.ONE_YEAR to "one_year",
+                SubtitleRetention.FOREVER to "forever",
+            )
+        for ((choice, name) in names) {
+            val data =
+                emptyData().copy(settings = emptyData().settings.copy(keepSubtitles = choice))
+
+            assertTrue(write(data).contains(""""keepSubtitles":"$name""""), name)
+            assertEquals(data, readBack(data))
+        }
+    }
+
+    @Test
+    fun `data with no subtitle choice isn't written`() {
+        val data = emptyData().copy(settings = emptyData().settings.copy(keepSubtitles = null))
+        val out = ByteArrayOutputStream()
+
+        assertFailsWith<IllegalArgumentException> {
+            ExportFileWriter.write(data, EXPORTED_AT, out)
+        }
+        assertEquals(0, out.size())
+    }
+
+    @Test
+    fun `the file is exactly the format of version 2`() {
         // This pins the format: a change here is a change of the file that users keep, which needs
         // a new version. See docs/adr/0014-the-export-file-format.md.
         val text = write(fullData())
 
         assertEquals(
-            """{"format":"dewfall-export","version":1,"exportedAt":"2026-12-08T20:15:00Z",""" +
+            """{"format":"dewfall-export","version":2,"exportedAt":"2026-12-08T20:15:00Z",""" +
                 """"subscriptions":[{"channelId":"$CHANNEL_A","name":"Channel A",""" +
                 """"subscribedAt":"2026-11-24T09:00:00Z"}],""" +
                 """"watchStates":[{"videoId":"$VIDEO_A","positionMs":250000,"watchedAt":null,""" +
@@ -63,25 +101,57 @@ class ExportFileTest {
                 """"kept":[{"videoId":"$VIDEO_B","keptAt":"2026-12-03T08:00:00Z"}],""" +
                 """"hadDownload":["$VIDEO_C"],""" +
                 """"settings":{"storageLimitGb":20,"deleteWatched":"after_a_week",""" +
-                """"clearUnwatched":true}}""",
+                """"clearUnwatched":true,"keepSubtitles":"one_year"}}""",
             text,
         )
+    }
+
+    @Test
+    fun `a file of version 1 reads, with no subtitle choice`() {
+        val text =
+            write(fullData())
+                .replace(""""version":2""", """"version":1""")
+                .replace(""","keepSubtitles":"one_year"""", "")
+        val settings = fullData().settings.copy(keepSubtitles = null)
+
+        assertEquals(ExportRead.Read(fullData().copy(settings = settings)), read(text))
+    }
+
+    @Test
+    fun `a file of version 1 with a subtitle choice isn't readable`() {
+        val text = write(fullData()).replace(""""version":2""", """"version":1""")
+
+        assertEquals(ExportRead.NotReadable, read(text))
+    }
+
+    @Test
+    fun `a file of version 2 with no subtitle choice isn't readable`() {
+        val text = write(fullData()).replace(""","keepSubtitles":"one_year"""", "")
+
+        assertEquals(ExportRead.NotReadable, read(text))
+    }
+
+    @Test
+    fun `a subtitle name that isn't a choice isn't readable`() {
+        val text = write(fullData()).replace("one_year", "ONE_YEAR")
+
+        assertEquals(ExportRead.NotReadable, read(text))
     }
 
     // Versions
 
     @Test
     fun `a newer version is told apart, whatever its body holds`() {
-        val read = read("""{"format":"dewfall-export","version":2,"somethingNew":[1,2,3]}""")
+        val read = read("""{"format":"dewfall-export","version":3,"somethingNew":[1,2,3]}""")
 
-        assertEquals(ExportRead.Newer(2), read)
+        assertEquals(ExportRead.Newer(3), read)
     }
 
     @Test
     fun `a version below 1 isn't readable`() {
         assertEquals(
             ExportRead.NotReadable,
-            read(write(fullData()).replace(""""version":1""", """"version":0""")),
+            read(write(fullData()).replace(""""version":2""", """"version":0""")),
         )
     }
 
@@ -345,27 +415,27 @@ class ExportFileTest {
         // The header read skips the lists, so only a version the app reads has its lists counted.
         val text =
             fileOfIds(count = ExportFormat.MAX_ENTRIES + 1)
-                .replace(""""version":1""", """"version":2""")
+                .replace(""""version":2""", """"version":3""")
 
-        assertEquals(ExportRead.Newer(2), read(text))
+        assertEquals(ExportRead.Newer(3), read(text))
     }
 
     @Test
     fun `a newer file nested to the most depth is told apart, and one level more isn't readable`() {
         // The object of the file itself is the first level.
         fun nested(depth: Int) =
-            """{"format":"dewfall-export","version":2,"x":""" +
+            """{"format":"dewfall-export","version":3,"x":""" +
                 "[".repeat(depth - 1) +
                 "]".repeat(depth - 1) +
                 "}"
 
-        assertEquals(ExportRead.Newer(2), read(nested(depth = ExportFormat.MAX_DEPTH)))
+        assertEquals(ExportRead.Newer(3), read(nested(depth = ExportFormat.MAX_DEPTH)))
         assertEquals(ExportRead.NotReadable, read(nested(depth = ExportFormat.MAX_DEPTH + 1)))
     }
 
     @Test
     fun `a newer file over the byte limit isn't readable`() {
-        val start = """{"format":"dewfall-export","version":2,"x":""""
+        val start = """{"format":"dewfall-export","version":3,"x":""""
         val text = StringBuilder(ExportFormat.MAX_BYTES.toInt() + start.length + 2)
         text.append(start)
         while (text.length <= ExportFormat.MAX_BYTES) {
@@ -381,7 +451,7 @@ class ExportFileTest {
         // Skipping this key's value would grow a stack of one entry for each bracket. A test JVM's
         // heap may hold that stack, so this only shows that such a file is refused; the test of 16
         // and 17 levels is the one that fails without the cap.
-        val start = """{"format":"dewfall-export","version":2,"x":"""
+        val start = """{"format":"dewfall-export","version":3,"x":"""
         val text = StringBuilder(ExportFormat.MAX_BYTES.toInt())
         text.append(start)
         while (text.length < ExportFormat.MAX_BYTES) {
@@ -462,7 +532,13 @@ private fun fullData() =
             ),
         kept = listOf(ExportedKeep(video(VIDEO_B), Instant.parse("2026-12-03T08:00:00Z"))),
         hadDownload = listOf(video(VIDEO_C)),
-        settings = ExportedSettings(StorageLimit.GB_20, WatchedCleanup.AFTER_A_WEEK, true),
+        settings =
+            ExportedSettings(
+                StorageLimit.GB_20,
+                WatchedCleanup.AFTER_A_WEEK,
+                clearUnwatched = true,
+                keepSubtitles = SubtitleRetention.ONE_YEAR,
+            ),
     )
 
 private fun emptyData() =
@@ -471,7 +547,13 @@ private fun emptyData() =
         watchStates = emptyList(),
         kept = emptyList(),
         hadDownload = emptyList(),
-        settings = ExportedSettings(StorageLimit.DEFAULT, WatchedCleanup.DEFAULT, false),
+        settings =
+            ExportedSettings(
+                StorageLimit.DEFAULT,
+                WatchedCleanup.DEFAULT,
+                clearUnwatched = false,
+                keepSubtitles = SubtitleRetention.DEFAULT,
+            ),
     )
 
 private fun write(data: UserData): String {
@@ -502,10 +584,11 @@ private fun id(index: Int): String {
 }
 
 private const val FILE_START =
-    """{"format":"dewfall-export","version":1,"exportedAt":"2026-12-08T20:15:00Z",""" +
+    """{"format":"dewfall-export","version":2,"exportedAt":"2026-12-08T20:15:00Z",""" +
         """"subscriptions":[],"watchStates":[],"kept":[],"hadDownload":["""
 private const val FILE_END =
-    """],"settings":{"storageLimitGb":10,"deleteWatched":"next_night","clearUnwatched":false}}"""
+    """],"settings":{"storageLimitGb":10,"deleteWatched":"next_night","clearUnwatched":false,""" +
+        """"keepSubtitles":"forever"}}"""
 
 /** A valid file whose `hadDownload` lists [count] different IDs. */
 private fun fileOfIds(count: Int): String {
@@ -527,11 +610,12 @@ private const val WATCH_ENTRY =
         """"updatedAt":"2026-12-02T10:00:00Z"},"""
 
 private const val NEAR_START =
-    """{"format":"dewfall-export","version":1,"exportedAt":"2026-12-08T20:15:00Z",""" +
+    """{"format":"dewfall-export","version":2,"exportedAt":"2026-12-08T20:15:00Z",""" +
         """"subscriptions":[],"watchStates":["""
 private const val NEAR_END =
     """],"kept":[],"hadDownload":[],""" +
-        """"settings":{"storageLimitGb":10,"deleteWatched":"next_night","clearUnwatched":false}}"""
+        """"settings":{"storageLimitGb":10,"deleteWatched":"next_night","clearUnwatched":false,""" +
+        """"keepSubtitles":"forever"}}"""
 
 /** How many watch states fill a file to just under the byte limit. */
 private fun watchEntriesNearLimit(): Int =

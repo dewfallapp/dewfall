@@ -929,6 +929,8 @@ internal class FakeAppDownloads(
     private val runError: Throwable? = null,
     private val onRun: suspend () -> Unit = {},
     private val onRetry: suspend () -> Unit = {},
+    private val deleted: Int = 0,
+    private val onDeleteOld: suspend (Instant) -> Unit = {},
 ) : AppDownloads {
     val calls = mutableListOf<String>()
 
@@ -953,6 +955,15 @@ internal class FakeAppDownloads(
     override suspend fun retrySubtitles() {
         retries++
         onRetry()
+    }
+
+    /** The run starts that old subtitles were deleted for, apart from [calls]. */
+    val deletes = mutableListOf<Instant>()
+
+    override suspend fun deleteOldSubtitles(runStart: Instant): Int {
+        deletes += runStart
+        onDeleteOld(runStart)
+        return deleted
     }
 }
 

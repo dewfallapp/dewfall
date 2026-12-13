@@ -288,4 +288,84 @@ class SubtitlesDaoTest {
         assertEquals(emptyList(), linesOf())
         assertEquals(listOf(line(1_000, "Other", videoId = videoId(2))), linesOf(videoId(2)))
     }
+
+    @Test
+    fun aSavedRowOlderThanTheCutoffGoesWithItsLines() = runTest {
+        for (n in 1..3) {
+            subtitles.want(videoId(n))
+        }
+        subtitles.save(
+            saved(videoId(1)).copy(savedAt = MONDAY),
+            listOf(line(1_000, "Old", videoId(1))),
+        )
+        subtitles.save(
+            saved(videoId(2)).copy(savedAt = TUESDAY),
+            listOf(line(1_000, "At", videoId(2))),
+        )
+        subtitles.save(
+            saved(videoId(3)).copy(savedAt = WEDNESDAY),
+            listOf(line(1_000, "New", videoId(3))),
+        )
+
+        assertEquals(1, subtitles.deleteOlderThan(cutoff = TUESDAY, maxTries = 6))
+
+        assertNull(subtitles.state(videoId(1)))
+        assertEquals(emptyList(), linesOf(videoId(1)))
+        // A row saved at the cutoff itself isn't older than it.
+        assertEquals(SubtitlesState.SAVED, subtitles.state(videoId(2))?.state)
+        assertEquals(listOf(line(1_000, "At", videoId(2))), linesOf(videoId(2)))
+        assertEquals(SubtitlesState.SAVED, subtitles.state(videoId(3))?.state)
+        assertEquals(listOf(line(1_000, "New", videoId(3))), linesOf(videoId(3)))
+    }
+
+    @Test
+    fun rowsWithoutSubtitlesGoByTheirLastTry() = runTest {
+        for (n in 1..4) {
+            subtitles.want(videoId(n))
+        }
+        subtitles.setNone(videoId(1), MONDAY)
+        subtitles.setUnavailable(videoId(2), MONDAY)
+        subtitles.setNone(videoId(3), WEDNESDAY)
+        subtitles.setUnavailable(videoId(4), WEDNESDAY)
+
+        assertEquals(2, subtitles.deleteOlderThan(cutoff = TUESDAY, maxTries = 6))
+
+        assertNull(subtitles.state(videoId(1)))
+        assertNull(subtitles.state(videoId(2)))
+        assertEquals(SubtitlesState.NONE, subtitles.state(videoId(3))?.state)
+        assertEquals(SubtitlesState.UNAVAILABLE, subtitles.state(videoId(4))?.state)
+    }
+
+    @Test
+    fun aWaitingSaveStaysUntilItsTriesRanOut() = runTest {
+        for (n in 1..4) {
+            subtitles.want(videoId(n))
+        }
+        repeat(5) { subtitles.failed(videoId(1), MONDAY) }
+        repeat(6) { subtitles.failed(videoId(2), MONDAY) }
+        repeat(6) { subtitles.failed(videoId(3), WEDNESDAY) }
+        // videoId(4) was never tried, so it has no time of a last try.
+
+        assertEquals(1, subtitles.deleteOlderThan(cutoff = TUESDAY, maxTries = 6))
+
+        assertEquals(5, subtitles.state(videoId(1))?.tries)
+        assertNull(subtitles.state(videoId(2)))
+        assertEquals(6, subtitles.state(videoId(3))?.tries)
+        assertEquals(SubtitlesState.WAITING, subtitles.state(videoId(4))?.state)
+    }
+
+    @Test
+    fun anOldRowThatIsWantedAgainStays() = runTest {
+        subtitles.want(video)
+        subtitles.setNone(video, MONDAY)
+        // A new watch mark: the row waits again with no tries, and keeps its old time of a try.
+        subtitles.want(video)
+
+        assertEquals(0, subtitles.deleteOlderThan(cutoff = TUESDAY, maxTries = 6))
+
+        val row = subtitles.state(video)
+        assertEquals(SubtitlesState.WAITING, row?.state)
+        assertEquals(0, row?.tries)
+        assertEquals(MONDAY, row?.triedAt)
+    }
 }
