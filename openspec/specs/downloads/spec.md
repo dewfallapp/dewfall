@@ -167,7 +167,7 @@ The Downloads screen SHALL list every download in two sections, each in one card
 - **THEN** "Downloading" lists the user's video first, then the app's 2, the newer one first
 
 ### Requirement: The Downloads screen's top bar
-The Downloads screen's top bar SHALL show "Dewfall", "Downloads" under it, and a search button, which a screen reader SHALL hear as "Search YouTube" and which opens Search YouTube. It SHALL have no back arrow and no menu button.
+The Downloads screen's top bar SHALL show "Dewfall", "Downloads" under it, and a search button, which a screen reader SHALL hear as "Search" and which opens the "Choosing a search" sheet, as the transcript-search spec says. It SHALL have no back arrow and no menu button.
 
 #### Scenario: The top bar
 - **WHEN** the user opens the Downloads screen
@@ -357,15 +357,19 @@ A download's files SHALL play only once the download is done and its files match
 - **THEN** the video plays from the download's files, and the download still says "Downloaded"
 
 ### Requirement: The Downloads screen shows which videos are kept
-Every row of a kept video on the Downloads screen, in "Downloading" and in "On this phone", SHALL show the design system's "Kept" badge, the `keep` glyph and the word "Kept", at the start of its meta line, before the channel name. A screen reader SHALL read "Kept" with the row's text, and the glyph SHALL add nothing. The badge SHALL follow the mark as the database holds it.
+Every row of a kept video on the Downloads screen, in "Downloading" and in "On this phone", SHALL show the design system's "Kept" badge, the `keep` glyph and the word "Kept", at the start of its meta line, after the "CC" badge when the row has one, as the transcript-search spec's "Video rows mark searchable subtitles" says, and before the channel name. A screen reader SHALL read "Kept" with the row's text, and the glyph SHALL add nothing. The badge SHALL follow the mark as the database holds it.
 
 #### Scenario: A kept download
 - **WHEN** a finished download's video is kept
 - **THEN** its row shows "Kept" with the `keep` glyph, then the channel name and the size of its files
 
+#### Scenario: A kept download with saved subtitles
+- **WHEN** a finished download's video is kept and its subtitles are saved
+- **THEN** its row shows "CC", then "Kept", then the channel name
+
 #### Scenario: A download that isn't kept
 - **WHEN** a download's video isn't kept
-- **THEN** its row shows no badge
+- **THEN** its row shows no Kept badge
 
 #### Scenario: Kept from the video screen
 - **WHEN** the user opens a download's video from the Downloads screen, taps "Keep", and goes back
@@ -373,18 +377,18 @@ Every row of a kept video on the Downloads screen, in "Downloading" and in "On t
 
 #### Scenario: Cleared from the video screen
 - **WHEN** the user opens a kept download's video from the Downloads screen, taps "Kept", and goes back
-- **THEN** the row shows no badge
+- **THEN** the row shows no Kept badge
 
 #### Scenario: Large font
 - **WHEN** the font size is at its largest
 - **THEN** the badge's word shows in full, and the meta line wraps
 
 ### Requirement: The Downloads screen only shows the mark
-The Downloads screen SHALL have no control that keeps a video or clears its mark: a row opens the video screen, where the Keep chip is. When the marks can't be read, the rows SHALL show no badge, and the screen SHALL work as before.
+The Downloads screen SHALL have no control that keeps a video or clears its mark: a row opens the video screen, where the Keep chip is. When the marks can't be read, the rows SHALL show no Kept badge, and the screen SHALL work as before.
 
 #### Scenario: The marks can't be read
 - **WHEN** the Downloads screen shows and the app can't read which videos are kept
-- **THEN** the rows show no badge, and the list, its buttons and the storage card work as before
+- **THEN** the rows show no Kept badge, and the list, its buttons and the storage card work as before
 
 ### Requirement: The inbox, the channel page and Search YouTube show no Kept badge
 The inbox, the channel page and Search YouTube SHALL show no Kept badge, as their frames show none.

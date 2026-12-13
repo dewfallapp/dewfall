@@ -48,7 +48,7 @@ Two pull requests, as design.md's "The pull requests" says. Groups 1 to 3 are th
 ## 8. Second pull request checks
 
 - [x] 8.1 Hand check on emulator-5556 with real saved subtitles: the sheet from the inbox, Channels and Downloads, results, a highlighted match, the no-results state, the "more matched" state, light, dark, the largest font, TalkBack, rotation and back, "Marked unwatched on the video screen" with more than 5 seconds away, and "Marked watched while the screen shows"; verify by screenshots in the notes folder
-- [ ] 8.2 Run every check of the pull request workflow and the pre-push gate; verify all pass
+- [x] 8.2 Run every check of the pull request workflow and the pre-push gate; verify all pass
 
 ## Workflow follow-up
 

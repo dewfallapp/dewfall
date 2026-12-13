@@ -12,7 +12,7 @@ import io.github.dewfallapp.core.mvi.Reducer
  * field held, and in the end those of its latest text.
  *
  * The screen has no effects, so its effect type is Nothing. See
- * openspec/changes/search-subtitles-screen/specs/transcript-search/spec.md.
+ * openspec/specs/transcript-search/spec.md.
  */
 object SubtitleSearchReducer : Reducer<SubtitleSearchState, SubtitleSearchIntent, Nothing> {
     override fun reduce(

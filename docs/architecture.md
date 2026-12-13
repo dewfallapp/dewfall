@@ -1572,7 +1572,7 @@ The search (#71) finds the saved lines of watched videos that hold every word of
 
 ### The Search subtitles screen
 
-Search subtitles (#72) is the screen in `:feature:subtitle-search-ui` that runs the search. The behavior is in the transcript-search spec, and the reasons are in the search-subtitles-screen change's design.md under openspec/changes/. In short:
+Search subtitles (#72) is the screen in `:feature:subtitle-search-ui` that runs the search. The behavior is in the transcript-search spec, [openspec/specs/transcript-search/spec.md](../openspec/specs/transcript-search/spec.md), and the reasons are in the archived change's design, [openspec/changes/archive/2026-12-13-search-subtitles-screen/design.md](../openspec/changes/archive/2026-12-13-search-subtitles-screen/design.md). In short:
 
 - **The text.** The route keeps the field's text in `rememberTextFieldState`, which saves it across process death, and sends each text to the ViewModel as `QueryChanged`. The reducer drops a text it already holds, so the same text after a configuration change searches nothing. A text with no letter or digit, by `isLetterOrDigit` in `:core:model`, which the query builder shares, shows the screen as before a search and never reaches the search.
 - **When it searches.** Each new text gets a request number. The ViewModel waits 300 ms after typing, or not at all after the search key, then calls SubtitleSearch's `search`, with `mapLatest`, so a newer request cancels an older one. The reducer drops an answer whose number isn't the latest.

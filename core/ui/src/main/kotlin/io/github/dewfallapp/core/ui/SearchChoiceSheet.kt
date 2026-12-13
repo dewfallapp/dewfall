@@ -47,7 +47,7 @@ import kotlinx.coroutines.launch
  * sheet, then, only once the hide finishes, calls [onSearchYouTube] or [onSearchSubtitles] and then
  * [onDismiss]. A hide that doesn't finish, because of a drag, the sheet leaving the screen or a
  * configuration change, calls neither. The back gesture, a tap outside and a drag down call only
- * [onDismiss]. See openspec/changes/search-subtitles-screen/specs/transcript-search/spec.md.
+ * [onDismiss]. See openspec/specs/transcript-search/spec.md.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

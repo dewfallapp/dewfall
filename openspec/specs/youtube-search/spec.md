@@ -7,11 +7,15 @@ Lets a user search YouTube for videos to stream and channels to follow, and see 
 ## Requirements
 
 ### Requirement: The keyboard opens once
-The search field SHALL take focus and the on-screen keyboard SHALL open the first time the screen opens. Each time the user opens Search YouTube from the inbox, the Channels screen or the Downloads screen counts as a first time, because it opens a new screen with an empty field. It SHALL NOT open again by itself after a configuration change or when the user comes back to the screen. Sending a search with the on-screen keyboard's search key SHALL hide that keyboard, so the results show.
+The search field SHALL take focus and the on-screen keyboard SHALL open the first time the screen opens. Each time the user opens Search YouTube from the "Choosing a search" sheet, from a "No channels yet" state or from Search subtitles counts as a first time, because it opens a new screen. It SHALL NOT open again by itself after a configuration change or when the user comes back to the screen. Sending a search with the on-screen keyboard's search key SHALL hide that keyboard, so the results show.
 
 #### Scenario: First open
-- **WHEN** the screen opens with no saved state, such as when the user opens it from the inbox, the Channels screen or the Downloads screen
+- **WHEN** the screen opens with no saved state, such as when the user opens it from the sheet over the inbox, the Channels screen or the Downloads screen
 - **THEN** the field has focus and the on-screen keyboard is open
+
+#### Scenario: First open with a starting text
+- **WHEN** the user taps "Search YouTube instead" on Search subtitles after searching for "lighthouse"
+- **THEN** the field holds "lighthouse" with the cursor after it, the field has focus and the on-screen keyboard is open
 
 #### Scenario: After a search
 - **WHEN** the user sends a search with the on-screen keyboard's search key
@@ -199,7 +203,7 @@ On a phone the screen SHALL stay in portrait. In any window wider than a phone i
 - **THEN** the rows sit in one centered column no wider than the readable width, and nothing is cut off
 
 ### Requirement: Search text stays private
-The app SHALL never log the search text, or the titles, channel names, descriptions and IDs of results, and SHALL send them nowhere but YouTube. It SHALL keep no search history. The only copies kept outside the screen SHALL be the text of each open Search YouTube's field, at most one per destination, and the ID of a video or a channel opened from the results, in the state Android saves before ending the process. The player spec's "Video details stay private" covers the opened video.
+The app SHALL never log the search text, or the titles, channel names, descriptions and IDs of results, and SHALL send them nowhere but YouTube. It SHALL keep no search history. The only copies kept outside the screen SHALL be the text of each open Search YouTube's field, at most one per destination, the starting text that Search subtitles gave it, and the ID of a video or a channel opened from the results, in the state Android saves before ending the process. The player spec's "Video details stay private" covers the opened video.
 
 #### Scenario: Logs after a search
 - **WHEN** the user searches and results show
@@ -328,22 +332,26 @@ Tapping a channel row anywhere but its button SHALL open that channel's page. Se
 - **THEN** one channel page opens, and one back gesture returns to the results
 
 ### Requirement: Search YouTube opens from the inbox, the Channels screen and the Downloads screen
-Search YouTube SHALL open from the search button of the inbox, of the Channels screen and of the Downloads screen, and from the "Search YouTube" button of the inbox's and the Channels screen's "No channels yet" states. It SHALL show its title, the line "Videos to stream and channels to follow", and an empty search field. Tapping a second time while the screen opens SHALL NOT open it twice.
+Search YouTube SHALL open from "Search YouTube" in the "Choosing a search" sheet, which the search button of the inbox, of the Channels screen and of the Downloads screen opens, and from the "Search YouTube" button of the inbox's and the Channels screen's "No channels yet" states. It SHALL show its title, the line "Videos to stream and channels to follow", and an empty search field. It SHALL also open from Search subtitles' "Search YouTube instead", with that search's query in its field and nothing sent until the user sends it. Tapping a second time while the screen opens SHALL NOT open it twice.
 
 #### Scenario: Opening Search YouTube
-- **WHEN** the user taps the inbox's search button
+- **WHEN** the user taps the inbox's search button, then "Search YouTube" in the sheet
 - **THEN** Search YouTube shows its title, the line "Videos to stream and channels to follow", an empty search field and a back arrow
 
 #### Scenario: Opening Search YouTube from the Channels screen
-- **WHEN** the user taps the Channels screen's search button
+- **WHEN** the user taps the Channels screen's search button, then "Search YouTube" in the sheet
 - **THEN** Search YouTube shows an empty search field and a back arrow, and no navigation bar
 
 #### Scenario: Opening Search YouTube from the Downloads screen
-- **WHEN** the user taps the Downloads screen's search button
+- **WHEN** the user taps the Downloads screen's search button, then "Search YouTube" in the sheet
 - **THEN** Search YouTube shows an empty search field and a back arrow, and no navigation bar
 
+#### Scenario: Opening Search YouTube from Search subtitles
+- **WHEN** Search subtitles found no moment for "lighthouse" and the user taps "Search YouTube instead"
+- **THEN** Search YouTube shows "lighthouse" in its field and the message from before the first search, and no request goes to YouTube until the user sends the search
+
 ### Requirement: Search YouTube's back arrow returns to the screen it opened from
-Search YouTube's top bar SHALL have a back arrow, which a screen reader SHALL hear as "Back". The back arrow and the back gesture SHALL return to the screen Search YouTube opened from, the inbox, the Channels screen or the Downloads screen. Tapping the back arrow twice SHALL return to that screen and go no further.
+Search YouTube's top bar SHALL have a back arrow, which a screen reader SHALL hear as "Back". The back arrow and the back gesture SHALL return to the screen Search YouTube opened from, the inbox, the Channels screen, the Downloads screen or Search subtitles. Tapping the back arrow twice SHALL return to that screen and go no further.
 
 #### Scenario: Going back
 - **WHEN** the user opened Search YouTube from the inbox, it shows results, and the user taps the back arrow
@@ -356,6 +364,10 @@ Search YouTube's top bar SHALL have a back arrow, which a screen reader SHALL he
 #### Scenario: Going back to the Downloads screen
 - **WHEN** the user opened Search YouTube from the Downloads screen and makes the back gesture
 - **THEN** the Downloads screen shows, with "Downloads" selected
+
+#### Scenario: Going back to Search subtitles
+- **WHEN** the user opened Search YouTube with "Search YouTube instead" and makes the back gesture
+- **THEN** Search subtitles shows its query and "No moments found" as before
 
 #### Scenario: A double tap on the back arrow
 - **WHEN** the user opened Search YouTube from the inbox and taps its back arrow twice quickly

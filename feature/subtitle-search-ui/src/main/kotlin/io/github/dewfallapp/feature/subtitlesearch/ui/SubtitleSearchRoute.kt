@@ -18,7 +18,7 @@ import kotlin.time.Clock
  * The Search subtitles screen, with its ViewModel, which opens from the "Choosing a search" sheet.
  * [onOpenVideo] runs when the user taps a card's video, [onSearchYouTube] when they tap "Search
  * YouTube instead", with the query, and [onBack] when they tap the back arrow. See
- * openspec/changes/search-subtitles-screen/specs/transcript-search/spec.md.
+ * openspec/specs/transcript-search/spec.md.
  */
 @Composable
 fun SubtitleSearch(

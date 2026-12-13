@@ -379,11 +379,11 @@ The Channels screen SHALL list every subscribed channel in one card, ordered by 
 - **THEN** it says "1 channel" above that channel's row
 
 ### Requirement: The Channels screen's top bar
-The Channels screen's top bar SHALL show "Dewfall", "Channels" under it, and a search button, which a screen reader SHALL hear as "Search YouTube". It SHALL have no back arrow and no menu button.
+The Channels screen's top bar SHALL show "Dewfall", "Channels" under it, and a search button, which a screen reader SHALL hear as "Search" and which opens the "Choosing a search" sheet, as the transcript-search spec says. It SHALL have no back arrow and no menu button.
 
 #### Scenario: The top bar
 - **WHEN** the user opens the Channels screen
-- **THEN** its top bar shows "Dewfall", "Channels" and the search button, and tapping the search button opens Search YouTube
+- **THEN** its top bar shows "Dewfall", "Channels" and the search button, and tapping the search button opens the "Choosing a search" sheet
 
 ### Requirement: A row says when the channel last uploaded
 A row SHALL say when the channel last uploaded, as a time ago, such as "Last upload 7 hours ago" or "Last upload yesterday", counted as Search YouTube counts publish times. It SHALL take the newest saved video of the channel that has come out, Shorts and live streams included. A premiere or live stream that hasn't started SHALL NOT count. When no saved video of the channel counts, or its time lies ahead, the row SHALL show no such line.
@@ -434,7 +434,7 @@ When the app can't read what it keeps on the phone for the Channels screen, the 
 
 #### Scenario: A database that can't be read
 - **WHEN** the user taps "Channels" and the screen's read fails
-- **THEN** the Channels screen says "Your channels can't be shown", the app stays open, the search button opens Search YouTube, and tapping "Inbox" shows the inbox
+- **THEN** the Channels screen says "Your channels can't be shown", the app stays open, the search button opens the "Choosing a search" sheet, and tapping "Inbox" shows the inbox
 
 ### Requirement: The Channels screen fits any window
 On a phone the Channels screen SHALL stay in portrait. In any wider window it SHALL keep its content in one centered column of readable width, and its background SHALL fill the window. Its background SHALL draw under the system bars, and no text or control SHALL sit under the system bars, the display cutout, the mini player or the navigation bar. Text SHALL wrap at large font sizes and never be cut off. It SHALL work in light, dark and dynamic color.
@@ -460,7 +460,7 @@ A configuration change SHALL keep the Channels screen's scroll position. After t
 
 #### Scenario: Process death
 - **WHEN** the system ends the app's process in the background while the Channels screen shows, and the user comes back
-- **THEN** it shows the same channels at the same scroll position, and the state Android saved holds no channel name, and no channel ID or search text beyond the IDs of open channel pages and the text of open Search YouTube screens, in either destination
+- **THEN** it shows the same channels at the same scroll position, and the state Android saved holds no channel name, and no channel ID or search text beyond the IDs of open channel pages, the text of open Search YouTube screens, with the start text that Search subtitles gave one, and the text of open Search subtitles screens, in either destination
 
 ### Requirement: The Channels screen keeps channels private
 The Channels screen SHALL never log a channel's ID or name, and SHALL send nothing to any server, apart from the requests for the channel pictures it shows that aren't saved on the phone, as the list-images spec says. Showing it SHALL send no other request to YouTube.

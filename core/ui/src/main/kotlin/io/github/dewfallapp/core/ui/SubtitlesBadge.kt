@@ -12,7 +12,7 @@ import io.github.dewfallapp.core.designsystem.component.MetaBadge
  * phone, such as VideoRowItem's badges. It has no glyph. "CC" is an abbreviation, so screen readers
  * read "Searchable subtitles" in its place, with the row's text. It means the subtitles are saved:
  * Search subtitles covers them once the video is marked watched. See
- * openspec/changes/search-subtitles-screen/specs/transcript-search/spec.md.
+ * openspec/specs/transcript-search/spec.md.
  */
 @Composable
 fun SubtitlesBadge(modifier: Modifier = Modifier) {
