@@ -58,6 +58,12 @@ private fun BeforeTheFirstSearchScreenshot() = BeforeTheFirstSearchPreview()
 @Preview(name = "Light")
 @Preview(name = "LargeFont", fontScale = 2f)
 @Composable
+private fun StartTextScreenshot() = StartTextPreview()
+
+@PreviewTest
+@Preview(name = "Light")
+@Preview(name = "LargeFont", fontScale = 2f)
+@Composable
 private fun NoResultsScreenshot() = NoResultsPreview()
 
 @PreviewTest
