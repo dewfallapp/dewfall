@@ -26,7 +26,7 @@ Two pull requests, as design.md's "The pull requests" says. Groups 1 to 3 are th
 
 - [x] 4.1 Add the Material Symbols "subtitles" glyph to `:core:designsystem`; verify it renders in a preview
 - [x] 4.2 Add SearchChoiceSheet to `:core:ui`, with previews and screenshot tests in light, dark, large font and dynamic color; verify the screenshot tests pass after recording
-- [ ] 4.3 Show the sheet from `:app` for the three search buttons, keep the "No channels yet" buttons on Search YouTube through a new `onOpenYouTubeSearch`, change the three buttons' content descriptions to "Search", and add SubtitleSearchKey, `openSubtitleSearch(from)` and SearchKey's `startText`, with BackStack tests; verify `./gradlew :app:testDebugUnitTest` passes
+- [x] 4.3 Show the sheet from `:app` for the three search buttons, keep the "No channels yet" buttons on Search YouTube through a new `onOpenYouTubeSearch`, change the three buttons' content descriptions to "Search", and add SubtitleSearchKey, `openSubtitleSearch(from)` and SearchKey's `startText`, with BackStack tests; verify `./gradlew :app:testDebugUnitTest` passes
 
 ## 5. Search YouTube's start text (`:feature:youtube-search-*`)
 
@@ -37,7 +37,7 @@ Two pull requests, as design.md's "The pull requests" says. Groups 1 to 3 are th
 - [x] 6.1 Add `:feature:subtitle-search-logic` with the state, intents, reducer and helpers, as design.md's "The screen: modules and MVI" says, with reducer tests for every intent, stale answers, the letter-or-digit rule, the count and "more matched" lines, an unknown count after a covered-set read that fails (question 12), the clock text and the watched words, a watched time after now included; verify `./gradlew :feature:subtitle-search-logic:test` passes
 - [x] 6.2 Add `:feature:subtitle-search-ui` with the ViewModel, its saved text, the 300 ms wait, the search key, searching again on a covered-set change, also one that came while the screen's reads were stopped, no search for an unchanged set or a `QueryChanged` with the current text, and errors, with ViewModel tests; verify `./gradlew :feature:subtitle-search-ui:testDebugUnitTest` passes
 - [x] 6.3 Add the screen, its cards and moments with highlights, the before-search, no-results, failed and "more matched" states, and its previews and screenshot tests in light, dark, large font and dynamic color; verify the screenshot tests pass after recording and each image matches the SubSearch, SubResults and StateNoResultsSubtitles frames
-- [ ] 6.4 Wire `SubtitleSearch(onOpenVideo, onSearchYouTube, onBack)` into `:app`'s entries; verify `./gradlew assembleDebug` passes
+- [x] 6.4 Wire `SubtitleSearch(onOpenVideo, onSearchYouTube, onBack)` into `:app`'s entries; verify `./gradlew assembleDebug` passes
 
 ## 7. Tests on the emulator and docs
 

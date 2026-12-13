@@ -2,8 +2,8 @@
     <!-- The inbox, the app's home screen. See the inbox spec in openspec/. -->
     <string name="inbox_app_name">Dewfall</string>
     <string name="inbox_title">Inbox</string>
-    <!-- The top bar's search button, for screen readers. Until subtitle search, it opens Search YouTube. -->
-    <string name="inbox_search">Search YouTube</string>
+    <!-- The top bar's search button, for screen readers. It opens the "Choosing a search" sheet. -->
+    <string name="inbox_search">Search</string>
     <!-- The top bar's button that checks every subscribed channel for new videos, for screen readers. -->
     <string name="inbox_check">Check for new videos</string>
     <!-- The line under "Dewfall" in place of "Inbox" while a check runs. -->

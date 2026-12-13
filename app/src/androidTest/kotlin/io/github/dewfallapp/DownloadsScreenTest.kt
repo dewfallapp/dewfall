@@ -291,6 +291,7 @@ class DownloadsScreenTest {
         openDownloads()
 
         compose.onNodeWithContentDescription(searchButton).performClick()
+        compose.chooseSearchYouTube()
         waitFor(hasSetTextAction())
         waitForNo(hasText(inboxLabel) and isSelectable())
 

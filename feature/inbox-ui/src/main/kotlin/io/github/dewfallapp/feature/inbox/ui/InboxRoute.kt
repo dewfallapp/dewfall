@@ -16,8 +16,9 @@ import kotlin.time.Clock
 
 /**
  * The inbox, the app's home screen, with its ViewModel. [onOpenVideo] runs when the user taps a
- * video, [onOpenChannel] when they tap a card's channel row, [onOpenSearch] when they tap a search
- * button, [onImportFromTakeout] when they tap "Import from Google Takeout", and [onRaiseLimit] and
+ * video, [onOpenChannel] when they tap a card's channel row, [onOpenSearch] when they tap the top
+ * bar's search button, [onOpenYouTubeSearch] when they tap "No channels yet"'s "Search YouTube",
+ * [onImportFromTakeout] when they tap "Import from Google Takeout", and [onRaiseLimit] and
  * [onManageDownloads] when they tap the storage banner's "Raise limit" and "Manage downloads". See
  * the inbox spec in openspec/.
  */
@@ -26,6 +27,7 @@ fun Inbox(
     onOpenVideo: (VideoId) -> Unit,
     onOpenChannel: (ChannelId) -> Unit,
     onOpenSearch: () -> Unit,
+    onOpenYouTubeSearch: () -> Unit,
     onImportFromTakeout: () -> Unit,
     onRaiseLimit: () -> Unit,
     onManageDownloads: () -> Unit,
@@ -35,6 +37,7 @@ fun Inbox(
         onOpenVideo = onOpenVideo,
         onOpenChannel = onOpenChannel,
         onOpenSearch = onOpenSearch,
+        onOpenYouTubeSearch = onOpenYouTubeSearch,
         onImportFromTakeout = onImportFromTakeout,
         onRaiseLimit = onRaiseLimit,
         onManageDownloads = onManageDownloads,
@@ -52,6 +55,7 @@ internal fun InboxRoute(
     onOpenVideo: (VideoId) -> Unit,
     onOpenChannel: (ChannelId) -> Unit,
     onOpenSearch: () -> Unit,
+    onOpenYouTubeSearch: () -> Unit,
     onImportFromTakeout: () -> Unit,
     onRaiseLimit: () -> Unit,
     onManageDownloads: () -> Unit,
@@ -79,6 +83,7 @@ internal fun InboxRoute(
         onOpenVideo = onOpenVideo,
         onOpenChannel = onOpenChannel,
         onOpenSearch = onOpenSearch,
+        onOpenYouTubeSearch = onOpenYouTubeSearch,
         onImportFromTakeout = onImportFromTakeout,
         onCheck = { viewModel.dispatch(InboxIntent.CheckForNewVideos) },
         onRaiseLimit = onRaiseLimit,

@@ -31,12 +31,28 @@ import kotlinx.serialization.encoding.Encoder
 @Serializable data class BatterySettingKey(val entryId: String) : NavKey
 
 /**
- * Search YouTube, which opens from the inbox, the Channels screen and the Downloads screen.
- * [entryId] is a random UUID's text, made when the key is created, and the entry's content key, as
- * PlayerKey's is, so a quick reopen during the closing screen's exit animation gets a new entry,
+ * Search YouTube, which opens from the "Choosing a search" sheet of the inbox, the Channels screen
+ * and the Downloads screen, from "No channels yet", and from Search subtitles. [entryId] is a
+ * random UUID's text, made when the key is created, and the entry's content key, as PlayerKey's is,
+ * so a quick reopen during the closing screen's exit animation gets a new entry, with a new
+ * ViewModel and a new field. [startText] is the field's first text, the text that Search subtitles
+ * hands on with "Search YouTube instead", or null for an empty field.
+ *
+ * The start text is user data, so toString hides it. See ADR 0007 and
+ * docs/architecture.md#navigation.
+ */
+@Serializable
+data class SearchKey(val entryId: String, val startText: String? = null) : NavKey {
+    override fun toString(): String = "SearchKey(hidden)"
+}
+
+/**
+ * Search subtitles, which opens from the "Choosing a search" sheet of the inbox, the Channels
+ * screen and the Downloads screen. [entryId] is a random UUID's text, the entry's content key, as
+ * SearchKey's is, so a quick reopen during the closing screen's exit animation gets a new entry,
  * with a new ViewModel and an empty field.
  */
-@Serializable data class SearchKey(val entryId: String) : NavKey
+@Serializable data class SubtitleSearchKey(val entryId: String) : NavKey
 
 /**
  * The Takeout import screen, which opens from the "No channels yet" state of the inbox or of the

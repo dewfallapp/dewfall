@@ -2,8 +2,8 @@
     <!-- The Downloads screen: every download, with its progress and buttons. See the downloads spec in openspec/. -->
     <string name="downloads_app_name">Dewfall</string>
     <string name="downloads_title">Downloads</string>
-    <!-- The top bar's search button, for screen readers. Until subtitle search, it opens Search YouTube. -->
-    <string name="downloads_search">Search YouTube</string>
+    <!-- The top bar's search button, for screen readers. It opens the "Choosing a search" sheet. -->
+    <string name="downloads_search">Search</string>
 
     <!-- The heading of the card at the top that says the space downloads take on this phone, such as "3.6 GB". -->
     <string name="downloads_storage">Offline storage</string>

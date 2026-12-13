@@ -54,6 +54,22 @@ class NavKeysTest {
                 Json.encodeToString(SearchKey.serializer(), search),
             ),
         )
+        val withText = SearchKey(entryId = "6f1c0d4e-0000-4000-8000-000000000003", "light")
+        assertEquals(
+            withText,
+            Json.decodeFromString(
+                SearchKey.serializer(),
+                Json.encodeToString(SearchKey.serializer(), withText),
+            ),
+        )
+        val subtitles = SubtitleSearchKey(entryId = "6f1c0d4e-0000-4000-8000-000000000004")
+        assertEquals(
+            subtitles,
+            Json.decodeFromString(
+                SubtitleSearchKey.serializer(),
+                Json.encodeToString(SubtitleSearchKey.serializer(), subtitles),
+            ),
+        )
         val takeout = TakeoutImportKey(entryId = "6f1c0d4e-0000-4000-8000-000000000002")
         assertEquals(
             takeout,
@@ -62,6 +78,13 @@ class NavKeysTest {
                 Json.encodeToString(TakeoutImportKey.serializer(), takeout),
             ),
         )
+    }
+
+    @Test
+    fun `a SearchKey's text holds no start text`() {
+        val key = SearchKey(entryId = "6f1c0d4e-0000-4000-8000-000000000005", "sourdough")
+
+        assertFalse("sourdough" in key.toString())
     }
 
     @Test

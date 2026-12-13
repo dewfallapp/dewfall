@@ -65,8 +65,9 @@ private val MessageBadgeSize = 64.dp
 /**
  * The Channels screen: its top bar, then the count and the card of channels, or the empty state. It
  * is stateless: it shows [state], with the last upload counted from [now] in [zone], and reports
- * taps through [onOpenChannel], [onOpenSearch] and [onImportFromTakeout]. Before the phone's first
- * answer it shows only the top bar.
+ * taps through [onOpenChannel], [onOpenSearch] for the top bar's search button,
+ * [onOpenYouTubeSearch] for "No channels yet"'s "Search YouTube", and [onImportFromTakeout]. Before
+ * the phone's first answer it shows only the top bar.
  *
  * Its background fills the window behind the system bars. Its content sits in one centered column
  * at most ReadableWidth wide, inside the safe drawing area, so nothing is under the system bars,
@@ -79,6 +80,7 @@ internal fun ChannelsScreen(
     zone: ZoneId,
     onOpenChannel: (ChannelId) -> Unit,
     onOpenSearch: () -> Unit,
+    onOpenYouTubeSearch: () -> Unit,
     onImportFromTakeout: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -102,7 +104,7 @@ internal fun ChannelsScreen(
                     }
                     ChannelsList.NoChannels -> {
                         NoChannels(
-                            onOpenSearch = onOpenSearch,
+                            onOpenYouTubeSearch = onOpenYouTubeSearch,
                             onImportFromTakeout = onImportFromTakeout,
                             modifier = Modifier.weight(1f),
                         )
@@ -253,7 +255,7 @@ private fun ChannelRow(
  */
 @Composable
 private fun NoChannels(
-    onOpenSearch: () -> Unit,
+    onOpenYouTubeSearch: () -> Unit,
     onImportFromTakeout: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -271,7 +273,7 @@ private fun NoChannels(
             verticalArrangement = Arrangement.spacedBy(DewfallSpacing.sm),
         ) {
             Button(
-                onClick = onOpenSearch,
+                onClick = onOpenYouTubeSearch,
                 contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
             ) {
                 Icon(

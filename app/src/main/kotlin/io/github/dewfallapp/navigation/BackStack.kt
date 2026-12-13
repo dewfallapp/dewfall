@@ -35,11 +35,22 @@ internal fun MutableList<NavKey>.openChannel(from: NavKey, channelId: ChannelId)
 }
 
 /**
- * Opens Search YouTube from the screen of [from], the inbox or the Channels screen, only while that
- * screen is on top, so a second tap while it opens adds nothing.
+ * Opens Search YouTube from the screen of [from], the inbox, the Channels screen, the Downloads
+ * screen or Search subtitles, only while that screen is on top, so a second tap while it opens adds
+ * nothing. [startText] is the field's first text, which only Search subtitles gives.
  */
-internal fun MutableList<NavKey>.openSearch(from: NavKey) {
-    if (lastOrNull() == from) add(SearchKey(entryId = UUID.randomUUID().toString()))
+internal fun MutableList<NavKey>.openSearch(from: NavKey, startText: String? = null) {
+    if (lastOrNull() == from) {
+        add(SearchKey(entryId = UUID.randomUUID().toString(), startText = startText))
+    }
+}
+
+/**
+ * Opens Search subtitles from the screen of [from], the inbox, the Channels screen or the Downloads
+ * screen, only while that screen is on top, so a second tap while it opens adds nothing.
+ */
+internal fun MutableList<NavKey>.openSubtitleSearch(from: NavKey) {
+    if (lastOrNull() == from) add(SubtitleSearchKey(entryId = UUID.randomUUID().toString()))
 }
 
 /**
@@ -61,11 +72,12 @@ internal fun MutableList<NavKey>.openBatterySetting() {
 
 /**
  * Closes the screen of [key], if it is still on the back stack, as the video screen's minimize
- * button, the back arrows of the channel page, Search YouTube, the Takeout import and the battery
- * step, and the import's Done button do. A video's playback goes on in the mini player. A second
- * tap on the button, or one during the back gesture, finds it gone and does nothing, so the first
- * screen, the inbox, the Channels screen, the Downloads screen or the Settings screen, always
- * stays. An empty back stack would crash, because NavDisplay requires at least one entry.
+ * button, the back arrows of the channel page, Search YouTube, Search subtitles, the Takeout import
+ * and the battery step, and the import's Done button do. A video's playback goes on in the mini
+ * player. A second tap on the button, or one during the back gesture, finds it gone and does
+ * nothing, so the first screen, the inbox, the Channels screen, the Downloads screen or the
+ * Settings screen, always stays. An empty back stack would crash, because NavDisplay requires at
+ * least one entry.
  */
 internal fun MutableList<NavKey>.close(key: NavKey) {
     if (key !in firstKeys) remove(key)
@@ -87,8 +99,9 @@ internal fun List<NavKey>.showsMiniPlayer(): Boolean = lastOrNull() !is PlayerKe
 
 /**
  * Whether the navigation bar shows under the back stack: while the inbox, the Channels screen, the
- * Downloads screen, the Settings screen or a channel page is on top, and not on Search YouTube, the
- * battery step opened from Settings or the video screen, as the design's frames have it.
+ * Downloads screen, the Settings screen or a channel page is on top, and not on Search YouTube,
+ * Search subtitles, the battery step opened from Settings or the video screen, as the design's
+ * frames have it.
  */
 internal fun List<NavKey>.showsNavigationBar(): Boolean =
     when (lastOrNull()) {
