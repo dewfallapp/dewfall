@@ -47,7 +47,7 @@ Both count a video whose saved lines are all lone sound labels, such as "[Music]
 
 A video's ID set, not a count, because the screen needs to know when the covered videos change, not only how many there are: one video marked unwatched while another is marked watched keeps the count.
 
-**Alternative:** a Flow of the search itself, run again on every write to `subtitle_lines`, `video_subtitles` or `watch_state`. Playback writes `watch_state` every few seconds, so that would run the full-text query again and again while a video plays under the screen.
+**Alternative:** a Flow of the search itself, run again on every write to `subtitle_lines`, `video_subtitles` or `watch_state`. Playback writes `watch_state` every 30 seconds while a video plays, so that would run the full-text query again and again while a video plays under the screen.
 
 ### The mark
 
@@ -73,7 +73,7 @@ The state holds the field's last text, a request number that grows with each sea
 
 The ViewModel keeps a `MutableStateFlow` of requests. Typing sends `QueryChanged(text)`; the reducer stores the text, and the ViewModel debounces it by 300 ms. A `QueryChanged` with the text the state already holds changes nothing and starts no search, so a configuration change, after which the route's `snapshotFlow` sends the kept text again, never searches again. The search key sends `Submit`, which skips the wait. A new `coveredVideoIds()` value sends `CoveredChanged(ids)`. The ViewModel compares each set with the last set it saw, which it keeps for its whole life, across reads that stop while another screen, such as the video screen, covers it and start again when it shows. A set that differs searches the current text again at once; the very first set, with nothing to compare, and a set equal to the last start no search. So a video marked unwatched on the video screen leaves the results when the user comes back, however long they were away. Each search runs with `mapLatest`, so a newer request cancels an older one, and its answer comes back as `SearchFinished(number, results)` or `SearchFailed(number)`. The reducer drops any answer whose number isn't the latest. A read of the covered set that throws sends `CoveredUnreadable`: the count becomes unknown, the count line hides, "No moments found" uses its words without a number, and searching works as before; the last set the ViewModel kept stays, so a later set is still compared with it (question 12). A text with no letter or digit never reaches the search: the reducer shows `BeforeSearch`, using the same rule as #71's query builder, a letter or digit by `Char.isLetterOrDigit`.
 
-**Why typing searches.** The search is on the phone and reads at most 501 lines by the index, so it is cheap and sends nothing. Waiting for the search key would make the user press it after every word, and the design's prototype goes from the field straight to results.
+**Why typing searches.** The search runs on the phone's own index, returns at most 501 lines and sends nothing. Waiting for the search key would make the user press it after every word, and the design's prototype goes from the field straight to results.
 
 ### The results
 
