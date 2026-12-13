@@ -49,14 +49,15 @@ internal fun progressSave(positionMs: Long, atEnd: Boolean): Duration =
     }
 
 /**
- * Where a start that asked for [requestedMs] begins: the requested position when it names one, the
- * live edge for a [live] stream, the [saved] position when it is above zero, or otherwise the start
- * (C.TIME_UNSET, the default position).
+ * Where a start that asked for [requestedMs] begins: the live edge for a [live] stream, even when a
+ * moment of Search subtitles asked for a position, then the requested position when it names one,
+ * the [saved] position when it is above zero, or otherwise the start (C.TIME_UNSET, the default
+ * position).
  */
 internal fun startPositionFor(requestedMs: Long, saved: Duration?, live: Boolean): Long =
     when {
-        requestedMs != C.TIME_UNSET -> requestedMs
         live -> C.TIME_UNSET
+        requestedMs != C.TIME_UNSET -> requestedMs
         saved != null && saved.isPositive() -> saved.inWholeMilliseconds
         else -> C.TIME_UNSET
     }
