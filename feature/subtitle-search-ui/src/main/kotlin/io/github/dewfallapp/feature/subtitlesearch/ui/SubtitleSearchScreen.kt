@@ -44,6 +44,7 @@ import io.github.dewfallapp.feature.subtitlesearch.logic.SubtitleResultsArea
 import io.github.dewfallapp.feature.subtitlesearch.logic.SubtitleSearchIntent
 import io.github.dewfallapp.feature.subtitlesearch.logic.SubtitleSearchState
 import java.time.ZoneId
+import kotlin.time.Duration
 import kotlin.time.Instant
 
 /** The round badge behind a message's glyph, as in the SubSearch frame. */
@@ -53,8 +54,9 @@ private val MessageBadgeSize = 64.dp
  * The Search subtitles screen: the back arrow, the title and how many watched videos the search
  * covers, the search field, and what the search found. It is stateless: it shows [state], the
  * field's [textFieldState], and when each video was watched, counted from [now] in [zone]. It
- * reports the search key through [onIntent], a tap on a card's video through [onOpenVideo], "Search
- * YouTube instead" through [onSearchYouTube] with the query, and the back arrow through [onBack].
+ * reports the search key through [onIntent], a tap on a card's video through [onOpenVideo], a tap
+ * on a moment through [onOpenMoment] with its video and its start, "Search YouTube instead" through
+ * [onSearchYouTube] with the query, and the back arrow through [onBack].
  *
  * Its background fills the window behind the system bars. Its content sits in one centered column
  * at most ReadableWidth wide, inside the safe drawing area, so nothing is under the system bars,
@@ -68,6 +70,7 @@ internal fun SubtitleSearchScreen(
     zone: ZoneId,
     onIntent: (SubtitleSearchIntent) -> Unit,
     onOpenVideo: (VideoId) -> Unit,
+    onOpenMoment: (VideoId, Duration) -> Unit,
     onSearchYouTube: (String) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
@@ -93,6 +96,7 @@ internal fun SubtitleSearchScreen(
                     now = now,
                     zone = zone,
                     onOpenVideo = onOpenVideo,
+                    onOpenMoment = onOpenMoment,
                     onSearchYouTube = onSearchYouTube,
                     modifier = Modifier.weight(1f),
                 )
@@ -159,6 +163,7 @@ private fun ResultsArea(
     now: Instant,
     zone: ZoneId,
     onOpenVideo: (VideoId) -> Unit,
+    onOpenMoment: (VideoId, Duration) -> Unit,
     onSearchYouTube: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -186,6 +191,7 @@ private fun ResultsArea(
                 now = now,
                 zone = zone,
                 onOpenVideo = onOpenVideo,
+                onOpenMoment = onOpenMoment,
                 modifier = modifier,
             )
         }

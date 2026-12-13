@@ -20,6 +20,8 @@ import io.github.dewfallapp.core.youtube.StreamLinksRemoteDataSource
 import io.github.dewfallapp.core.youtube.SubtitlesRemoteDataSource
 import io.github.dewfallapp.core.youtube.VideoDetailsRemoteDataSource
 import javax.inject.Singleton
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import okhttp3.Call
 
 /**
@@ -29,7 +31,8 @@ import okhttp3.Call
  * request reaches YouTube or googlevideo.com. The repositories in `:core:data` are the real ones.
  * While [FakeNetwork] has YouTube off, the details, the stream links and the channel answer
  * NETWORK. StreamLinkCalls counts every call for the stream links, and SearchCalls every search.
- * See docs/testing.md#emulator-tests.
+ * While FakeNetwork's link hold is closed, the stream links wait for it. See
+ * docs/testing.md#emulator-tests.
  */
 @Module
 @TestInstallIn(components = [SingletonComponent::class], replaces = [YouTubeModule::class])
@@ -78,6 +81,7 @@ object FakeYouTubeModule {
         calls: StreamLinkCalls,
     ): StreamLinksRemoteDataSource = StreamLinksRemoteDataSource { id ->
         calls.record(id)
+        network.linkHold?.let { hold -> withContext(Dispatchers.IO) { hold.await() } }
         when {
             !network.youTubeReachable -> unreachable
             id == TestVideo.id || id == TestVideo.otherId -> {

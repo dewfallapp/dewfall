@@ -66,14 +66,17 @@ data class SearchKey(val entryId: String, val startText: String? = null) : NavKe
  * The video screen for [videoId]. [entryId] is a random UUID's text, made when the key is created
  * and saved with it. It is the entry's content key, which keeps each entry's saved state and
  * ViewModels apart, even for two entries of the same video, and says nothing about the video.
+ * [startAtMs] is the moment to start at, in milliseconds, when the screen opened from a moment of
+ * Search subtitles, and null otherwise. Its default lets a back stack saved without it restore.
  *
- * The video ID is user data, so toString hides it, as VideoId's does. See ADR 0007 and
- * docs/architecture.md#navigation.
+ * The video ID and the moment are user data, so toString hides them, as VideoId's does. See ADR
+ * 0007 and docs/architecture.md#navigation.
  */
 @Serializable
 data class PlayerKey(
     @Serializable(with = VideoIdSerializer::class) val videoId: VideoId,
     val entryId: String,
+    val startAtMs: Long? = null,
 ) : NavKey {
     override fun toString(): String = "PlayerKey(hidden)"
 }

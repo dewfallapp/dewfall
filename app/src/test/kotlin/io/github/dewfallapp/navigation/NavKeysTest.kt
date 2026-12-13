@@ -8,6 +8,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
+import kotlin.test.assertNull
 import kotlinx.serialization.json.Json
 
 private const val ID = "aqz-KE-bpKQ"
@@ -21,6 +22,42 @@ class NavKeysTest {
         val key = PlayerKey(VideoId(ID), entryId = "6f1c0d4e-0000-4000-8000-000000000000")
 
         assertFalse(ID in key.toString())
+    }
+
+    @Test
+    fun `a PlayerKey's text holds no moment`() {
+        val key =
+            PlayerKey(
+                VideoId(ID),
+                entryId = "6f1c0d4e-0000-4000-8000-000000000000",
+                startAtMs = 1_104_000L,
+            )
+
+        assertEquals("PlayerKey(hidden)", key.toString())
+    }
+
+    @Test
+    fun `a PlayerKey with a moment survives being saved and restored`() {
+        val key =
+            PlayerKey(
+                VideoId(ID),
+                entryId = "6f1c0d4e-0000-4000-8000-000000000000",
+                startAtMs = 1_104_000L,
+            )
+
+        val saved = Json.encodeToString(PlayerKey.serializer(), key)
+
+        assertEquals(key, Json.decodeFromString(PlayerKey.serializer(), saved))
+    }
+
+    @Test
+    fun `a PlayerKey saved before it had a moment restores without one`() {
+        val saved = """{"videoId":"$ID","entryId":"6f1c0d4e-0000-4000-8000-000000000000"}"""
+
+        val key = Json.decodeFromString(PlayerKey.serializer(), saved)
+
+        assertEquals(VideoId(ID), key.videoId)
+        assertNull(key.startAtMs)
     }
 
     @Test

@@ -8,9 +8,13 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -18,14 +22,21 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import io.github.dewfallapp.core.designsystem.R as DesignR
 import io.github.dewfallapp.core.designsystem.theme.DewfallSpacing
 import io.github.dewfallapp.core.model.DownloadStatus
 import io.github.dewfallapp.core.model.SubtitleMoment
@@ -44,15 +55,20 @@ import io.github.dewfallapp.feature.subtitlesearch.logic.highlights
 import io.github.dewfallapp.feature.subtitlesearch.logic.momentCount
 import io.github.dewfallapp.feature.subtitlesearch.logic.watchedAgo
 import java.time.ZoneId
+import kotlin.time.Duration
 import kotlin.time.Instant
 
 /** The lazy list's key for the count lines. A card's key is its video's ID. */
 private const val COUNT_KEY = "count"
 
+/** The smallest height of something to tap, as the design system asks. */
+private val MinTouchTarget = 48.dp
+
 /**
  * What a search found: the count line, and the "more matched" line when the search says so, then
  * one card per video, in the search's order. The count lines come first, so a screen reader hears
- * them before the first card.
+ * them before the first card. A card's row calls [onOpenVideo], and a moment calls [onOpenMoment]
+ * with its video and its start.
  */
 @Composable
 internal fun ResultList(
@@ -61,6 +77,7 @@ internal fun ResultList(
     now: Instant,
     zone: ZoneId,
     onOpenVideo: (VideoId) -> Unit,
+    onOpenMoment: (VideoId, Duration) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     LazyColumn(
@@ -78,6 +95,7 @@ internal fun ResultList(
                 now = now,
                 zone = zone,
                 onOpen = { onOpenVideo(video.videoId) },
+                onOpenMoment = { onOpenMoment(video.videoId, it) },
             )
         }
     }
@@ -116,7 +134,7 @@ private fun CountLines(results: SubtitleResultsArea.Results, modifier: Modifier 
  * One video's card, as in the SubResults frame: the video's row, which opens the video, then its
  * moments. The row shows the saved thumbnail of a finished download before the links, so the card
  * shows its thumbnail offline, and "Kept", when the video was watched, and the downloaded glyph, or
- * "Not downloaded". A moment does nothing when tapped.
+ * "Not downloaded". A moment calls [onOpenMoment] with its start.
  */
 @Composable
 private fun VideoCard(
@@ -126,6 +144,7 @@ private fun VideoCard(
     now: Instant,
     zone: ZoneId,
     onOpen: () -> Unit,
+    onOpenMoment: (Duration) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val openLabel = stringResource(R.string.subtitle_search_open_video)
@@ -168,7 +187,7 @@ private fun VideoCard(
                 },
         )
         for (moment in video.moments) {
-            MomentRow(moment)
+            MomentRow(moment, onOpen = { onOpenMoment(moment.start) })
         }
     }
 }
@@ -203,16 +222,20 @@ private fun watchedText(ago: TimeAgo): String =
 private fun plural(id: Int, count: Long): String = pluralStringResource(id, count.toInt(), count)
 
 /**
- * One moment: its start in a chip, as "03:12" or "1:02:03", and its whole line, with the words that
- * matched highlighted in `secondaryContainer`, `onSecondaryContainer` and semibold, as in the
- * SubResults frame. Its digits are tabular, so the lines of a card line up. A screen reader hears
- * its time in words, then its line, as one item. It has no click action until opening at a moment
- * is added.
+ * One moment: the play glyph and its start in a chip, as "03:12" or "1:02:03", and its whole line,
+ * with the words that matched highlighted in `secondaryContainer`, `onSecondaryContainer` and
+ * semibold, as in the SubResults frame. Its digits are tabular, so the lines of a card line up.
+ * Tapping it calls [onOpen]. A screen reader hears it as one button: its time in words, then its
+ * line, with the action "Play from here", and nothing for the glyph.
  */
 @Composable
-private fun MomentRow(moment: SubtitleMoment, modifier: Modifier = Modifier) {
+private fun MomentRow(moment: SubtitleMoment, onOpen: () -> Unit, modifier: Modifier = Modifier) {
     val time = clockTime(moment.start)
     val description = stringResource(R.string.subtitle_search_moment, spokenTime(time), moment.text)
+    val playLabel = stringResource(R.string.subtitle_search_play_from_here)
+    val timeStyle = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum")
+    // The glyph is as tall as the time's line, so it scales with the font size.
+    val glyphSize = with(LocalDensity.current) { timeStyle.lineHeight.toDp() }
     val highlight =
         SpanStyle(
             background = MaterialTheme.colorScheme.secondaryContainer,
@@ -224,22 +247,41 @@ private fun MomentRow(moment: SubtitleMoment, modifier: Modifier = Modifier) {
         modifier =
             modifier
                 .fillMaxWidth()
+                .heightIn(min = MinTouchTarget)
+                .clickable(onClickLabel = playLabel, role = Role.Button, onClick = onOpen)
+                // A one-line moment sits in the middle of its touch target.
+                .wrapContentHeight()
                 .padding(horizontal = DewfallSpacing.md, vertical = DewfallSpacing.xs)
-                .clearAndSetSemantics { contentDescription = description },
+                .clearAndSetSemantics {
+                    contentDescription = description
+                    role = Role.Button
+                    onClick(label = playLabel) {
+                        onOpen()
+                        true
+                    }
+                },
         horizontalArrangement = Arrangement.spacedBy(DewfallSpacing.md),
         verticalAlignment = Alignment.Top,
     ) {
-        // Tabular figures give every time of one length the same width, so the lines of a card
-        // start in one column.
-        Text(
-            text = time.text,
-            style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
-            color = MaterialTheme.colorScheme.onSurface,
+        Row(
             modifier =
                 Modifier.clip(MaterialTheme.shapes.small)
                     .background(MaterialTheme.colorScheme.surfaceContainerHigh)
                     .padding(horizontal = DewfallSpacing.sm, vertical = DewfallSpacing.xs),
-        )
+            horizontalArrangement = Arrangement.spacedBy(DewfallSpacing.xs),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            // The row's cleared semantics hold its words, so the glyph needs none of its own.
+            Icon(
+                painter = painterResource(DesignR.drawable.ic_play_arrow),
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.size(glyphSize),
+            )
+            // Tabular figures give every time of one length the same width, so the lines of a
+            // card start in one column.
+            Text(text = time.text, style = timeStyle, color = MaterialTheme.colorScheme.onSurface)
+        }
         Text(
             text = line,
             style = MaterialTheme.typography.bodyLarge,
