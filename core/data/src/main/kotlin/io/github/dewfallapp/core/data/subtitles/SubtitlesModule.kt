@@ -7,7 +7,7 @@ import dagger.hilt.components.SingletonComponent
 
 /**
  * Binds the saves of subtitles, the phone's languages they pick a track by, the setting of how long
- * they are kept, and the deletion of the old ones.
+ * they are kept, the deletion of the old ones, and their search.
  */
 @Module
 @InstallIn(SingletonComponent::class)
@@ -22,4 +22,6 @@ internal interface SubtitlesModule {
     ): SubtitleRetentionRepository
 
     @Binds fun bindOldSubtitles(oldSubtitles: RoomOldSubtitles): OldSubtitles
+
+    @Binds fun bindSubtitleSearch(search: RoomSubtitleSearch): SubtitleSearch
 }

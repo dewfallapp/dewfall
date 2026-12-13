@@ -1,0 +1,19 @@
+package io.github.dewfallapp.core.data.subtitles
+
+import io.github.dewfallapp.core.model.SubtitleSearchResults
+
+/**
+ * Searches the saved subtitles of watched videos for what was said, on the phone only. See
+ * openspec/specs/transcript-search/spec.md and docs/architecture.md#searching-subtitles.
+ */
+interface SubtitleSearch {
+    /**
+     * The saved lines of watched videos that hold every word of [query], grouped by video, newest
+     * watched first, each video's lines by their start. At most 500 lines; when more matched,
+     * [SubtitleSearchResults.hasMore] is true, and a screen must say so. A query with no letter or
+     * digit finds nothing and reads nothing. Main-safe. Throws when the database fails. The query
+     * and the results are user data: never log them, nor the message of what this throws, which may
+     * hold the query. See ADR 0007.
+     */
+    suspend fun search(query: String): SubtitleSearchResults
+}
