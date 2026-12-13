@@ -92,6 +92,8 @@ include(":feature:settings-ui")
 // Search subtitles, which opens from the "Choosing a search" sheet.
 include(":feature:subtitle-search-logic")
 
+include(":feature:subtitle-search-ui")
+
 include(":feature:takeout-import-logic")
 
 include(":feature:takeout-import-ui")
