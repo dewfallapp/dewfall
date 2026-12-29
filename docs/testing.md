@@ -1217,7 +1217,7 @@ SubtitlesBadgeTest covers the badge with the fake layer, which has no subtitles,
 - **The other places.** The fullscreen player, the mini player and the media notification show no badge.
 - **Fonts and themes.** At the largest font and in light and dark, nothing overlaps or is cut off.
 
-On December 30, 2026, #376's checks passed on the Dewfall_Pixel_6_API_37 emulator with two public videos. TalkBack's speech showed on the screen, with its developer setting for that, and a screen recording showed none when the badge came and went.
+On December 30, 2026, #376's checks passed on the Dewfall_Pixel_6_API_37 emulator with two public videos. TalkBack's focus stayed on the publish line when the badge came and when it went. TalkBack's speech showed on the screen, with its developer setting for that, and a screen recording showed none when the badge came and went.
 
 ## Checking onboarding by hand
 

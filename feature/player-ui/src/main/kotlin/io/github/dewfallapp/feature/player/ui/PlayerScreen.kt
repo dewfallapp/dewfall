@@ -322,8 +322,8 @@ private fun ToggleChip(
 /**
  * The publish [line], if there is one, with the "CC" badge before it while the video's subtitles
  * are saved, [subtitlesSaved], or the badge alone. The line goes under the badge when both don't
- * fit. A screen reader reads them as one item, which is the same one with and without the badge, so
- * its focus stays there when the badge comes or goes.
+ * fit. A screen reader reads them as one item. While there is a [line], the item is the same one
+ * with and without the badge, so its focus stays there when the badge comes or goes.
  */
 @Composable
 private fun PublishLine(line: String?, subtitlesSaved: Boolean, modifier: Modifier = Modifier) {
