@@ -13,6 +13,7 @@ import io.github.dewfallapp.core.database.DownloadDao
 import io.github.dewfallapp.core.database.DownloadFolderDao
 import io.github.dewfallapp.core.database.DownloadQueueDao
 import io.github.dewfallapp.core.database.KeptVideoDao
+import io.github.dewfallapp.core.database.SubtitleExcerptDao
 import io.github.dewfallapp.core.database.SubtitleSearchDao
 import io.github.dewfallapp.core.database.SubtitlesDao
 import io.github.dewfallapp.core.database.UserDataDao
@@ -76,6 +77,10 @@ object DatabaseModule {
     @Provides
     fun provideSubtitleSearchDao(database: DewfallDatabase): SubtitleSearchDao =
         database.subtitleSearchDao()
+
+    @Provides
+    fun provideSubtitleExcerptDao(database: DewfallDatabase): SubtitleExcerptDao =
+        database.subtitleExcerptDao()
 
     @Provides fun provideClock(): Clock = Clock.System
 

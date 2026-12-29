@@ -58,6 +58,8 @@ abstract class DewfallDatabase : RoomDatabase() {
     abstract fun subtitlesDao(): SubtitlesDao
 
     abstract fun subtitleSearchDao(): SubtitleSearchDao
+
+    abstract fun subtitleExcerptDao(): SubtitleExcerptDao
 }
 
 /**
