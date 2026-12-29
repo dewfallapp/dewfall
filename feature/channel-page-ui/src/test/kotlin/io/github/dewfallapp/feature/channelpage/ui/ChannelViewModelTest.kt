@@ -22,7 +22,9 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertTrue
 import kotlin.time.Instant
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -66,7 +68,9 @@ private class FakeUploads : ChannelUploadsRepository {
 /**
  * A repository that keeps subscriptions in memory, and records which channels each write was for.
  * Its flows answer at once, as Room's do once the query ran, unless the test holds a read in
- * [heldReads].
+ * [heldReads]. A read of an ID in [failingReads] throws at its next answer, as a Room query does
+ * when the database can't be read, and an unsubscribe of an ID in [failingUnsubscribes] throws and
+ * removes nothing.
  */
 private class FakeSubscriptions : SubscriptionsRepository {
     val kept = MutableStateFlow<Map<ChannelId, SubscribedChannel>>(emptyMap())
@@ -76,6 +80,8 @@ private class FakeSubscriptions : SubscriptionsRepository {
 
     /** Reads held back until the test completes them, by channel ID. */
     val heldReads = mutableMapOf<ChannelId, CompletableDeferred<Unit>>()
+    val failingReads = mutableSetOf<ChannelId>()
+    val failingUnsubscribes = mutableSetOf<ChannelId>()
 
     override fun subscribedChannels(): Flow<List<SubscribedChannel>> = kept.map {
         it.values.toList()
@@ -91,7 +97,12 @@ private class FakeSubscriptions : SubscriptionsRepository {
         val held = heldReads[channelId]
         return flow {
             held?.await()
-            emitAll(kept.map { it[channelId] })
+            emitAll(
+                kept.map {
+                    check(channelId !in failingReads) { "The database can't be read" }
+                    it[channelId]
+                },
+            )
         }
     }
 
@@ -108,6 +119,7 @@ private class FakeSubscriptions : SubscriptionsRepository {
 
     override suspend fun unsubscribe(channelId: ChannelId) {
         unsubscribed += channelId
+        check(channelId !in failingUnsubscribes) { "The disk is full" }
         kept.value -= channelId
     }
 
@@ -178,8 +190,9 @@ private class FakeSubtitleSearch : SubtitleSearch {
 
 /**
  * Tests which loads the ViewModel starts, that their answers come back through the reducer, and
- * when it subscribes and saves the loaded uploads, and that it follows which videos have saved
- * subtitles. The reducer's own tests cover the rest.
+ * when it subscribes and saves the loaded uploads, that it follows which videos have saved
+ * subtitles, and that a subscription read or write that throws doesn't crash it. The reducer's own
+ * tests cover the rest.
  */
 // setMain, resetMain and UnconfinedTestDispatcher are still marked experimental.
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -485,6 +498,129 @@ class ChannelViewModelTest {
         assertEquals(Subscription.NotSubscribed, viewModel.state.value.subscription)
         assertEquals(emptyList(), storedVideos.saves)
     }
+
+    @Test
+    fun `a read of the subscription that throws shows no card, and the channel still loads`() =
+        runTest {
+            subscriptions.subscribe(channel())
+            subscriptions.failingReads += OPENED
+            val viewModel = viewModel()
+
+            uploads.loads.single().answer.complete(uploads())
+
+            assertEquals(Subscription.Unknown, viewModel.state.value.subscription)
+            assertFalse(viewModel.state.value.showsCard)
+            assertEquals(channel(), viewModel.state.value.shownChannel)
+            assertEquals(LoadArea.Loaded(1, emptyList()), viewModel.state.value.load)
+            assertEquals(emptyList(), storedVideos.saves)
+        }
+
+    @Test
+    fun `a read that throws after an answer forgets it, closes the dialog and keeps the page`() =
+        runTest {
+            subscriptions.subscribe(channel())
+            val viewModel = viewModel()
+            uploads.loads.single().answer.complete(uploads())
+            viewModel.dispatch(ChannelIntent.UnsubscribeTapped)
+            val asking = viewModel.state.value
+            assertTrue(asking.confirmingUnsubscribe)
+
+            // A change of the table runs the query again, and this time it throws.
+            subscriptions.failingReads += OPENED
+            subscriptions.kept.value = emptyMap()
+
+            assertEquals(
+                asking.copy(reads = emptyMap(), confirmingUnsubscribe = false),
+                viewModel.state.value,
+            )
+            assertEquals(emptyList(), subscriptions.unsubscribed)
+        }
+
+    @Test
+    fun `when one of a moved channel's two reads throws, the page shows no card`() = runTest {
+        subscriptions.subscribe(channel(OPENED))
+        subscriptions.failingReads += MOVED_TO
+        val viewModel = viewModel()
+
+        uploads.loads.single().answer.complete(uploads(MOVED_TO))
+
+        assertEquals(emptyMap(), viewModel.state.value.reads)
+        assertFalse(viewModel.state.value.showsCard)
+        assertEquals(channel(MOVED_TO), viewModel.state.value.shownChannel)
+    }
+
+    @Test
+    fun `offline with a subscription that can't be read, the page shows only the failure`() =
+        runTest {
+            subscriptions.subscribe(channel())
+            subscriptions.failingReads += OPENED
+            val viewModel = viewModel()
+
+            uploads.loads.single().answer.complete(YouTubeResult.Failure(YouTubeError.NETWORK))
+
+            assertEquals(LoadArea.Failed(1, YouTubeError.NETWORK), viewModel.state.value.load)
+            assertEquals(null, viewModel.state.value.shownChannel)
+            assertFalse(viewModel.state.value.showsCard)
+        }
+
+    @Test
+    fun `the next page reads the subscription again after a read that threw`() = runTest {
+        subscriptions.subscribe(channel())
+        subscriptions.failingReads += OPENED
+        assertEquals(Subscription.Unknown, viewModel().state.value.subscription)
+
+        subscriptions.failingReads.clear()
+
+        assertEquals(Subscription.Subscribed(channel()), viewModel().state.value.subscription)
+    }
+
+    @Test
+    fun `an unsubscribe that throws closes the dialog and changes nothing else`() = runTest {
+        subscriptions.subscribe(channel())
+        subscriptions.failingUnsubscribes += OPENED
+        val viewModel = viewModel()
+        uploads.loads.single().answer.complete(uploads())
+        val before = viewModel.state.value
+
+        viewModel.dispatch(ChannelIntent.UnsubscribeTapped)
+        viewModel.dispatch(ChannelIntent.UnsubscribeConfirmed)
+
+        assertEquals(listOf(OPENED), subscriptions.unsubscribed)
+        assertEquals(before, viewModel.state.value)
+        assertIs<Subscription.Subscribed>(before.subscription)
+    }
+
+    @Test
+    fun `when one of a moved channel's two unsubscribes throws, a second tap finishes it`() =
+        runTest {
+            for (failing in listOf(OPENED, MOVED_TO)) {
+                val other = if (failing == OPENED) MOVED_TO else OPENED
+                subscriptions.subscribe(channel(OPENED))
+                subscriptions.subscribe(channel(MOVED_TO))
+                subscriptions.unsubscribed.clear()
+                subscriptions.failingUnsubscribes += failing
+                val viewModel = viewModel()
+                uploads.loads.last().answer.complete(uploads(MOVED_TO))
+
+                viewModel.dispatch(ChannelIntent.UnsubscribeTapped)
+                viewModel.dispatch(ChannelIntent.UnsubscribeConfirmed)
+
+                assertEquals(setOf(failing, other), subscriptions.unsubscribed.toSet())
+                assertEquals(setOf(failing), subscriptions.kept.value.keys)
+                assertEquals(
+                    Subscription.Subscribed(channel(failing)),
+                    viewModel.state.value.subscription,
+                )
+
+                subscriptions.failingUnsubscribes.clear()
+                subscriptions.unsubscribed.clear()
+                viewModel.dispatch(ChannelIntent.UnsubscribeTapped)
+                viewModel.dispatch(ChannelIntent.UnsubscribeConfirmed)
+
+                assertEquals(listOf(failing), subscriptions.unsubscribed)
+                assertEquals(Subscription.NotSubscribed, viewModel.state.value.subscription)
+            }
+        }
 
     @Test
     fun `the page follows the videos with saved subtitles`() = runTest {

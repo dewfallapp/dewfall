@@ -358,6 +358,28 @@ class ChannelReducerTest {
     }
 
     @Test
+    fun `subscriptions that can't be read forget the answer and close the dialog, no more`() {
+        val saved = VideoId("aaaaaaaaaa1")
+        val asking =
+            loaded(listOf(video("aaaaaaaaaa1")))
+                .after(
+                    ChannelIntent.SubscriptionRead(OPENED, channel()),
+                    ChannelIntent.SavedSubtitlesRead(setOf(saved)),
+                    ChannelIntent.UnsubscribeTapped,
+                )
+        assertTrue(asking.showsCard)
+        assertTrue(asking.confirmingUnsubscribe)
+
+        val after = asking.after(ChannelIntent.SubscriptionsUnreadable)
+
+        assertEquals(asking.copy(reads = emptyMap(), confirmingUnsubscribe = false), after)
+        assertEquals(Subscription.Unknown, after.subscription)
+        assertFalse(after.showsCard)
+        // A tap on a button that was about to go opens no dialog.
+        assertEquals(after, after.after(ChannelIntent.UnsubscribeTapped))
+    }
+
+    @Test
     fun `no row has the searchable mark before the phone answers`() {
         assertEquals(emptySet(), opened().savedSubtitleIds)
     }
