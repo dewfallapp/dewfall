@@ -140,7 +140,7 @@ On a phone the screen SHALL stay in portrait, except in fullscreen. In any wider
 - **THEN** the details sit in one centered column no wider than the readable width, and nothing is cut off
 
 ### Requirement: Video details stay private
-The app SHALL never log the video's ID, title, channel name or description. It SHALL send them nowhere but YouTube, except the title and channel name, which it SHALL give only to Android's media session, for the media notification, while the video's playback lasts, and the ID, which an export the user starts SHALL write to the file the user picks, as the data-export spec says. The only copies kept outside the screen SHALL be the video's ID and its paused position, also user data, in the state Android saves for a process that it ends in the background; the video's watch state, whether the video is kept and when it was kept, the details of videos saved with a channel's uploads, the video's saved subtitles, with its title, channel ID and name, length and thumbnail links, as the transcript-search spec says, and, for a video the user downloads, its summary (ID, title, channel ID and name, length, publish time, kind and thumbnail links) and its download's record (state, chosen formats, sizes and progress), in the app's own database on the phone, which no backup or phone transfer copies; the downloaded video's files, in the app's own storage, which no backup or phone transfer copies either; in memory while its playback lasts, the playing video's ID, title, channel name and stream links, or the paths of its downloaded files, in the playback service, which it SHALL drop when that playback is replaced or stops, once that playback's last save of its position has run; and, in memory, the last video page that the app fetched from YouTube for a video's details or stream links, with the video's ID and the country it was asked for, which it SHALL never read more than a minute after it fetched it, asleep or not, and SHALL drop once both the details and the stream links were read from it, when it keeps another page, or a minute after it fetched it, counting the time the phone is awake. Besides these copies, an export the user starts SHALL write the video's ID, with its watch state, its Keep mark and whether it had a download, to the file the user picks, and nothing else of the video. The media session SHALL identify the video only by a random playback ID, and SHALL hold no video ID.
+The app SHALL never log the video's ID, title, channel name or description, or the moment it was opened at. It SHALL send them nowhere but YouTube, except the title and channel name, which it SHALL give only to Android's media session, for the media notification, while the video's playback lasts, and the ID, which an export the user starts SHALL write to the file the user picks, as the data-export spec says. The only copies kept outside the screen SHALL be the video's ID, its paused position and, when it was opened at a moment, that moment's time, also user data, in the state Android saves for a process that it ends in the background; the video's watch state, whether the video is kept and when it was kept, the details of videos saved with a channel's uploads, the video's saved subtitles, with its title, channel ID and name, length and thumbnail links, as the transcript-search spec says, and, for a video the user downloads, its summary (ID, title, channel ID and name, length, publish time, kind and thumbnail links) and its download's record (state, chosen formats, sizes and progress), in the app's own database on the phone, which no backup or phone transfer copies; the downloaded video's files, in the app's own storage, which no backup or phone transfer copies either; in memory while its playback lasts, the playing video's ID, title, channel name and stream links, or the paths of its downloaded files, in the playback service, which it SHALL drop when that playback is replaced or stops, once that playback's last save of its position has run; and, in memory, the last video page that the app fetched from YouTube for a video's details or stream links, with the video's ID and the country it was asked for, which it SHALL never read more than a minute after it fetched it, asleep or not, and SHALL drop once both the details and the stream links were read from it, when it keeps another page, or a minute after it fetched it, counting the time the phone is awake. Besides these copies, an export the user starts SHALL write the video's ID, with its watch state, its Keep mark and whether it had a download, to the file the user picks, and nothing else of the video. The media session SHALL identify the video only by a random playback ID, and SHALL hold no video ID.
 
 #### Scenario: Logs after opening a video
 - **WHEN** the user opens a video, once with details showing and once with the network off
@@ -174,6 +174,10 @@ The app SHALL never log the video's ID, title, channel name or description. It S
 - **WHEN** the user watched a video and exports their data
 - **THEN** the file holds the video's ID and its watch state, and none of its title, channel name, description, links or files
 
+#### Scenario: A video opened at a moment
+- **WHEN** the user opens a video at a moment, and the system ends the app's process in the background
+- **THEN** the state Android saves holds the moment's time beside the video's ID and position, and the app's log lines hold none of them
+
 ### Requirement: The video plays on the video screen
 The video screen SHALL show the video in a 16:9 area above the title, with a play and pause button, a seek bar, and the position and the length. Dragging the seek bar SHALL move playback to that point. While the player waits for data, the area SHALL show that it is loading.
 
@@ -202,7 +206,7 @@ The video screen SHALL show the video in a 16:9 area above the title, with a pla
 - **THEN** the video pauses, and the button offers to play
 
 ### Requirement: Opening a video starts playing it
-Opening a video SHALL start playing it, without a tap, from the position saved for it, or from the start when none is saved, or a live stream from its live edge, unless the mini player already plays that video, which goes on as it is. A video screen that comes back after Android stopped its player in the background SHALL wait for the user to press play, at the position where it paused. One that comes back after the system ended the app's process SHALL wait for play at the position saved for the video, or, when none is saved, at the position the screen saved when the user last left the app.
+Opening a video SHALL start playing it, without a tap, from the moment it was opened at, as "Opening a video at a moment" says, or else from the position saved for it, or from the start when none is saved, or a live stream from its live edge, unless the mini player already plays that video, which goes on as it is, or jumps to the moment it was opened at. A video screen that comes back after Android stopped its player in the background SHALL wait for the user to press play, at the position where it paused. One that comes back after the system ended the app's process SHALL wait for play at the position saved for the video, or, when none is saved, at the position the screen saved when the user last left the app.
 
 #### Scenario: Opening a video
 - **WHEN** the user opens a video from search that has no saved position
@@ -235,6 +239,10 @@ Opening a video SHALL start playing it, without a tap, from the position saved f
 #### Scenario: The saved position can't be read after process death
 - **WHEN** the system ended the app's process while it showed a video at 10 minutes, and when the user returns the app can't read the video's saved position
 - **THEN** the video screen waits at 10 minutes, and plays from 10 minutes when the user presses play
+
+#### Scenario: Back after process death, after opening a moment
+- **WHEN** the user opened a video at the moment 18:24, paused it at 19:00 and left the app, and the system ended the app's process before the user returned
+- **THEN** the video screen waits at 19:00 for the user to press play, and doesn't go back to 18:24
 
 ### Requirement: Quality follows the network
 On a metered network the player SHALL stream a picture whose shorter side is at most 480 pixels, with the lowest audio bitrate. On an unmetered one, at most 1080 pixels, with the highest. Within the limit it SHALL prefer formats the phone decodes in hardware, then the largest. It SHALL take only formats the phone can decode, the smallest one when none is within the limit, and fail as not decodable when no video or no audio format decodes, and SHALL keep its choice until playback starts again. These limits apply only to a video that streams: a video that plays from its downloaded files plays them as they are, at the quality the download kept, on any network.
@@ -276,10 +284,14 @@ On a metered network the player SHALL stream a picture whose shorter side is at 
 - **THEN** the player plays the 720p file from the phone
 
 ### Requirement: A live stream plays live
-A live stream SHALL play from its live edge. Its controls SHALL show "Live" in place of the seek bar and the times, and the play and pause button SHALL still work.
+A live stream SHALL play from its live edge, even when it was opened at a moment. Its controls SHALL show "Live" in place of the seek bar and the times, and the play and pause button SHALL still work.
 
 #### Scenario: Opening a live stream
 - **WHEN** the user opens a live stream that is on air
+- **THEN** it plays from the live edge, and the controls say "Live"
+
+#### Scenario: A live stream opened at a moment
+- **WHEN** the user taps a moment at 18:24 of a video that is live on air when it opens
 - **THEN** it plays from the live edge, and the controls say "Live"
 
 ### Requirement: Expired links are fetched again
@@ -572,7 +584,7 @@ Tapping the mini player's title SHALL open the video screen for its video, which
 - **THEN** the video screen shows it paused at the same position
 
 ### Requirement: Opening the video that already plays goes on with it
-Opening, from the inbox, search results, a channel page or the Downloads screen, the video that the mini player plays SHALL open its video screen and go on with that playback, as tapping the mini player does. Opening another video SHALL replace it, and start the new one from its saved position, or from the start when none is saved.
+Opening, from the inbox, search results, a channel page or the Downloads screen, the video that the mini player plays SHALL open its video screen and go on with that playback, as tapping the mini player does. Opening it at a moment of Search subtitles SHALL go on with that playback too, which jumps to the moment and plays, even when it was paused, with no new request for its stream links, unless that playback failed, which then starts again at the moment. Opening another video SHALL replace it, and start the new one from its moment, or else from its saved position, or from the start when none is saved.
 
 #### Scenario: The same video from search
 - **WHEN** a video plays in the mini player and the user opens the same video from search results
@@ -593,6 +605,22 @@ Opening, from the inbox, search results, a channel page or the Downloads screen,
 #### Scenario: The same video from the Downloads screen
 - **WHEN** a video plays in the mini player and the user taps its row on the Downloads screen
 - **THEN** the video screen shows it playing on from where it was
+
+#### Scenario: The same video at a moment, playing
+- **WHEN** a streamed video plays in the mini player at 5:00 and the user taps its moment at 18:24 in Search subtitles
+- **THEN** the video screen shows it playing on from 18:24, and the app asks YouTube for no new stream links
+
+#### Scenario: The same video at a moment, paused
+- **WHEN** the mini player's video is paused at 5:00 and the user taps its moment at 18:24 in Search subtitles
+- **THEN** the video screen shows it playing from 18:24
+
+#### Scenario: The same video at a moment, after a failure
+- **WHEN** the mini player's video failed to play, and the user taps its moment at 18:24 in Search subtitles
+- **THEN** the video screen starts it again from 18:24, choosing between its files and the stream as any start does
+
+#### Scenario: Another video at a moment
+- **WHEN** a video plays in the mini player at 8:00 and the user taps a moment at 12:30 of another video in Search subtitles
+- **THEN** the first video's saved position is 8:00, and the other one starts playing from 12:30
 
 ### Requirement: The mini player fits any window
 The mini player's background SHALL reach the window's bottom edge, behind the navigation bar, and its text and buttons SHALL sit above the system bars and clear of the display cutout. In a wider window its content SHALL sit in one centered column of readable width. The screen above it SHALL end at its top edge, so nothing is hidden behind it.
@@ -1101,3 +1129,37 @@ When a request for a video's details and a request for its stream links follow e
 #### Scenario: A request after the minute
 - **WHEN** the layer runs the player's request for the links a minute or more after the screen's request fetched the video's page, and no request fetched the video's page since
 - **THEN** the player's request fetches the page itself
+
+### Requirement: Opening a video at a moment
+Opening a video at a moment of Search subtitles SHALL start it exactly at the moment's time, not before, whatever position is saved for it, and SHALL choose between its downloaded files and the stream as any start does. The moment SHALL apply only when the video screen first opens: a rotation, a theme change or a return after process death SHALL NOT go back to it.
+
+#### Scenario: A half-watched video at an earlier moment
+- **WHEN** a video's saved position is 40:00 and the user opens it at the moment 18:24
+- **THEN** it starts playing from 18:24
+
+#### Scenario: A moment at the very start
+- **WHEN** a video's saved position is 40:00 and the user opens it at the moment 0:00
+- **THEN** it starts playing from the start
+
+#### Scenario: A rotation after the moment
+- **WHEN** the user opened a video at 18:24, it played on to 20:00, and the phone turns
+- **THEN** the video plays on from 20:00
+
+#### Scenario: Trying again after a failure
+- **WHEN** the user opened a video at 18:24, it failed to start, and the user taps "Try again"
+- **THEN** it starts from 18:24
+
+### Requirement: A playback opened at a moment saves and marks as any other
+A playback opened at a moment SHALL save its position and mark the video watched as any playback does, as "Playback saves where the video was left" and "A video counts as watched near its end" say. Opening a video at a moment SHALL NOT itself change its saved position, mark it watched or unmark it.
+
+#### Scenario: A watched video opened at a moment
+- **WHEN** a video marked watched on Monday, with a saved position of 40:00, is opened on Wednesday at 18:24 and paused at 19:00
+- **THEN** it stays marked watched since Monday, and its saved position is 19:00
+
+#### Scenario: A moment past 90 percent
+- **WHEN** a 60-minute video marked watched on Monday, with a saved position of 10:00, is opened on Wednesday at a moment at 55:00 and paused at 56:00
+- **THEN** it stays marked watched since Monday, and its saved position is 56:00
+
+#### Scenario: Played on to the end
+- **WHEN** a video is opened at a moment and plays on to its end
+- **THEN** it is marked watched, keeping the first time it was marked, and opens from the start next time
