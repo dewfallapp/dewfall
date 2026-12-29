@@ -52,6 +52,7 @@ class PlayerDownloadTest {
             watchStates,
             FakeKeptVideos(),
             downloads,
+            FakeSubtitles(),
             connection,
             SavedStateHandle(),
         )

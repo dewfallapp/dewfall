@@ -93,8 +93,8 @@ abstract class SubtitleSearchDao {
     /**
      * The IDs of the videos whose subtitles are saved, watched or not, in no order, again after
      * every write to `video_subtitles`. It reads no other table, so playback, which writes
-     * `watch_state`, never runs it again. The video rows' searchable mark reads it. See
-     * docs/architecture.md#searching-subtitles.
+     * `watch_state`, never runs it again. The searchable mark of the video rows and the video
+     * screen reads it. See docs/architecture.md#searching-subtitles.
      */
     @Query("SELECT video_id FROM video_subtitles WHERE state = 'SAVED'")
     abstract fun savedVideoIds(): Flow<List<String>>

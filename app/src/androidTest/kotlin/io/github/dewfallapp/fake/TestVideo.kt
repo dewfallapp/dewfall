@@ -4,6 +4,7 @@ import io.github.dewfallapp.core.model.AudioFormat
 import io.github.dewfallapp.core.model.Channel
 import io.github.dewfallapp.core.model.ChannelId
 import io.github.dewfallapp.core.model.ChannelUploads
+import io.github.dewfallapp.core.model.PublishedTime
 import io.github.dewfallapp.core.model.StreamLinks
 import io.github.dewfallapp.core.model.VideoDetails
 import io.github.dewfallapp.core.model.VideoFormat
@@ -11,6 +12,7 @@ import io.github.dewfallapp.core.model.VideoId
 import io.github.dewfallapp.core.model.VideoKind
 import io.github.dewfallapp.core.model.VideoSummary
 import kotlin.time.Clock
+import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.seconds
 
@@ -91,6 +93,9 @@ object TestVideo {
                 kind = VideoKind.VIDEO,
             )
 
+    /** The video screen shows it as "Published 3 weeks ago". The search gives no time. */
+    private val published = PublishedTime(Clock.System.now() - 22.days, isApproximate = true)
+
     val details: VideoDetails
         get() =
             VideoDetails(
@@ -101,7 +106,7 @@ object TestVideo {
                 channelAvatars = emptyList(),
                 description = DESCRIPTION,
                 duration = length,
-                published = null,
+                published = published,
                 thumbnails = emptyList(),
                 isLive = false,
             )

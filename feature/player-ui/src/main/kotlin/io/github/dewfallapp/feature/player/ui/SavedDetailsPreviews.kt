@@ -17,7 +17,7 @@ import kotlin.time.Duration.Companion.days
  * A downloaded video offline: the saved page, with no channel picture and no description, and the
  * failure in the description's place.
  */
-private val savedPage =
+internal val savedPage =
     PlayerState(
         DetailsArea.Saved(
             number = 1,

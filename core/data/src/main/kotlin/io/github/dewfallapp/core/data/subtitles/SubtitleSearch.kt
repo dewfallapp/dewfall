@@ -21,9 +21,9 @@ interface SubtitleSearch {
 
     /**
      * The IDs of the videos whose subtitles are saved on the phone, watched or not, again whenever
-     * that set changes, and never the same set twice in a row. The video rows' searchable mark
-     * reads it. Main-safe. The Flow throws when the database fails. The IDs are user data: never
-     * log them. See ADR 0007.
+     * that set changes, and never the same set twice in a row. The searchable mark of the video
+     * rows and the video screen reads it. Main-safe. The Flow throws when the database fails. The
+     * IDs are user data: never log them. See ADR 0007.
      */
     fun savedVideoIds(): Flow<Set<VideoId>>
 

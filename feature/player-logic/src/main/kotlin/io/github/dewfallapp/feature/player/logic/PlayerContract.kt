@@ -107,7 +107,9 @@ sealed interface SavedKeep {
  * playback state. [download] is the video's download as its chip shows it, or null while the
  * database hasn't answered or can't be read; [shownDownload] says whether the chip shows.
  * [savedVideo] is the summary saved with the video's download, or null while the video has none or
- * the database hasn't answered or can't be read. It is user data, so never log it.
+ * the database hasn't answered or can't be read. It is user data, so never log it. [subtitlesSaved]
+ * is whether the phone keeps the video's saved subtitles, which the "CC" badge shows: false while
+ * the database hasn't answered or can't be read.
  */
 data class PlayerState(
     val details: DetailsArea = DetailsArea.Loading(number = 0),
@@ -116,6 +118,7 @@ data class PlayerState(
     val kept: SavedKeep = SavedKeep.Unknown,
     val download: DownloadChip? = null,
     val savedVideo: VideoSummary? = null,
+    val subtitlesSaved: Boolean = false,
 ) : MviState
 
 /** What happens on the video screen. */
@@ -136,11 +139,14 @@ sealed interface PlayerIntent : MviIntent {
     /** The user tapped the exit button, or made the back gesture, in fullscreen. */
     data object ExitFullscreen : PlayerIntent
 
+    /** What the database answered about the video, or that it couldn't be read. */
+    sealed interface DatabaseAnswer : PlayerIntent
+
     /** The database answered that the video is [watched], or not. */
-    data class WatchStateChanged(val watched: Boolean) : PlayerIntent
+    data class WatchStateChanged(val watched: Boolean) : DatabaseAnswer
 
     /** The database couldn't read the video's watch state. */
-    data object WatchStateUnreadable : PlayerIntent
+    data object WatchStateUnreadable : DatabaseAnswer
 
     /**
      * A tap on the watched chip or the Keep chip, which the ViewModel writes to the database. The
@@ -157,10 +163,10 @@ sealed interface PlayerIntent : MviIntent {
     data object MarkUnwatched : MarkTap
 
     /** The database answered that the video is [kept], or not. */
-    data class KeptChanged(val kept: Boolean) : PlayerIntent
+    data class KeptChanged(val kept: Boolean) : DatabaseAnswer
 
     /** The database couldn't read whether the video is kept. */
-    data object KeptUnreadable : PlayerIntent
+    data object KeptUnreadable : DatabaseAnswer
 
     /** The user tapped "Keep". The answer comes back as KeptChanged. */
     data object Keep : MarkTap
@@ -169,10 +175,10 @@ sealed interface PlayerIntent : MviIntent {
     data object ClearKeep : MarkTap
 
     /** The database answered that the video's download stands at [chip]. */
-    data class DownloadChanged(val chip: DownloadChip) : PlayerIntent
+    data class DownloadChanged(val chip: DownloadChip) : DatabaseAnswer
 
     /** The database couldn't read the video's download. */
-    data object DownloadUnreadable : PlayerIntent
+    data object DownloadUnreadable : DatabaseAnswer
 
     /**
      * The user tapped "Download", "Paused" or a failure to start or go on with the download. The
@@ -187,5 +193,11 @@ sealed interface PlayerIntent : MviIntent {
      * The database answered that the video's download keeps the summary [video], or null when the
      * video has no download or the database couldn't be read.
      */
-    data class SavedVideoChanged(val video: VideoSummary?) : PlayerIntent
+    data class SavedVideoChanged(val video: VideoSummary?) : DatabaseAnswer
+
+    /**
+     * The database answered whether the phone keeps the video's subtitles: [saved], or false when
+     * it couldn't be read.
+     */
+    data class SavedSubtitlesChanged(val saved: Boolean) : DatabaseAnswer
 }

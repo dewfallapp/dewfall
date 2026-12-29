@@ -3,6 +3,7 @@ package io.github.dewfallapp.feature.player.ui
 import androidx.media3.common.Player
 import io.github.dewfallapp.core.data.download.DownloadsRepository
 import io.github.dewfallapp.core.data.keep.KeptVideosRepository
+import io.github.dewfallapp.core.data.subtitles.SubtitleSearch
 import io.github.dewfallapp.core.data.video.VideoDetailsRepository
 import io.github.dewfallapp.core.data.watch.WatchStateRepository
 import io.github.dewfallapp.core.model.ChannelId
@@ -10,6 +11,7 @@ import io.github.dewfallapp.core.model.Download
 import io.github.dewfallapp.core.model.DownloadStatus
 import io.github.dewfallapp.core.model.PlaybackFailure
 import io.github.dewfallapp.core.model.SpaceWait
+import io.github.dewfallapp.core.model.SubtitleSearchResults
 import io.github.dewfallapp.core.model.VideoDetails
 import io.github.dewfallapp.core.model.VideoId
 import io.github.dewfallapp.core.model.VideoSummary
@@ -136,6 +138,24 @@ internal class FakeKeptVideos : KeptVideosRepository {
         check(!failWrites) { "The disk is full" }
         kept.value -= videoId
     }
+}
+
+/**
+ * The saved subtitles of the videos in [saved], for the "CC" badge. Null makes the read throw, at
+ * once or after an answer.
+ */
+internal class FakeSubtitles : SubtitleSearch {
+    val saved = MutableStateFlow<Set<VideoId>?>(emptySet())
+
+    override fun savedVideoIds(): Flow<Set<VideoId>> = saved.map {
+        checkNotNull(it) { "The database can't be read" }
+    }
+
+    override suspend fun search(query: String): SubtitleSearchResults =
+        error("The video screen doesn't search")
+
+    override fun coveredVideoIds(): Flow<Set<VideoId>> =
+        error("The video screen reads only which subtitles are saved")
 }
 
 /**
