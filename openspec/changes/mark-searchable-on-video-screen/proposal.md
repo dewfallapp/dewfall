@@ -45,3 +45,5 @@ Answered by the coordinating session under the maintainer's delegation of Decemb
 "mark-searchable-on-video-screen is approved at e3b05f47. A later behavior change needs a new approval. Condition: the spec says a screen reader's focus stays where it was when the badge appears or goes. The badge joins the publish line's merged item, so check that by hand with TalkBack focused on that line while the badge appears."
 
 Task 3.2 covers the condition.
+
+A second question, also answered by the coordinating session under the maintainer's delegation of December 1, 2026, on December 30, 2026, in a cross-session message: "do you accept narrowing one scenario you approved, "Appearing under a screen reader"?" It now promises the focus only while a publish line shows, because a badge that stands alone and goes away leaves nothing to focus. Options: "Accept (Recommended)" / "Keep the old text". Answer: ""Accept". The narrowed scenario is right: an item that is gone can't keep the focus, and nothing in the app changes. Keep the edge case in design.md's Risks, and quote this answer in the PR."
