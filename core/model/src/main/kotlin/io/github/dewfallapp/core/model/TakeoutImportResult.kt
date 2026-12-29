@@ -32,4 +32,7 @@ enum class TakeoutImportFailure {
 
     /** A .csv file over 8 MiB, or a .zip file over 256 MiB. */
     TOO_LARGE,
+
+    /** The phone couldn't save the file's channels, such as on a full disk. */
+    NOT_SAVED,
 }

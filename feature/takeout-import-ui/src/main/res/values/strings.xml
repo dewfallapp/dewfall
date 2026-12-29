@@ -41,5 +41,6 @@
     <string name="takeout_import_no_channels">This file holds no channels. Choose the .zip file from Google Takeout, or the subscriptions file inside it.</string>
     <string name="takeout_import_not_readable">Dewfall couldn\'t read this file. It may be damaged. Download it from Takeout again, or choose another file.</string>
     <string name="takeout_import_too_large">This file is too large. Export only your subscriptions from Takeout, then choose that file.</string>
+    <string name="takeout_import_not_saved">Dewfall couldn\'t save your channels, so none were added. Your phone\'s storage may be full. Choose the file to try again.</string>
     <string name="takeout_import_choose_another">Choose another file</string>
 </resources>

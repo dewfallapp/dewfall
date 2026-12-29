@@ -44,7 +44,7 @@ sealed interface LoadArea {
 
 /** Whether the user is subscribed to the channel, as the database says. */
 sealed interface Subscription {
-    /** The database hasn't answered yet for every ID of the page. */
+    /** The database hasn't answered yet for every ID of the page, or can't be read. */
     data object Unknown : Subscription
 
     data object NotSubscribed : Subscription
@@ -67,8 +67,8 @@ data class ChannelState(
     val answeredId: ChannelId? = null,
     val load: LoadArea = LoadArea.Loading(number = 1),
     /**
-     * What the database said for each of the page's IDs. A missing key means not read yet, and a
-     * null value means not subscribed under that ID.
+     * What the database said for each of the page's IDs. A missing key means not read yet, or that
+     * the database can't be read, and a null value means not subscribed under that ID.
      */
     val reads: Map<ChannelId, Channel?> = emptyMap(),
     /**
@@ -115,6 +115,12 @@ sealed interface ChannelIntent : MviIntent {
 
     /** The database said that the user is subscribed under [channelId] as [stored], or isn't. */
     data class SubscriptionRead(val channelId: ChannelId, val stored: Channel?) : ChannelIntent
+
+    /**
+     * The database can't be read, so nobody knows whether the user is subscribed under any of the
+     * page's IDs.
+     */
+    data object SubscriptionsUnreadable : ChannelIntent
 
     /** The user tapped "Subscribe". The ViewModel keeps the subscription. */
     data object Subscribe : ChannelIntent

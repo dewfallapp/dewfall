@@ -13,6 +13,7 @@ import io.github.dewfallapp.feature.youtubesearch.logic.YouTubeSearchIntent
 import io.github.dewfallapp.feature.youtubesearch.logic.YouTubeSearchReducer
 import io.github.dewfallapp.feature.youtubesearch.logic.YouTubeSearchState
 import javax.inject.Inject
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -29,7 +30,7 @@ import kotlinx.coroutines.launch
  * button follows the database whichever screen changed it. A read of them that throws shows no
  * buttons, and the next Search YouTube, with a ViewModel of its own, reads again. Subscribe keeps a
  * row's channel, and Unsubscribe removes the confirmed one. The repository finishes a write even
- * when the user leaves the screen right after the tap.
+ * when the user leaves the screen right after the tap, and one that throws changes no button.
  *
  * It reads which videos have saved subtitles for its whole life too, for the video rows' searchable
  * mark, and a read of them that throws shows no mark.
@@ -48,6 +49,14 @@ constructor(
         YouTubeSearchState(),
         YouTubeSearchReducer,
     ) {
+
+    /**
+     * Swallows a subscribe or an unsubscribe that throws, such as on a full disk: the row's button
+     * shows what the database holds, so there is nothing to undo, and it mustn't crash the app.
+     */
+    private val writeFailed = CoroutineExceptionHandler { _, _ ->
+        // Nothing to undo.
+    }
 
     /** The running search. Only the main thread touches it. */
     private var searchJob: Job? = null
@@ -104,12 +113,12 @@ constructor(
         val subscribed = current.subscribedIds ?: return
         if (row == null || channelId in subscribed) return
         val channel = Channel(id = row.id, name = row.name, avatars = row.avatars, description = "")
-        viewModelScope.launch { subscriptions.subscribe(channel) }
+        viewModelScope.launch(writeFailed) { subscriptions.subscribe(channel) }
     }
 
     /** Removes the subscription the user confirmed in the dialog. */
     private fun unsubscribe(channelId: ChannelId) {
-        viewModelScope.launch { subscriptions.unsubscribe(channelId) }
+        viewModelScope.launch(writeFailed) { subscriptions.unsubscribe(channelId) }
     }
 
     private fun stopSearch() {

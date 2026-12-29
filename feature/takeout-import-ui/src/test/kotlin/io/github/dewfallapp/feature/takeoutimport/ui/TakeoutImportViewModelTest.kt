@@ -17,6 +17,7 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertIs
 import kotlin.test.assertTrue
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -133,6 +134,29 @@ class TakeoutImportViewModelTest {
 
         assertEquals(listOf(FILE, OTHER_FILE), repository.imports.map { it.file })
         assertEquals(TakeoutImportState.Reading, viewModel.state.value)
+    }
+
+    @Test
+    fun `channels that can't be saved show why, and the file can be picked again`() = runTest {
+        val viewModel = TakeoutImportViewModel(repository)
+        viewModel.dispatch(FilePicked(FILE))
+        repository.imports
+            .single()
+            .result
+            .complete(TakeoutImportResult.Failed(TakeoutImportFailure.NOT_SAVED))
+        assertEquals(
+            TakeoutImportState.Failed(TakeoutImportFailure.NOT_SAVED),
+            viewModel.state.value,
+        )
+
+        viewModel.dispatch(FilePicked(FILE))
+        repository.imports
+            .last()
+            .result
+            .complete(TakeoutImportResult.Imported(listOf(BAKERY), added = 1, unreadableLines = 0))
+
+        assertEquals(listOf(FILE, FILE), repository.imports.map { it.file })
+        assertIs<TakeoutImportState.Imported>(viewModel.state.value)
     }
 
     @Test

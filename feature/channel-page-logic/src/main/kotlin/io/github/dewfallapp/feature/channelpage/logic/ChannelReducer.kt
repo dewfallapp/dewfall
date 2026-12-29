@@ -20,6 +20,10 @@ object ChannelReducer : Reducer<ChannelState, ChannelIntent, Nothing> {
                 is ChannelIntent.LoadFinished -> state.finished(intent)
                 ChannelIntent.TryAgain -> state.triedAgain()
                 is ChannelIntent.SubscriptionRead -> state.read(intent)
+                // The dialog asks about a subscription that can't be read any more.
+                ChannelIntent.SubscriptionsUnreadable -> {
+                    state.copy(reads = emptyMap(), confirmingUnsubscribe = false)
+                }
                 ChannelIntent.Subscribe -> state
                 ChannelIntent.UnsubscribeTapped -> state.askedToUnsubscribe()
                 ChannelIntent.UnsubscribeConfirmed,

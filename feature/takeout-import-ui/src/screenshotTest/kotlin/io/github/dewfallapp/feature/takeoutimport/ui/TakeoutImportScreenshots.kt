@@ -88,3 +88,13 @@ private fun NotReadableScreenshot() = NotReadablePreview()
 )
 @Composable
 private fun TooLargeScreenshot() = TooLargePreview()
+
+@PreviewTest
+@Preview(name = "Light")
+@Preview(
+    name = "Dark",
+    uiMode = Configuration.UI_MODE_NIGHT_YES or Configuration.UI_MODE_TYPE_NORMAL,
+)
+@Preview(name = "LargeFont", fontScale = 2f)
+@Composable
+private fun NotSavedScreenshot() = NotSavedPreview()

@@ -44,7 +44,8 @@ internal class ChannelArgs(val channelId: ChannelId)
  * It reads the database's answer for each of the page's IDs, the opened one and, after a redirect,
  * the one YouTube answered for. Subscribe keeps the channel the page shows, and Unsubscribe removes
  * the subscription under every ID the user is subscribed under. The repository finishes a write
- * even when the user leaves the page right after the tap.
+ * even when the user leaves the page right after the tap. A read that throws shows no card, and the
+ * next page, with a ViewModel of its own, reads again.
  *
  * While the user subscribes to the channel, it saves the uploads the page shows, so they reach the
  * inbox with no request of their own: through SubscribeWithUploads when Subscribe is tapped, and
@@ -74,9 +75,9 @@ constructor(
     ) {
 
     /**
-     * Swallows a save or a subscribe with uploads that throws, such as on a full disk: the card
-     * shows what the database holds, which didn't change, and a save runs on every load of a
-     * subscribed channel's page, so it mustn't crash the app.
+     * Swallows a save, a subscribe with uploads or an unsubscribe that throws, such as on a full
+     * disk: the card shows what the database holds, so there is nothing to undo, and a save runs on
+     * every load of a subscribed channel's page, so it mustn't crash the app.
      */
     private val writeFailed = CoroutineExceptionHandler { _, _ ->
         // Nothing to undo.
@@ -114,6 +115,7 @@ constructor(
                 saveIfSubscribed()
             }
             is ChannelIntent.SubscriptionRead -> saveIfSubscribed()
+            ChannelIntent.SubscriptionsUnreadable,
             is ChannelIntent.SavedSubtitlesRead,
             ChannelIntent.UnsubscribeTapped,
             ChannelIntent.UnsubscribeCancelled,
@@ -123,7 +125,8 @@ constructor(
 
     /**
      * Reads the subscription under each of the page's IDs, and reads again for the new set when a
-     * redirect adds an ID.
+     * redirect adds an ID. A read of any of them that throws ends them all, because the card covers
+     * every ID.
      */
     // flatMapLatest is still marked experimental.
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -132,7 +135,7 @@ constructor(
             state
                 .map { it.pageIds }
                 .distinctUntilChanged()
-                .flatMapLatest { ids ->
+                .flatMapLatest<_, ChannelIntent> { ids ->
                     merge(
                         *ids.map { id ->
                                 subscriptions.subscribedChannel(id).map { subscribed ->
@@ -142,6 +145,8 @@ constructor(
                             .toTypedArray(),
                     )
                 }
+                // A read that throws, as from a damaged database, must not crash the app.
+                .catch { emit(ChannelIntent.SubscriptionsUnreadable) }
                 .collect(::dispatch)
         }
     }
@@ -194,11 +199,11 @@ constructor(
 
     /**
      * Removes the subscription under every ID the user is subscribed under, each in its own
-     * coroutine, so leaving the page during one write doesn't stop the next one from starting.
+     * coroutine, so neither leaving the page during one write nor one that throws stops the next.
      */
     private fun unsubscribe() {
         for (id in state.value.subscribedIds) {
-            viewModelScope.launch { subscriptions.unsubscribe(id) }
+            viewModelScope.launch(writeFailed) { subscriptions.unsubscribe(id) }
         }
     }
 

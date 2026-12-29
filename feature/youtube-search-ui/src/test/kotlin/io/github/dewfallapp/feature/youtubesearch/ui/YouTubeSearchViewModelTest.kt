@@ -84,12 +84,14 @@ private fun foundChannels(vararg channels: Channel) =
  * Keeps subscriptions in memory, as the database would, and records every write. While [kept] is
  * null, its list emits nothing, like a database that hasn't answered yet. While [fails], a read
  * throws at its next answer, as a Room query does when it runs and the database can't be read.
+ * While [writesFail], a write throws and changes nothing, as on a full disk.
  */
 private class FakeSubscriptions : SubscriptionsRepository {
     val kept = MutableStateFlow<List<SubscribedChannel>?>(emptyList())
     val subscribed = mutableListOf<Channel>()
     val unsubscribed = mutableListOf<ChannelId>()
     var fails = false
+    var writesFail = false
 
     override fun subscribedChannels(): Flow<List<SubscribedChannel>> =
         kept.filterNotNull().onEach { check(!fails) { "The database can't be read" } }
@@ -106,6 +108,7 @@ private class FakeSubscriptions : SubscriptionsRepository {
 
     override suspend fun subscribe(channel: Channel) {
         subscribed += channel
+        check(!writesFail) { "The disk is full" }
         val list = kept.value.orEmpty()
         if (list.none { it.channel.id == channel.id }) {
             kept.value = list + SubscribedChannel(channel, Instant.parse("2027-03-15T10:30:00Z"))
@@ -117,6 +120,7 @@ private class FakeSubscriptions : SubscriptionsRepository {
 
     override suspend fun unsubscribe(channelId: ChannelId) {
         unsubscribed += channelId
+        check(!writesFail) { "The disk is full" }
         kept.value = kept.value.orEmpty().filterNot { it.channel.id == channelId }
     }
 
@@ -390,6 +394,36 @@ class YouTubeSearchViewModelTest {
             val next = YouTubeSearchViewModel(repository, subscriptions, subtitles)
 
             assertEquals(setOf(KETTLE.id), next.state.value.subscribedIds)
+        }
+
+    @Test
+    fun `a subscribe that throws keeps the button and the results`() = runTest {
+        val viewModel = showing(KETTLE)
+        val before = viewModel.state.value
+        subscriptions.writesFail = true
+
+        viewModel.dispatch(YouTubeSearchIntent.Subscribe(KETTLE.id))
+
+        assertEquals(listOf(KETTLE.id), subscriptions.subscribed.map { it.id })
+        assertEquals(before, viewModel.state.value)
+        assertEquals(emptySet(), before.subscribedIds)
+    }
+
+    @Test
+    fun `an unsubscribe that throws closes the dialog and keeps the button and the results`() =
+        runTest {
+            subscriptions.kept.value =
+                listOf(SubscribedChannel(KETTLE, Instant.parse("2027-03-14T10:30:00Z")))
+            val viewModel = showing(KETTLE)
+            val before = viewModel.state.value
+            subscriptions.writesFail = true
+
+            viewModel.dispatch(YouTubeSearchIntent.UnsubscribeTapped(KETTLE.id))
+            viewModel.dispatch(YouTubeSearchIntent.UnsubscribeConfirmed(KETTLE.id))
+
+            assertEquals(listOf(KETTLE.id), subscriptions.unsubscribed)
+            assertEquals(before, viewModel.state.value)
+            assertEquals(setOf(KETTLE.id), before.subscribedIds)
         }
 
     @Test

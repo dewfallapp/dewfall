@@ -5,8 +5,8 @@ import io.github.dewfallapp.core.model.YouTubeError
 import io.github.dewfallapp.feature.channelpage.logic.ChannelState
 import io.github.dewfallapp.feature.channelpage.logic.LoadArea
 
-// The channel page's loading, empty and failure previews, with ChannelPreviews.kt's made-up
-// channel and clock. The @PreviewTest wrappers in src/screenshotTest render them.
+// The channel page's loading, empty, unknown and failure previews, with ChannelPreviews.kt's
+// made-up channel and clock. The @PreviewTest wrappers in src/screenshotTest render them.
 
 @Composable
 internal fun LoadingPreview() {
@@ -16,6 +16,12 @@ internal fun LoadingPreview() {
 @Composable
 internal fun NoVideosPreview() {
     ChannelPreview(loaded(rows = emptyList()).copy(reads = mapOf(previewId to null)))
+}
+
+/** The page while the phone can't say whether the user is subscribed: the channel and no card. */
+@Composable
+internal fun SubscriptionUnknownPreview() {
+    ChannelPreview(loaded())
 }
 
 @Composable
