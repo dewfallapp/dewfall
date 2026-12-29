@@ -4,17 +4,24 @@ import androidx.navigation3.runtime.NavKey
 import io.github.dewfallapp.core.model.ChannelId
 import io.github.dewfallapp.core.model.VideoId
 import java.util.UUID
+import kotlin.time.Duration
 
 /**
  * Opens the video screen for [videoId], from the inbox, search results, a channel page or the mini
- * player, unless a video screen is already on top. A second tap that lands while the video screen
- * opens finds a PlayerKey on top, so it opens nothing. So the back stack holds at most one
- * PlayerKey, always on top, because opening a channel from a video screen removes that screen
- * first.
+ * player, unless a video screen is already on top. [startAt] is the moment to start at, from a
+ * moment of Search subtitles, or null. A second tap that lands while the video screen opens finds a
+ * PlayerKey on top, so it opens nothing. So the back stack holds at most one PlayerKey, always on
+ * top, because opening a channel from a video screen removes that screen first.
  */
-internal fun MutableList<NavKey>.openVideo(videoId: VideoId) {
+internal fun MutableList<NavKey>.openVideo(videoId: VideoId, startAt: Duration? = null) {
     if (lastOrNull() !is PlayerKey) {
-        add(PlayerKey(videoId, entryId = UUID.randomUUID().toString()))
+        add(
+            PlayerKey(
+                videoId,
+                entryId = UUID.randomUUID().toString(),
+                startAtMs = startAt?.inWholeMilliseconds,
+            ),
+        )
     }
 }
 

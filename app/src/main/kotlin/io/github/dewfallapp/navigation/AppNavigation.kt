@@ -6,6 +6,7 @@ import androidx.compose.runtime.setValue
 import androidx.navigation3.runtime.NavKey
 import io.github.dewfallapp.core.model.ChannelId
 import io.github.dewfallapp.core.model.VideoId
+import kotlin.time.Duration
 
 /** The navigation bar's destinations, in the bar's order. */
 internal enum class Destination {
@@ -90,7 +91,7 @@ internal class AppNavigation(
         }
     }
 
-    fun openVideo(videoId: VideoId) = current.openVideo(videoId)
+    fun openVideo(videoId: VideoId, startAt: Duration? = null) = current.openVideo(videoId, startAt)
 
     fun openChannel(from: NavKey, channelId: ChannelId) = current.openChannel(from, channelId)
 

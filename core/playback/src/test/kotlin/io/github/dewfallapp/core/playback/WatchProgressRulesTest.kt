@@ -87,6 +87,12 @@ class WatchProgressRulesTest {
     }
 
     @Test
+    fun `a live stream starts at its live edge even when a start names a position`() {
+        assertEquals(C.TIME_UNSET, startPositionFor(18 * MINUTE_MS, 40.minutes, live = true))
+        assertEquals(C.TIME_UNSET, startPositionFor(0, null, live = true))
+    }
+
+    @Test
     fun `a start with no position goes on from the saved one`() {
         assertEquals(40 * MINUTE_MS, startPositionFor(C.TIME_UNSET, 40.minutes, live = false))
     }

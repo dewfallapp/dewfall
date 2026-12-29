@@ -20,6 +20,12 @@ class FakeNetwork {
      */
     @Volatile var mediaHold: CountDownLatch? = null
 
+    /**
+     * While it is closed, the fake YouTube layer holds every call for the stream links until it
+     * opens, so a playback stays loading while a test acts on it. Null, the default, holds nothing.
+     */
+    @Volatile var linkHold: CountDownLatch? = null
+
     /** Turns both off, or both on. */
     fun setReachable(reachable: Boolean) {
         youTubeReachable = reachable

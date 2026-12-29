@@ -66,6 +66,8 @@
 
     <!-- What a screen reader says for a moment: its time in words, then its line. -->
     <string name="subtitle_search_moment">%1$s. %2$s</string>
+    <!-- The action a screen reader names for a moment, which opens its video at its time. -->
+    <string name="subtitle_search_play_from_here">Play from here</string>
     <!-- A moment's time in words: its hours, minutes and seconds, each left out when zero, such as "3 minutes 12 seconds". -->
     <plurals name="subtitle_search_spoken_hours">
         <item quantity="one">%d hour</item>

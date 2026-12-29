@@ -13,22 +13,25 @@ import io.github.dewfallapp.core.model.VideoId
 import io.github.dewfallapp.feature.subtitlesearch.logic.SubtitleSearchIntent
 import java.time.ZoneId
 import kotlin.time.Clock
+import kotlin.time.Duration
 
 /**
  * The Search subtitles screen, with its ViewModel, which opens from the "Choosing a search" sheet.
- * [onOpenVideo] runs when the user taps a card's video, [onSearchYouTube] when they tap "Search
- * YouTube instead", with the query, and [onBack] when they tap the back arrow. See
- * openspec/specs/transcript-search/spec.md.
+ * [onOpenVideo] runs when the user taps a card's video, [onOpenMoment] when they tap a moment, with
+ * its video and its start, [onSearchYouTube] when they tap "Search YouTube instead", with the
+ * query, and [onBack] when they tap the back arrow. See openspec/specs/transcript-search/spec.md.
  */
 @Composable
 fun SubtitleSearch(
     onOpenVideo: (VideoId) -> Unit,
+    onOpenMoment: (VideoId, Duration) -> Unit,
     onSearchYouTube: (String) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     SubtitleSearchRoute(
         onOpenVideo = onOpenVideo,
+        onOpenMoment = onOpenMoment,
         onSearchYouTube = onSearchYouTube,
         onBack = onBack,
         modifier = modifier,
@@ -46,6 +49,7 @@ fun SubtitleSearch(
 @Composable
 internal fun SubtitleSearchRoute(
     onOpenVideo: (VideoId) -> Unit,
+    onOpenMoment: (VideoId, Duration) -> Unit,
     onSearchYouTube: (String) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
@@ -67,6 +71,7 @@ internal fun SubtitleSearchRoute(
         zone = zone,
         onIntent = viewModel::dispatch,
         onOpenVideo = onOpenVideo,
+        onOpenMoment = onOpenMoment,
         onSearchYouTube = onSearchYouTube,
         onBack = onBack,
         modifier = modifier,

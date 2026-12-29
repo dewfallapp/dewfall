@@ -10,6 +10,7 @@ import kotlin.test.assertIs
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.seconds
 
 private val VIDEO = VideoId("aqz-KE-bpKQ")
 private val OTHER = VideoId("dQw4w9WgXcQ")
@@ -27,6 +28,32 @@ class BackStackTest {
 
         assertEquals(2, backStack.size)
         assertEquals(VIDEO, assertIs<PlayerKey>(backStack.last()).videoId)
+    }
+
+    @Test
+    fun `opening a video at a moment puts the moment in its key`() {
+        backStack.openVideo(VIDEO, startAt = 15.seconds)
+
+        val key = assertIs<PlayerKey>(backStack.last())
+        assertEquals(VIDEO, key.videoId)
+        assertEquals(15_000L, key.startAtMs)
+    }
+
+    @Test
+    fun `opening a video without a moment leaves its key's start empty`() {
+        backStack.openVideo(VIDEO)
+
+        assertNull(assertIs<PlayerKey>(backStack.last()).startAtMs)
+    }
+
+    @Test
+    fun `a second tap on a moment while the video screen opens adds nothing`() {
+        backStack.openVideo(VIDEO, startAt = 15.seconds)
+        backStack.openVideo(VIDEO, startAt = 40.seconds)
+        backStack.openVideo(OTHER)
+
+        assertEquals(2, backStack.size)
+        assertEquals(15_000L, assertIs<PlayerKey>(backStack.last()).startAtMs)
     }
 
     @Test

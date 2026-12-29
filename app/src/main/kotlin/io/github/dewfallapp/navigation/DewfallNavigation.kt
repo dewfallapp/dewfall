@@ -63,6 +63,7 @@ import io.github.dewfallapp.feature.settings.ui.Settings
 import io.github.dewfallapp.feature.subtitlesearch.ui.SubtitleSearch
 import io.github.dewfallapp.feature.takeoutimport.ui.TakeoutImport
 import io.github.dewfallapp.feature.youtubesearch.ui.YouTubeSearch
+import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * The metadata key that marks an entry that fills the window, the video screen's, which keeps no
@@ -418,6 +419,7 @@ private fun EntryProviderScope<NavKey>.screens(
             videoId = key.videoId,
             onMinimize = { navigation.close(key) },
             onOpenChannel = { channelId -> navigation.openChannel(key, channelId) },
+            startAt = key.startAtMs?.milliseconds,
         )
     }
     entry<ChannelKey>(
@@ -448,6 +450,7 @@ private fun EntryProviderScope<NavKey>.searchScreens(navigation: AppNavigation) 
     entry<SubtitleSearchKey>(clazzContentKey = { key -> key.entryId }) { key ->
         SubtitleSearch(
             onOpenVideo = { videoId -> navigation.openVideo(videoId) },
+            onOpenMoment = { videoId, start -> navigation.openVideo(videoId, start) },
             onSearchYouTube = { text -> navigation.openSearch(key, text) },
             onBack = { navigation.close(key) },
         )
