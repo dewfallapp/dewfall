@@ -38,8 +38,8 @@ Once the details show, YouTube's or the ones saved with the video's download, th
 - **THEN** it reads "Searchable subtitles" and "Published 7 hours ago" as one item, which isn't a button
 
 #### Scenario: Appearing under a screen reader
-- **WHEN** a screen reader is on, and the "CC" appears or goes away by itself
-- **THEN** the screen reader says nothing about it, and its focus stays where it was
+- **WHEN** a screen reader is on, a publish line shows, and the "CC" appears or goes away by itself
+- **THEN** the screen reader says nothing about it, and its focus stays where it was, also when it is on that line
 
 #### Scenario: Subtitles that can't be read
 - **WHEN** the database fails when the screen reads which subtitles are saved
