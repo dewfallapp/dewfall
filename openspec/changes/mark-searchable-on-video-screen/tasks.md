@@ -17,7 +17,7 @@ One pull request, which closes #376 and archives this change as its last commit.
 ## 3. Checks
 
 - [ ] 3.1 The pull request workflow's checks pass locally, and `./gradlew :app:assembleDebugAndroidTest` compiles.
-- [ ] 3.2 Hand checks on emulator-5556, recorded in the pull request: the badge appearing after "Mark as watched", light and dark, the largest font, TalkBack's one item and its silence when the badge appears, fullscreen, and the mini player.
+- [ ] 3.2 Hand checks on emulator-5556, recorded in the pull request: the badge appearing after "Mark as watched", light and dark, the largest font, TalkBack's one item, and its silence and its focus on that item when the badge appears and goes, fullscreen, and the mini player.
 
 ## Workflow follow-up
 

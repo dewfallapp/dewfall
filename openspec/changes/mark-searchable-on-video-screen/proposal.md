@@ -32,3 +32,16 @@ None.
 - `:feature:player-ui`: the ViewModel follows the saved subtitles, and the screen shows `:core:ui`'s SubtitlesBadge, with previews and screenshot tests.
 - docs/architecture.md and docs/testing.md.
 - No new dependency, request, query, string, log line, saved state, stored data or permission.
+
+## The maintainer's answers
+
+Answered by the coordinating session under the maintainer's delegation of December 1, 2026, on December 30, 2026, in a cross-session message, about this change at e3b05f47. The pull request quotes the question whole; its choices are quoted here.
+
+1. Where the badge sits. Options: "Accept (Recommended)" / "Keep the badge at the side and wrap the line beside it" / "No badge without a publish line". Answer: "Accept".
+2. TalkBack. Options: "Accept, silent (Recommended)" / "Announce it when it appears". Answer: "Accept, silent".
+3. Taps. Options: "Nothing (Recommended)" / "Open Search subtitles". Answer: "Nothing".
+4. Other players. Options: "Leave it out (Recommended)" / "Show it in fullscreen too". Answer: "Leave it out".
+
+"mark-searchable-on-video-screen is approved at e3b05f47. A later behavior change needs a new approval. Condition: the spec says a screen reader's focus stays where it was when the badge appears or goes. The badge joins the publish line's merged item, so check that by hand with TalkBack focused on that line while the badge appears."
+
+Task 3.2 covers the condition.
