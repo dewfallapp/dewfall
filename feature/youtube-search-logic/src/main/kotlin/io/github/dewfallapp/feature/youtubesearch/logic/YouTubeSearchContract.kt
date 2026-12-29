@@ -83,7 +83,10 @@ sealed interface ResultsArea {
 data class YouTubeSearchState(
     val lastRequestNumber: Long = 0,
     val results: ResultsArea = ResultsArea.Idle,
-    /** The IDs of the subscribed channels, as the database said, or null until it answers. */
+    /**
+     * The IDs of the subscribed channels, as the database said, or null until it answers and once
+     * it can't be read. While it is null, the channel rows show no button.
+     */
     val subscribedIds: Set<ChannelId>? = null,
     /** The channel whose Unsubscribe dialog is open, or null while none is. */
     val confirmingUnsubscribe: ChannelId? = null,
@@ -110,6 +113,9 @@ sealed interface YouTubeSearchIntent : MviIntent {
 
     /** The database said that the user subscribes to the channels with [ids]. */
     data class SubscriptionsRead(val ids: Set<ChannelId>) : YouTubeSearchIntent
+
+    /** The database's subscriptions can't be read, so nobody knows which channels they hold. */
+    data object SubscriptionsUnreadable : YouTubeSearchIntent
 
     /** The user tapped "Subscribe" in a channel row. The ViewModel keeps the subscription. */
     data class Subscribe(val channelId: ChannelId) : YouTubeSearchIntent

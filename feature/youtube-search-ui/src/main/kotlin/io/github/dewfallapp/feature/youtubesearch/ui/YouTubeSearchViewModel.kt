@@ -26,9 +26,10 @@ import kotlinx.coroutines.launch
  * one.
  *
  * It also reads which channels the user subscribes to, for its whole life, so each channel row's
- * button follows the database whichever screen changed it. Subscribe keeps a row's channel, and
- * Unsubscribe removes the confirmed one. The repository finishes a write even when the user leaves
- * the screen right after the tap.
+ * button follows the database whichever screen changed it. A read of them that throws shows no
+ * buttons, and the next Search YouTube, with a ViewModel of its own, reads again. Subscribe keeps a
+ * row's channel, and Unsubscribe removes the confirmed one. The repository finishes a write even
+ * when the user leaves the screen right after the tap.
  *
  * It reads which videos have saved subtitles for its whole life too, for the video rows' searchable
  * mark, and a read of them that throws shows no mark.
@@ -60,7 +61,10 @@ constructor(
                 .subscribedChannels()
                 .map { channels -> channels.mapTo(mutableSetOf()) { it.channel.id } }
                 .distinctUntilChanged()
-                .collect { ids -> dispatch(YouTubeSearchIntent.SubscriptionsRead(ids)) }
+                .map<_, YouTubeSearchIntent>(YouTubeSearchIntent::SubscriptionsRead)
+                // A read that throws, as from a damaged database, must not crash the app.
+                .catch { emit(YouTubeSearchIntent.SubscriptionsUnreadable) }
+                .collect(::dispatch)
         }
         viewModelScope.launch {
             subtitles
@@ -80,6 +84,7 @@ constructor(
             is YouTubeSearchIntent.UnsubscribeConfirmed -> unsubscribe(intent.channelId)
             is YouTubeSearchIntent.SearchFinished,
             is YouTubeSearchIntent.SubscriptionsRead,
+            YouTubeSearchIntent.SubscriptionsUnreadable,
             is YouTubeSearchIntent.SavedSubtitlesRead,
             is YouTubeSearchIntent.UnsubscribeTapped,
             YouTubeSearchIntent.UnsubscribeCancelled -> Unit

@@ -32,6 +32,10 @@ object YouTubeSearchReducer : Reducer<YouTubeSearchState, YouTubeSearchIntent, N
                 YouTubeSearchIntent.TryAgain -> state.triedAgain()
                 is YouTubeSearchIntent.SearchFinished -> state.finished(intent)
                 is YouTubeSearchIntent.SubscriptionsRead -> state.copy(subscribedIds = intent.ids)
+                // The dialog asks about a subscription that can't be read any more.
+                YouTubeSearchIntent.SubscriptionsUnreadable -> {
+                    state.copy(subscribedIds = null, confirmingUnsubscribe = null)
+                }
                 is YouTubeSearchIntent.Subscribe -> state
                 is YouTubeSearchIntent.UnsubscribeTapped -> {
                     state.askedToUnsubscribe(intent.channelId)

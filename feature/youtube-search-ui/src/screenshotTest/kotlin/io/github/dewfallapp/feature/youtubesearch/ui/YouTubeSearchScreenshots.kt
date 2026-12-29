@@ -33,6 +33,12 @@ private fun ResultsDynamicScreenshot() = ResultsDynamicPreview()
 @Composable
 private fun OnlyChannelsScreenshot() = OnlyChannelsPreview()
 
+@PreviewTest
+@Preview(name = "Light")
+@Preview(name = "LargeFont", fontScale = 2f)
+@Composable
+private fun SubscriptionsUnknownScreenshot() = SubscriptionsUnknownPreview()
+
 // Only the dark image, as for the channel page's dialog: Material 3 draws a dialog in a window of
 // its own, whose light image came out slightly different on the CI runners. See
 // docs/testing.md#screenshot-tests.

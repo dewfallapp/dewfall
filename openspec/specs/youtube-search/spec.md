@@ -268,7 +268,7 @@ A successful search SHALL list the channels that YouTube returned under a "Chann
 - **THEN** its row shows the emblem, the name and the button
 
 ### Requirement: A channel row says whether the user is subscribed
-Each channel row SHALL end with a button that says whether the user is subscribed: a tonal "Subscribe" with an add glyph, or an outlined "Subscribed" with a check glyph, so the word and glyph carry the state, never color alone. A screen reader SHALL hear "Subscribe to" or "Subscribed to" and the channel's name. The button SHALL show once the app has read the subscriptions, and follow them, whichever screen changed them.
+Each channel row SHALL end with a button that says whether the user is subscribed: a tonal "Subscribe" with an add glyph, or an outlined "Subscribed" with a check glyph, so the word and glyph carry the state, never color alone. A screen reader SHALL hear "Subscribe to" or "Subscribed to" and the channel's name. The button SHALL show once the app has read the subscriptions, and follow them, whichever screen changed them. When the app can't read the subscriptions, also after it read them before, the channel rows SHALL show no button, an open Unsubscribe dialog SHALL close, the rest of the screen SHALL work as before, and the app SHALL NOT crash. The next time the user opens Search YouTube, the app SHALL read the subscriptions again.
 
 #### Scenario: A channel the user follows
 - **WHEN** the results hold a channel the user subscribed to
@@ -285,6 +285,18 @@ Each channel row SHALL end with a button that says whether the user is subscribe
 #### Scenario: Subscribed on the channel page
 - **WHEN** the user opens a channel from the results, subscribes on its page, and goes back
 - **THEN** that channel's row shows "Subscribed"
+
+#### Scenario: The subscriptions can't be read
+- **WHEN** the app can't read the subscriptions, and the user searches for "sourdough" and channels and videos match
+- **THEN** the results show, the channel rows show no button, and tapping a channel row or a video row opens it
+
+#### Scenario: The subscriptions can't be read any more
+- **WHEN** the Unsubscribe dialog is open over the results, and reading the subscriptions fails
+- **THEN** the dialog closes, nothing is unsubscribed, the channel rows show no button, and the results stay
+
+#### Scenario: Opening Search YouTube again
+- **WHEN** the subscriptions couldn't be read, the user leaves Search YouTube and opens it again, and the read works
+- **THEN** the channel rows of the next results show their buttons
 
 ### Requirement: Subscribing from a channel row takes effect at once
 Tapping "Subscribe" in a channel row SHALL subscribe the user to that channel at once, with no question, keeping its ID, name and avatar links on the phone, and no description, because the excerpt isn't the whole description. The button SHALL then say "Subscribed", and a screen reader SHALL hear "Subscribed to" and the channel's name, once. Subscribing SHALL send nothing to YouTube, and SHALL save none of the channel's videos.
