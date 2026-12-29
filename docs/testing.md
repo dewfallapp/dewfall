@@ -792,11 +792,11 @@ OpenMomentTest is #73's test. Before each test it saves subtitles for TestVideo 
 - **Streamed.** With 25 seconds saved, the video starts at 14.9 seconds or later and before 25. Paused past 18 seconds, the stored position becomes the paused one, under 25 seconds, and the watched mark keeps its time.
 - **One button.** The moment's node holds its time in words and its line as its one content description, has the Button role, and names its click action "Play from here", which is what TalkBack reads. Performing that action opens the video at the moment.
 - **Downloaded.** After a real download of TestVideo, the moment starts at 14.9 seconds or later and before 25, and StreamLinkCalls counts no call after the download's own.
-- **Paused in the mini player.** The video plays from Search YouTube, pauses past 4 seconds, which must store 1 second or more, and is minimized. After the tap, within 10 seconds, the same playback ID plays past 14.9 seconds, StreamLinkCalls counts no new call, and no stored position is exactly 15000 ms, which only a seek while paused would save.
-- **Still loading in the mini player.** FakeNetwork's `linkHold` holds the links while the video opens, is minimized and paused. The test taps the moment, then opens the hold. The same playback ID plays past 14.9 seconds, StreamLinkCalls counts 1, and no stored position is exactly 15000 ms.
+- **Paused in the mini player.** The video plays from Search YouTube, pauses past 4 seconds, which must store 1 second or more, and is minimized. After the tap, within 10 seconds, the same playback ID plays past 14.9 seconds after a seek to 15000 ms and nowhere else, StreamLinkCalls counts no new call, and no stored position is exactly 15000 ms, which only a seek while paused would save.
+- **Still loading in the mini player.** FakeNetwork's `linkHold` holds the links while the video opens, is minimized and paused. The test taps the moment, then opens the hold. The same playback ID plays past 14.9 seconds after a seek to 15000 ms and nowhere else, StreamLinkCalls counts 1, and no stored position is exactly 15000 ms.
 - **Offline.** With YouTube off, the tap shows "can't be reached" once, with one "Try again". With YouTube on again, "Try again" reaches its first ready state at 14.9 seconds or later.
 
-A live stream at a moment has no emulator test, because the fake layer has no live video. The start action's and `momentSeek`'s tests in `:feature:player-logic` and WatchProgressRulesTest in `:core:playback` cover it.
+A live stream at a moment has no emulator test, because the fake layer has no live video. The start action's and `momentSeek`'s tests in `:feature:player-logic`, ScreenPlaybackTest in `:feature:player-ui` and WatchProgressRulesTest in `:core:playback` cover it.
 
 ### The fakes
 

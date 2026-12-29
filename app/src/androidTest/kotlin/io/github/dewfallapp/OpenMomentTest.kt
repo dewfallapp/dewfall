@@ -262,9 +262,11 @@ class OpenMomentTest {
         minimizeToInbox()
         openSubtitleSearchAndFind()
         recordStoredPositions()
+        val seeks = recordSeeks()
         tapMoment()
 
         compose.waitUntil(SEEK_TIMEOUT_MS) { playsPast(AT_MOMENT_MS) }
+        assertEquals(setOf(MOMENT_MS), compose.runOnUiThread { seeks.toSet() })
         assertEquals(playbackId, currentPlaybackId(), "A new playback replaced the paused one")
         assertEquals(links, linkCalls.countFor(TestVideo.id), "The tap asked for new links")
         assertFalse(MOMENT_MS in storedPositions, "A seek saved the moment while paused")
@@ -283,11 +285,14 @@ class OpenMomentTest {
 
         openSubtitleSearchAndFind()
         recordStoredPositions()
+        val seeks = recordSeeks()
         tapMoment()
         hold.countDown()
 
         // The links load only now, so this wait includes the playback's first load.
         compose.waitUntil(PLAYBACK_TIMEOUT_MS) { playsPast(AT_MOMENT_MS) }
+        // That wait is long enough to play on to the moment, so only the seek shows the jump.
+        assertEquals(setOf(MOMENT_MS), compose.runOnUiThread { seeks.toSet() })
         assertEquals(playbackId, currentPlaybackId(), "A new playback replaced the loading one")
         assertEquals(1, linkCalls.countFor(TestVideo.id), "The tap started a new playback")
         assertFalse(MOMENT_MS in storedPositions, "A seek saved the moment while paused")
@@ -435,6 +440,33 @@ class OpenMomentTest {
             )
         }
         return { firstReadyMs }
+    }
+
+    /**
+     * Records where each seek of the player goes from now on, so playing on to the moment can't
+     * pass for a jump there. The controller reports one seekTo twice, so ScreenPlaybackTest, not
+     * this list, checks that there is one. Call it while the player is connected, and read the list
+     * on the main thread.
+     */
+    private fun recordSeeks(): List<Long> {
+        val seeks = mutableListOf<Long>()
+        compose.runOnUiThread {
+            assertNotNull(playback.player.value, "The player is gone")
+                .addListener(
+                    object : Player.Listener {
+                        override fun onPositionDiscontinuity(
+                            oldPosition: Player.PositionInfo,
+                            newPosition: Player.PositionInfo,
+                            reason: Int,
+                        ) {
+                            if (reason == Player.DISCONTINUITY_REASON_SEEK) {
+                                seeks += newPosition.positionMs
+                            }
+                        }
+                    },
+                )
+        }
+        return seeks
     }
 
     /** Checks that [startedAt] is the moment: not the start, and not the saved position. */
