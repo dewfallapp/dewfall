@@ -4,11 +4,11 @@ Two pull requests: `feat/74-lines-around-a-moment` (group 1, nothing users see) 
 
 ## 1. Data: the lines around a match, and the connection
 
-- [ ] 1.1 `:core:model`: the lines around a match, with the video's title, channel and watched time; toString documented as user data.
-- [ ] 1.2 `:core:database`: the Flow query of design.md's decision 5. DAO tests: middle, first, second and last line, a video with one line, lines that start together, another video's line ID, an unwatched video, a delete and a re-save while collecting, and a query plan that uses the index. Verify on Android 10 and Android 17 with `ANDROID_SERIAL=emulator-5556 ./gradlew :core:database:connectedDebugAndroidTest`.
-- [ ] 1.3 `:core:data`: the repository over it, 3 lines on each side, null when the match is gone, no repeats. Verify with unit tests (`./gradlew :core:data:testDebugUnitTest`).
-- [ ] 1.4 `:core:data`: PhoneConnection, its pure mapping and its Hilt binding, with ACCESS_NETWORK_STATE in the module's manifest. Unit tests cover the mapping for every combination of internet, validated and blocked, and the callback's order of events. Verify that the merged release manifest's permissions are unchanged.
-- [ ] 1.5 docs/architecture.md: both parts. Verify each name exists in the code.
+- [x] 1.1 `:core:model`: the lines around a match, with the video's title, channel and watched time; toString documented as user data.
+- [x] 1.2 `:core:database`: the Flow query of design.md's decision 5. DAO tests: middle, first, second and last line, a video with one line, lines that start together, another video's line ID, an unwatched video, a delete and a re-save while collecting, and a query plan that uses the index. Verify on Android 10 and Android 17 with `ANDROID_SERIAL=emulator-5556 ./gradlew :core:database:connectedDebugAndroidTest`.
+- [x] 1.3 `:core:data`: the repository over it, 3 lines on each side, null when the match is gone, no repeats. Verify with unit tests (`./gradlew :core:data:testDebugUnitTest`).
+- [x] 1.4 `:core:data`: PhoneConnection, its pure mapping and its Hilt binding, with ACCESS_NETWORK_STATE in the module's manifest. Unit tests cover the mapping for every combination of internet, validated and blocked, and the callback's order of events. Verify that the merged release manifest's permissions are unchanged.
+- [x] 1.5 docs/architecture.md: both parts. Verify each name exists in the code.
 
 ## 2. The tap
 
