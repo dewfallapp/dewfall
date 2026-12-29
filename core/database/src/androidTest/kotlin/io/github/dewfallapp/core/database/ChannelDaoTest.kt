@@ -1,10 +1,12 @@
 package io.github.dewfallapp.core.database
 
+import androidx.room3.useWriterConnection
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.dewfallapp.core.model.VideoKind
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFails
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlinx.coroutines.flow.first
@@ -119,6 +121,28 @@ class ChannelDaoTest {
 
         assertEquals(1200, ids.count { it != -1L })
         assertEquals(1200, channels.subscribedChannels().first().size)
+    }
+
+    @Test
+    fun subscribingToManyThatFailsPartWayKeepsNone() = runTest {
+        channels.subscribe(channel(id = CHANNEL_B, subscribedAt = MONDAY))
+        val refused = "UCrefused" + "0".repeat(15)
+        // A trigger refuses the second row, after the first was written in the same transaction.
+        database.useWriterConnection { connection ->
+            connection.usePrepared(
+                "CREATE TRIGGER refuse_channel BEFORE INSERT ON channels " +
+                    "WHEN NEW.id = '$refused' BEGIN SELECT RAISE(ABORT, 'test'); END",
+            ) {
+                it.step()
+            }
+        }
+
+        assertFails { channels.subscribeAll(listOf(channel(), channel(id = refused))) }
+
+        assertEquals(
+            listOf(channel(id = CHANNEL_B, subscribedAt = MONDAY)),
+            channels.subscribedChannels().first(),
+        )
     }
 
     @Test

@@ -12,6 +12,7 @@ import java.io.FilterInputStream
 import java.io.IOException
 import java.io.InputStream
 import javax.inject.Inject
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
@@ -43,7 +44,10 @@ constructor(
 
     private suspend fun subscribe(reading: TakeoutFile.Subscriptions): TakeoutImportResult {
         val channels = reading.channels.map { Channel(it.id, it.name, emptyList(), "") }
-        val added = subscriptions.subscribeAll(channels)
+        val added =
+            // The failed save was logged as a warning already.
+            addedOrNull(channels)
+                ?: return TakeoutImportResult.Failed(TakeoutImportFailure.NOT_SAVED)
         log.info(
             "Import subscribed",
             LogField.count("channels", channels.size),
@@ -52,6 +56,22 @@ constructor(
         )
         return TakeoutImportResult.Imported(channels, added, reading.unreadableLines)
     }
+
+    /**
+     * How many of [channels] are new, or null when the phone couldn't save them. A database error,
+     * such as a full disk, must not escape, so this catches anything but cancellation. The write is
+     * one transaction, so it then left none of the channels.
+     */
+    @Suppress("TooGenericExceptionCaught")
+    private suspend fun addedOrNull(channels: List<Channel>): Int? =
+        try {
+            subscriptions.subscribeAll(channels)
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            log.warn("Import couldn't save the channels", error = error)
+            null
+        }
 
     private fun failed(reason: TakeoutImportFailure): TakeoutImportResult {
         log.info("Import subscribed to nothing", LogField.state("reason", reason))

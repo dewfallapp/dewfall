@@ -121,8 +121,11 @@ private fun ColumnScope.Instructions(state: TakeoutImportState, onChooseFile: ()
         if (state == TakeoutImportState.Reading) {
             ReadingRow()
         } else {
+            // When the channels couldn't be saved, the file was fine, so it can be picked again.
+            val fileFailed =
+                state is TakeoutImportState.Failed && state.reason != TakeoutImportFailure.NOT_SAVED
             val label =
-                if (state is TakeoutImportState.Failed) {
+                if (fileFailed) {
                     R.string.takeout_import_choose_another
                 } else {
                     R.string.takeout_import_choose
@@ -198,6 +201,7 @@ private fun FailureBanner(reason: TakeoutImportFailure) {
             TakeoutImportFailure.NO_CHANNELS -> R.string.takeout_import_no_channels
             TakeoutImportFailure.NOT_READABLE -> R.string.takeout_import_not_readable
             TakeoutImportFailure.TOO_LARGE -> R.string.takeout_import_too_large
+            TakeoutImportFailure.NOT_SAVED -> R.string.takeout_import_not_saved
         }
     Banner(
         message = stringResource(message),

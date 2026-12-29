@@ -22,9 +22,13 @@ import java.util.zip.ZipOutputStream
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertIs
 import kotlin.test.assertTrue
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
@@ -45,13 +49,19 @@ private val CSV =
     """
         .trimIndent()
 
-/** Records subscribeAll's channels, and says which IDs were subscribed already. */
-private class FakeSubscriptions(private val existing: Set<String> = emptySet()) :
-    SubscriptionsRepository {
+/**
+ * Records subscribeAll's channels, and says which IDs were subscribed already. It runs
+ * [onSubscribe] first, so a test can make the write wait or throw.
+ */
+private class FakeSubscriptions(
+    private val existing: Set<String> = emptySet(),
+    private val onSubscribe: suspend () -> Unit = {},
+) : SubscriptionsRepository {
     val batches = mutableListOf<List<Channel>>()
 
     override suspend fun subscribeAll(channels: List<Channel>): Int {
         batches += channels
+        onSubscribe()
         return channels.count { it.id.value !in existing }
     }
 
@@ -153,6 +163,45 @@ class ReaderTakeoutImportRepositoryTest {
         assertEquals(TakeoutImportResult.Failed(TakeoutImportFailure.NO_CHANNELS), result)
         assertEquals(emptyList(), subscriptions.batches)
         assertTrue(opener.streams.single().closed)
+    }
+
+    @Test
+    fun `channels that can't be saved fail the import, and the log names none of them`() = runTest {
+        val subscriptions = FakeSubscriptions {
+            throw IllegalStateException("$ID_1 Made-up Bakery can't be saved from $FILE")
+        }
+        val opener = FakeOpener { ByteArrayInputStream(CSV.toByteArray()) }
+
+        val result =
+            repository(opener, subscriptions, StandardTestDispatcher(testScheduler))
+                .importFrom(FILE)
+
+        assertEquals(TakeoutImportResult.Failed(TakeoutImportFailure.NOT_SAVED), result)
+        assertEquals(2, subscriptions.batches.single().size)
+        val line = log.lines.single()
+        assertTrue("Import couldn't save the channels" in line, line)
+        for (private in listOf(ID_1, "Made-up Bakery", "made-up-takeout")) {
+            assertFalse(private in line, line)
+        }
+    }
+
+    @Test
+    fun `an import cancelled while its channels are saved ends as cancelled`() = runTest {
+        val saving = CompletableDeferred<Unit>()
+        val subscriptions = FakeSubscriptions {
+            saving.complete(Unit)
+            awaitCancellation()
+        }
+        val opener = FakeOpener { ByteArrayInputStream(CSV.toByteArray()) }
+        val repository = repository(opener, subscriptions, StandardTestDispatcher(testScheduler))
+        var result: Result<TakeoutImportResult>? = null
+
+        val import = launch { result = runCatching { repository.importFrom(FILE) } }
+        saving.await()
+        import.cancelAndJoin()
+
+        assertIs<CancellationException>(result?.exceptionOrNull())
+        assertEquals(emptyList(), log.lines)
     }
 
     @Test

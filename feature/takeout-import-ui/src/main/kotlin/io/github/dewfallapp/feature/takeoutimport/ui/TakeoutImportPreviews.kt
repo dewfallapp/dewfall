@@ -95,3 +95,8 @@ internal fun NotReadablePreview() {
 internal fun TooLargePreview() {
     Preview(TakeoutImportState.Failed(TakeoutImportFailure.TOO_LARGE))
 }
+
+@Composable
+internal fun NotSavedPreview() {
+    Preview(TakeoutImportState.Failed(TakeoutImportFailure.NOT_SAVED))
+}
