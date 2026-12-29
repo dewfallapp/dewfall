@@ -75,6 +75,12 @@ The two full screen frames have different titles, so the row uses the part they 
 
 "Saved subtitles, offline" opens when the phone is offline and the video isn't on it. It shows the subtitles around the matching moment.
 
+The app adds three things to this frame, which the coordinating session approved on December 30, 2026, under the maintainer's delegation of December 1, 2026:
+
+- **"Play from 12:30".** While the phone has a network, also one that Android hasn't confirmed internet access on, "Offline" goes away and the card says "This video isn't on your phone, so here is what was said around 12:30." with a "Play from 12:30" button. The frame has no button.
+- **Three lines on each side.** The frame draws two on each side of the match. Real lines are closer together than the frame's.
+- **Two messages.** One for subtitles that were deleted, and one for subtitles that can't be read.
+
 | Screen | Light frame | Dark frame | Light screenshot | Dark screenshot |
 |---|---|---|---|---|
 | Search subtitles, before typing | [SubSearch-light.dc.html](claude-design/design/SubSearch-light.dc.html) | [SubSearch-dark.dc.html](claude-design/design/SubSearch-dark.dc.html) | [SubSearch-light.png](claude-design/screenshots/SubSearch-light.png) | [SubSearch-dark.png](claude-design/screenshots/SubSearch-dark.png) |
