@@ -1217,6 +1217,8 @@ SubtitlesBadgeTest covers the badge with the fake layer, which has no subtitles,
 - **The other places.** The fullscreen player, the mini player and the media notification show no badge.
 - **Fonts and themes.** At the largest font and in light and dark, nothing overlaps or is cut off.
 
+On December 30, 2026, #376's checks passed on the Dewfall_Pixel_6_API_37 emulator with two public videos. TalkBack's speech showed on the screen, with its developer setting for that, and a screen recording showed none when the badge came and went.
+
 ## Checking onboarding by hand
 
 Onboarding's reducer, ViewModel, repository and screenshot tests cover its rules and its look, and OnboardingTest covers Skip and Finish on an emulator. A change to onboarding, its steps or the settings store gets these checks too, on emulators with Android 10 (API 29), 12L (API 32) and the newest Android, with a fresh install, so onboarding hasn't ended:
