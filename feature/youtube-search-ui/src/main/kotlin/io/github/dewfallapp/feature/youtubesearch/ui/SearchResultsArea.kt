@@ -51,8 +51,8 @@ private val MessageBadgeSize = 64.dp
 
 /**
  * What the area under the search field shows, from [results], with each channel row's button from
- * [subscribedIds], which is null until the database answers, and the searchable mark on each video
- * row whose ID is in [savedSubtitleIds].
+ * [subscribedIds], which is null until the database answers and once it can't be read, and the
+ * searchable mark on each video row whose ID is in [savedSubtitleIds].
  */
 @Composable
 internal fun SearchResultsArea(

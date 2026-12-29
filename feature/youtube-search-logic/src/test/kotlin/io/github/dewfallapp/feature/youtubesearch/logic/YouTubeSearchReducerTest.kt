@@ -348,6 +348,22 @@ class YouTubeSearchReducerTest {
     }
 
     @Test
+    fun `subscriptions that can't be read are unknown, close the dialog and change nothing else`() {
+        val asking =
+            withResults(listOf(channel(KETTLE)))
+                .after(
+                    YouTubeSearchIntent.SavedSubtitlesRead(setOf(VideoId("aaaaaaaaaaa"))),
+                    YouTubeSearchIntent.UnsubscribeTapped(ChannelId(KETTLE)),
+                )
+        assertEquals(ChannelId(KETTLE), asking.confirmingUnsubscribe)
+
+        assertEquals(
+            asking.copy(subscribedIds = null, confirmingUnsubscribe = null),
+            asking.after(YouTubeSearchIntent.SubscriptionsUnreadable),
+        )
+    }
+
+    @Test
     fun `the videos with saved subtitles are copied as they come, and a new search keeps them`() {
         val saved = setOf(VideoId("aaaaaaaaaaa"))
         assertEquals(emptySet(), YouTubeSearchState().savedSubtitleIds)

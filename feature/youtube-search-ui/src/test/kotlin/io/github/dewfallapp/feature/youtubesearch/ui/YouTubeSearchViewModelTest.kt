@@ -41,6 +41,7 @@ import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -81,14 +82,17 @@ private fun foundChannels(vararg channels: Channel) =
 
 /**
  * Keeps subscriptions in memory, as the database would, and records every write. While [kept] is
- * null, its list emits nothing, like a database that hasn't answered yet.
+ * null, its list emits nothing, like a database that hasn't answered yet. While [fails], a read
+ * throws at its next answer, as a Room query does when it runs and the database can't be read.
  */
 private class FakeSubscriptions : SubscriptionsRepository {
     val kept = MutableStateFlow<List<SubscribedChannel>?>(emptyList())
     val subscribed = mutableListOf<Channel>()
     val unsubscribed = mutableListOf<ChannelId>()
+    var fails = false
 
-    override fun subscribedChannels(): Flow<List<SubscribedChannel>> = kept.filterNotNull()
+    override fun subscribedChannels(): Flow<List<SubscribedChannel>> =
+        kept.filterNotNull().onEach { check(!fails) { "The database can't be read" } }
 
     // Search YouTube never reads the Channels screen's list.
     override fun channelOverviews(): Flow<List<ChannelOverview>> =
@@ -336,6 +340,57 @@ class YouTubeSearchViewModelTest {
         assertEquals(emptyList(), subscriptions.unsubscribed)
         assertEquals(setOf(KETTLE.id), viewModel.state.value.subscribedIds)
     }
+
+    @Test
+    fun `a read of the subscriptions that throws leaves them unknown, and searches still run`() =
+        runTest {
+            subscriptions.fails = true
+            val viewModel = showing(KETTLE)
+
+            viewModel.dispatch(Subscribe(KETTLE.id))
+
+            assertEquals(null, viewModel.state.value.subscribedIds)
+            val results = assertIs<ResultsArea.Results>(viewModel.state.value.results)
+            assertEquals(KETTLE.id, results.channels.single().id)
+            assertEquals(emptyList(), subscriptions.subscribed)
+        }
+
+    @Test
+    fun `a read that throws after an answer forgets it, closes the dialog and keeps the results`() =
+        runTest {
+            subscriptions.kept.value =
+                listOf(SubscribedChannel(KETTLE, Instant.parse("2027-03-14T10:30:00Z")))
+            val viewModel = showing(KETTLE)
+            viewModel.dispatch(YouTubeSearchIntent.UnsubscribeTapped(KETTLE.id))
+            val asking = viewModel.state.value
+            assertEquals(setOf(KETTLE.id), asking.subscribedIds)
+            assertEquals(KETTLE.id, asking.confirmingUnsubscribe)
+
+            // A change of the table runs the query again, and this time it throws.
+            subscriptions.fails = true
+            subscriptions.kept.value = emptyList()
+
+            assertEquals(
+                asking.copy(subscribedIds = null, confirmingUnsubscribe = null),
+                viewModel.state.value,
+            )
+            assertEquals(emptyList(), subscriptions.unsubscribed)
+        }
+
+    @Test
+    fun `the next Search YouTube reads the subscriptions again after a read that threw`() =
+        runTest {
+            subscriptions.kept.value =
+                listOf(SubscribedChannel(KETTLE, Instant.parse("2027-03-14T10:30:00Z")))
+            subscriptions.fails = true
+            val failed = YouTubeSearchViewModel(repository, subscriptions, subtitles)
+            assertEquals(null, failed.state.value.subscribedIds)
+
+            subscriptions.fails = false
+            val next = YouTubeSearchViewModel(repository, subscriptions, subtitles)
+
+            assertEquals(setOf(KETTLE.id), next.state.value.subscribedIds)
+        }
 
     @Test
     fun `the screen follows the videos with saved subtitles`() = runTest {

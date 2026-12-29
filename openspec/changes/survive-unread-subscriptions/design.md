@@ -8,7 +8,7 @@
 
 **Goals:** a subscriptions read that throws leaves Search YouTube working, with no button that could be wrong.
 
-**Non-Goals:** the same uncaught read on the channel page, and subscribe and unsubscribe writes that throw. They are listed for the coordinating session, for an issue of their own.
+**Non-Goals:** the same uncaught read on the channel page, and subscribe and unsubscribe writes that throw. #390 tracks them.
 
 ## Decisions
 
