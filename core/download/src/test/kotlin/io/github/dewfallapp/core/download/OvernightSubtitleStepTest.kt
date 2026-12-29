@@ -85,6 +85,38 @@ internal class OvernightSubtitleStepTest {
     }
 
     @Test
+    fun `the step gets the count of failed saves from the run's start`() = runTest {
+        val tries = FakeTries()
+        val schedule = FakeSchedule()
+        lateinit var downloads: FakeAppDownloads
+        downloads =
+            FakeAppDownloads(
+                outcome = AppRunOutcome.WAITING,
+                onRun = { downloads.failures++ },
+                failures = 3,
+            )
+
+        overnightRun(
+            AnsweringChecker {
+                // A save after a watch mark can fail during the check too.
+                downloads.failures++
+                CheckOutcome.FINISHED
+            },
+            downloads,
+            FakeCheckEnded(),
+            NoCleanup(),
+            START,
+            NextTry(tries, schedule),
+            Lines().logger,
+        )
+
+        assertEquals(5, downloads.failures)
+        assertEquals(listOf(3), downloads.retriedWith)
+        // The failed saves count toward no try: the downloads' WAITING set it.
+        assertEquals(listOf(15.minutes), schedule.waits)
+    }
+
+    @Test
     fun `a run that the watch relaunched doesn't try the subtitle saves`() = runTest {
         val downloads = FakeAppDownloads()
         val end = RunEnd().apply { relaunch { true } }

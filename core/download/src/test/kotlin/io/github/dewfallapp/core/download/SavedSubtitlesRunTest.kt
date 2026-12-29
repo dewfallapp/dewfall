@@ -1,12 +1,15 @@
 package io.github.dewfallapp.core.download
 
 import io.github.dewfallapp.core.data.download.QueueState
+import io.github.dewfallapp.core.data.subscriptions.CheckOutcome
+import io.github.dewfallapp.core.data.subtitles.OldSubtitles
 import io.github.dewfallapp.core.model.YouTubeError
 import io.github.dewfallapp.core.model.YouTubeResult
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TestTimeSource
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -138,5 +141,37 @@ internal class SavedSubtitlesRunTest : RunnerFixture() {
 
         // "paused" ends the turn.
         assertEquals(listOf("next 1/2", "save", "next 2/2", "save", "paused"), events)
+    }
+
+    @Test
+    fun `an overnight run whose download's save was blocked ends done and tries no waiting save`() =
+        runTest {
+            onSave = { saveFailures++ }
+            waiting(FIRST, byApp = true)
+            val log = Lines()
+
+            overnight(log)
+
+            assertEquals(QueueState.DOWNLOADED, queue.row(FIRST).state)
+            assertTrue("App downloads ended outcome=DONE" in log.lines)
+            assertEquals(0, savesRetried)
+
+            // The next run starts after the failure, so it tries them.
+            overnight(log)
+            assertEquals(1, savesRetried)
+        }
+
+    /** One overnight run over the real queue's runner and the fixture's saves. */
+    private suspend fun overnight(log: Lines) {
+        val progress = OvernightProgressFactory(FakeProgressShade(), TestTimeSource(), log.logger)
+        overnightRun(
+            AnsweringChecker { CheckOutcome.FINISHED },
+            QueueAppDownloads(queue, runner(), progress, subtitles, OldSubtitles { 0 }),
+            FakeCheckEnded(recent = true),
+            NoCleanup(),
+            START,
+            nextTry(),
+            log.logger,
+        )
     }
 }

@@ -6,13 +6,15 @@ import kotlin.time.Instant
 import kotlinx.coroutines.CancellationException
 
 /**
- * Tries the waiting subtitle saves again. A failure is logged, and changes neither how the run ends
- * nor its try. A stop is thrown on, and the saves keep waiting.
+ * Tries the waiting subtitle saves again, unless a subtitle save failed since the run started, when
+ * [AppDownloads.subtitleFailures] was [failuresAtStart], because nothing from YouTube loads. A
+ * failure is logged, and changes neither how the run ends nor its try. A stop is thrown on, and the
+ * saves keep waiting.
  */
 @Suppress("TooGenericExceptionCaught")
-internal suspend fun retrySubtitles(downloads: AppDownloads, log: Logger) {
+internal suspend fun retrySubtitles(downloads: AppDownloads, failuresAtStart: Int, log: Logger) {
     try {
-        downloads.retrySubtitles()
+        downloads.retrySubtitles(failuresAtStart)
     } catch (e: CancellationException) {
         log.info("Subtitle saves stopped")
         throw e

@@ -206,6 +206,14 @@ internal abstract class RunnerFixture {
     /** What each subtitle save does after it is recorded in [subtitleCalls]. */
     protected var onSave: suspend (VideoId) -> Unit = {}
 
+    /**
+     * The subtitle saves that failed because nothing from YouTube loads, as [onSave] counts them.
+     */
+    protected var saveFailures = 0
+
+    /** How often the waiting saves were tried, less the times when a failure held them back. */
+    protected var savesRetried = 0
+
     protected val subtitles =
         object : SubtitleSaves {
             override suspend fun afterWatched(videoId: VideoId) = error("Not used")
@@ -220,7 +228,11 @@ internal abstract class RunnerFixture {
                 onSave(videoId)
             }
 
-            override suspend fun retryWaiting() = error("Not used")
+            override fun youTubeFailures() = saveFailures
+
+            override suspend fun retryWaiting(failuresAtStart: Int) {
+                if (saveFailures == failuresAtStart) savesRetried++
+            }
         }
 
     /** The run record that every runner from [runner] writes. */

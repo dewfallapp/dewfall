@@ -33,10 +33,21 @@ interface SubtitleSaves {
     suspend fun afterDownload(videoId: VideoId)
 
     /**
-     * Tries each waiting save with fewer than 6 tries again, the one tried longest ago first, and
-     * stops at the first try that finds that nothing from YouTube loads. A save that stopped
-     * waiting, or reached its 6 tries, while an earlier try ran is left as it is. The overnight
-     * work calls it after its downloads. Throws when the database fails, so the caller logs it.
+     * How many tries of any save, whoever asked for it, failed because nothing from YouTube loads:
+     * no connection, its bot check, or an answer the YouTube layer can't read. It counts in memory,
+     * from 0 at each start of the process, so it only means something next to an earlier value from
+     * the same process.
      */
-    suspend fun retryWaiting()
+    fun youTubeFailures(): Int
+
+    /**
+     * Tries each waiting save with fewer than 6 tries again, the one tried longest ago first. It
+     * starts no try once [youTubeFailures] differs from [failuresAtStart], its value when the
+     * overnight run started. So it sends nothing after another save failed that way during the run,
+     * and stops at its own first try that does. The saves it doesn't try keep waiting, with their
+     * tries unchanged. A save that stopped waiting, or reached its 6 tries, while an earlier try
+     * ran is left as it is. The overnight work calls it after its downloads. Throws when the
+     * database fails, so the caller logs it.
+     */
+    suspend fun retryWaiting(failuresAtStart: Int)
 }
