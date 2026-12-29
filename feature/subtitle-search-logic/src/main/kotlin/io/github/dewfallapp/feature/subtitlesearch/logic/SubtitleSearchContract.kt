@@ -1,11 +1,14 @@
 package io.github.dewfallapp.feature.subtitlesearch.logic
 
 import io.github.dewfallapp.core.model.DownloadStatus
+import io.github.dewfallapp.core.model.SubtitleMoment
 import io.github.dewfallapp.core.model.SubtitleSearchResults
 import io.github.dewfallapp.core.model.SubtitleSearchVideo
 import io.github.dewfallapp.core.model.VideoId
+import io.github.dewfallapp.core.mvi.MviEffect
 import io.github.dewfallapp.core.mvi.MviIntent
 import io.github.dewfallapp.core.mvi.MviState
+import kotlin.time.Duration
 
 /**
  * One search of the saved subtitles: the field's text, trimmed of spaces at both ends, and a number
@@ -36,6 +39,9 @@ sealed interface SubtitleResultsArea {
     data object Failed : SubtitleResultsArea
 }
 
+/** A tapped [moment] of the video with [videoId]. Both are user data, so never log them. */
+data class TappedMoment(val videoId: VideoId, val moment: SubtitleMoment)
+
 /**
  * The Search subtitles screen's state.
  *
@@ -46,8 +52,9 @@ sealed interface SubtitleResultsArea {
  *
  * [coveredCount] is how many watched videos have saved subtitles, or null until the phone answers
  * and after a read that fails. [downloads] and [keptIds] hold what the cards show of each video,
- * empty until the phone answers and while they can't be read. The text, the results and the IDs are
- * user data, so never log them.
+ * empty until the phone answers and while they can't be read. [tapped] is the tapped moment while
+ * the ViewModel checks whether its video can play, and null otherwise. The text, the results, the
+ * moment and the IDs are user data, so never log them.
  */
 data class SubtitleSearchState(
     val text: String = "",
@@ -57,6 +64,7 @@ data class SubtitleSearchState(
     val coveredCount: Int? = null,
     val downloads: Map<VideoId, DownloadStatus> = emptyMap(),
     val keptIds: Set<VideoId> = emptySet(),
+    val tapped: TappedMoment? = null,
 ) : MviState {
     /** The download status of the video with [id]: not downloaded when the phone has no row. */
     fun downloadOf(id: VideoId): DownloadStatus = downloads[id] ?: DownloadStatus.NotDownloaded
@@ -106,4 +114,31 @@ sealed interface SubtitleSearchIntent : MviIntent {
 
     /** The read of the kept videos threw, so the cards show no "Kept". */
     data object KeptUnreadable : SubtitleSearchIntent
+
+    /** What happens to a tapped moment, from the tap until it opens something. */
+    sealed interface OfTap : SubtitleSearchIntent
+
+    /** The user tapped a moment. While an earlier tap is checked, this one changes nothing. */
+    data class MomentTapped(val tap: TappedMoment) : OfTap
+
+    /**
+     * The check of [tap] ended: [canPlay] says whether the phone has confirmed internet access or
+     * the video's files.
+     */
+    data class MomentChecked(val tap: TappedMoment, val canPlay: Boolean) : OfTap
+
+    /**
+     * The user opened something else from the screen, so a tap that is still checked opens nothing
+     * when they come back.
+     */
+    data object OpenedElsewhere : OfTap
+}
+
+/** What the Search subtitles screen opens once a tapped moment was checked. */
+sealed interface SubtitleSearchEffect : MviEffect {
+    /** Opens the video with [videoId] at [start]. */
+    data class OpenVideo(val videoId: VideoId, val start: Duration) : SubtitleSearchEffect
+
+    /** Opens the saved subtitles around the tapped moment. */
+    data class OpenText(val tap: TappedMoment) : SubtitleSearchEffect
 }

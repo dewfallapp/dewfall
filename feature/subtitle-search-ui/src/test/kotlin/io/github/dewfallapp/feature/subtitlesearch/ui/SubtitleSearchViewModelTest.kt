@@ -73,7 +73,7 @@ private fun foundFor(query: String) =
  * waits for [gates]' deferred for it. [covered] is the set of watched videos with saved subtitles,
  * or, when [failCovered], [covered]'s set and then a throw.
  */
-private class FakeSubtitleSearch : SubtitleSearch {
+internal class FakeSubtitleSearch : SubtitleSearch {
     val queries = mutableListOf<String>()
     val gates = mutableMapOf<String, CompletableDeferred<SubtitleSearchResults>>()
     var failSearch = false
@@ -99,7 +99,7 @@ private class FakeSubtitleSearch : SubtitleSearch {
         }
 }
 
-private class FakeDownloads : DownloadsRepository {
+internal class FakeDownloads : DownloadsRepository {
     val statuses = MutableStateFlow<Map<VideoId, DownloadStatus>>(emptyMap())
 
     override fun statuses(): Flow<Map<VideoId, DownloadStatus>> = statuses
@@ -121,7 +121,7 @@ private class FakeDownloads : DownloadsRepository {
     override fun spaceWait(): Flow<SpaceWait?> = error("Not read here")
 }
 
-private class FakeKept : KeptVideosRepository {
+internal class FakeKept : KeptVideosRepository {
     val ids = MutableStateFlow<Set<VideoId>>(emptySet())
 
     override fun isKept(videoId: VideoId): Flow<Boolean> = error("Not read here")
@@ -155,6 +155,8 @@ class SubtitleSearchViewModelTest {
             subtitles = search,
             downloads = downloads,
             keptVideos = kept,
+            connection = FakeTapConnection(),
+            playableDownloads = { error("No moment is tapped here") },
             logger = Logger(LogWriter { _, _, text -> logLines += text }, LogLevel.DEBUG),
         )
 

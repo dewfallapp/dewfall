@@ -160,7 +160,6 @@ internal fun SubtitleSearchPreview(state: SubtitleSearchState, dynamicColor: Boo
                     zone = previewZone,
                     onIntent = {},
                     onOpenVideo = {},
-                    onOpenMoment = { _, _ -> },
                     onSearchYouTube = {},
                     onBack = {},
                 )

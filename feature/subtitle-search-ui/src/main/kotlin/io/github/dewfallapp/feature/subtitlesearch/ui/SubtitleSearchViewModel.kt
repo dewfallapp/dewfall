@@ -2,12 +2,17 @@ package io.github.dewfallapp.feature.subtitlesearch.ui
 
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import io.github.dewfallapp.core.data.connection.ConnectionState
+import io.github.dewfallapp.core.data.connection.PhoneConnection
 import io.github.dewfallapp.core.data.download.DownloadsRepository
+import io.github.dewfallapp.core.data.download.PlayableDownload
+import io.github.dewfallapp.core.data.download.PlayableDownloads
 import io.github.dewfallapp.core.data.keep.KeptVideosRepository
 import io.github.dewfallapp.core.data.subtitles.SubtitleSearch
 import io.github.dewfallapp.core.logging.Logger
 import io.github.dewfallapp.core.model.VideoId
 import io.github.dewfallapp.core.mvi.MviViewModel
+import io.github.dewfallapp.feature.subtitlesearch.logic.SubtitleSearchEffect
 import io.github.dewfallapp.feature.subtitlesearch.logic.SubtitleSearchIntent
 import io.github.dewfallapp.feature.subtitlesearch.logic.SubtitleSearchReducer
 import io.github.dewfallapp.feature.subtitlesearch.logic.SubtitleSearchRequest
@@ -15,7 +20,10 @@ import io.github.dewfallapp.feature.subtitlesearch.logic.SubtitleSearchState
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingCommand
@@ -56,6 +64,12 @@ internal const val STOP_TIMEOUT_MS = 5_000L
  * deletes. The first set, with nothing to compare, and an unchanged set search nothing. A read that
  * throws makes the count unknown and keeps that set, so a later set is still compared with it.
  *
+ * A tapped moment asks Android for the connection and, unless Android confirmed internet access,
+ * whether the video can play from its files, by the player's own check. One check runs at a time,
+ * and it always ends in one result: a connection that can't be read counts as not confirmed, and
+ * files that can't be checked as not there. It logs nothing, because whether a tap found the phone
+ * offline is user data.
+ *
  * A search that throws shows the error. The log line holds a constant message and the error's class
  * names, never its message, which may hold the query. See ADR 0007. It takes no dispatcher, because
  * the repositories' calls are main-safe.
@@ -67,9 +81,11 @@ constructor(
     private val subtitles: SubtitleSearch,
     private val downloads: DownloadsRepository,
     private val keptVideos: KeptVideosRepository,
+    private val connection: PhoneConnection,
+    private val playableDownloads: PlayableDownloads,
     logger: Logger,
 ) :
-    MviViewModel<SubtitleSearchState, SubtitleSearchIntent, Nothing>(
+    MviViewModel<SubtitleSearchState, SubtitleSearchIntent, SubtitleSearchEffect>(
         SubtitleSearchState(),
         SubtitleSearchReducer,
     ) {
@@ -84,6 +100,9 @@ constructor(
     /** The last set of watched videos with saved subtitles that a read gave, or null before one. */
     private var lastCovered: Set<VideoId>? = null
 
+    /** The running check of a tapped moment, or null. Only the main thread touches it. */
+    private var check: Job? = null
+
     init {
         runRequests()
         readWhileShown()
@@ -94,6 +113,9 @@ constructor(
             is SubtitleSearchIntent.QueryChanged -> follow(immediate = false)
             SubtitleSearchIntent.Submit,
             SubtitleSearchIntent.SearchAgain -> follow(immediate = true)
+            is SubtitleSearchIntent.MomentTapped -> check()
+            SubtitleSearchIntent.OpenedElsewhere -> check?.cancel()
+            is SubtitleSearchIntent.MomentChecked,
             is SubtitleSearchIntent.CoveredChanged,
             SubtitleSearchIntent.CoveredUnreadable,
             is SubtitleSearchIntent.SearchFinished,
@@ -119,6 +141,41 @@ constructor(
             requests.value = Pending(request, immediate)
         }
     }
+
+    /** Checks the state's tapped moment, unless a check already runs. */
+    private fun check() {
+        val tap = state.value.tapped
+        if (tap == null || check?.isActive == true) return
+        check = viewModelScope.launch {
+            dispatch(SubtitleSearchIntent.MomentChecked(tap, canPlay(tap.videoId)))
+        }
+    }
+
+    /**
+     * Whether the video with [videoId] can play: Android confirmed internet access, or the phone
+     * has the video's files. It throws only when its own coroutine is cancelled, so a cancellation
+     * from inside the check, such as a timeout, still ends the tap.
+     */
+    private suspend fun canPlay(videoId: VideoId): Boolean =
+        isConfirmed() ||
+            try {
+                playableDownloads.playable(videoId) is PlayableDownload.Files
+            } catch (
+                // The tap must open something whatever the check throws.
+                @Suppress("TooGenericExceptionCaught", "SwallowedException") failure: Exception,) {
+                currentCoroutineContext().ensureActive()
+                false
+            }
+
+    /** Whether Android confirmed internet access. A read that throws counts as not confirmed. */
+    private fun isConfirmed(): Boolean =
+        try {
+            connection.current() == ConnectionState.CONFIRMED
+        } catch (
+            // The tap must open something whatever the system call throws.
+            @Suppress("TooGenericExceptionCaught", "SwallowedException") failure: Exception,) {
+            false
+        }
 
     /** Runs the latest request of [requests], and cancels an older one that still runs. */
     // mapLatest is still marked experimental.

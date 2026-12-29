@@ -18,7 +18,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -31,31 +30,23 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.github.dewfallapp.core.designsystem.R as DesignR
 import io.github.dewfallapp.core.designsystem.theme.DewfallSpacing
 import io.github.dewfallapp.core.model.DownloadStatus
 import io.github.dewfallapp.core.model.SubtitleMoment
 import io.github.dewfallapp.core.model.SubtitleSearchVideo
-import io.github.dewfallapp.core.model.TimeAgo
 import io.github.dewfallapp.core.model.VideoId
 import io.github.dewfallapp.core.model.VideoKind
 import io.github.dewfallapp.core.ui.DownloadStatusControl
 import io.github.dewfallapp.core.ui.KeptBadge
 import io.github.dewfallapp.core.ui.VideoRowItem
-import io.github.dewfallapp.feature.subtitlesearch.logic.ClockTime
 import io.github.dewfallapp.feature.subtitlesearch.logic.SubtitleResultsArea
 import io.github.dewfallapp.feature.subtitlesearch.logic.SubtitleSearchState
 import io.github.dewfallapp.feature.subtitlesearch.logic.clockTime
-import io.github.dewfallapp.feature.subtitlesearch.logic.highlights
 import io.github.dewfallapp.feature.subtitlesearch.logic.momentCount
 import io.github.dewfallapp.feature.subtitlesearch.logic.watchedAgo
 import java.time.ZoneId
-import kotlin.time.Duration
 import kotlin.time.Instant
 
 /** The lazy list's key for the count lines. A card's key is its video's ID. */
@@ -67,8 +58,8 @@ private val MinTouchTarget = 48.dp
 /**
  * What a search found: the count line, and the "more matched" line when the search says so, then
  * one card per video, in the search's order. The count lines come first, so a screen reader hears
- * them before the first card. A card's row calls [onOpenVideo], and a moment calls [onOpenMoment]
- * with its video and its start.
+ * them before the first card. A card's row calls [onOpenVideo], and a moment calls [onTapMoment]
+ * with its video and itself.
  */
 @Composable
 internal fun ResultList(
@@ -77,7 +68,7 @@ internal fun ResultList(
     now: Instant,
     zone: ZoneId,
     onOpenVideo: (VideoId) -> Unit,
-    onOpenMoment: (VideoId, Duration) -> Unit,
+    onTapMoment: (VideoId, SubtitleMoment) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     LazyColumn(
@@ -95,7 +86,7 @@ internal fun ResultList(
                 now = now,
                 zone = zone,
                 onOpen = { onOpenVideo(video.videoId) },
-                onOpenMoment = { onOpenMoment(video.videoId, it) },
+                onTapMoment = { onTapMoment(video.videoId, it) },
             )
         }
     }
@@ -134,7 +125,7 @@ private fun CountLines(results: SubtitleResultsArea.Results, modifier: Modifier 
  * One video's card, as in the SubResults frame: the video's row, which opens the video, then its
  * moments. The row shows the saved thumbnail of a finished download before the links, so the card
  * shows its thumbnail offline, and "Kept", when the video was watched, and the downloaded glyph, or
- * "Not downloaded". A moment calls [onOpenMoment] with its start.
+ * "Not downloaded". A tapped moment goes to [onTapMoment].
  */
 @Composable
 private fun VideoCard(
@@ -144,7 +135,7 @@ private fun VideoCard(
     now: Instant,
     zone: ZoneId,
     onOpen: () -> Unit,
-    onOpenMoment: (Duration) -> Unit,
+    onTapMoment: (SubtitleMoment) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val openLabel = stringResource(R.string.subtitle_search_open_video)
@@ -187,7 +178,7 @@ private fun VideoCard(
                 },
         )
         for (moment in video.moments) {
-            MomentRow(moment, onOpen = { onOpenMoment(moment.start) })
+            MomentRow(moment, onOpen = { onTapMoment(moment) })
         }
     }
 }
@@ -202,24 +193,6 @@ private fun MetaText(text: String, modifier: Modifier = Modifier) {
         modifier = modifier,
     )
 }
-
-/** "Watched today", "Watched yesterday", "Watched 4 days ago" and so on, by the calendar. */
-@Composable
-private fun watchedText(ago: TimeAgo): String =
-    when (ago) {
-        // A watched time counts as approximate, so it never comes in minutes or hours.
-        is TimeAgo.Minutes,
-        is TimeAgo.Hours,
-        TimeAgo.Today -> stringResource(R.string.subtitle_search_watched_today)
-        TimeAgo.Yesterday -> stringResource(R.string.subtitle_search_watched_yesterday)
-        is TimeAgo.Days -> plural(R.plurals.subtitle_search_watched_days, ago.count)
-        is TimeAgo.Weeks -> plural(R.plurals.subtitle_search_watched_weeks, ago.count)
-        is TimeAgo.Months -> plural(R.plurals.subtitle_search_watched_months, ago.count)
-        is TimeAgo.Years -> plural(R.plurals.subtitle_search_watched_years, ago.count)
-    }
-
-@Composable
-private fun plural(id: Int, count: Long): String = pluralStringResource(id, count.toInt(), count)
 
 /**
  * One moment: the play glyph and its start in a chip, as "03:12" or "1:02:03", and its whole line,
@@ -236,13 +209,7 @@ private fun MomentRow(moment: SubtitleMoment, onOpen: () -> Unit, modifier: Modi
     val timeStyle = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum")
     // The glyph is as tall as the time's line, so it scales with the font size.
     val glyphSize = with(LocalDensity.current) { timeStyle.lineHeight.toDp() }
-    val highlight =
-        SpanStyle(
-            background = MaterialTheme.colorScheme.secondaryContainer,
-            color = MaterialTheme.colorScheme.onSecondaryContainer,
-            fontWeight = FontWeight.SemiBold,
-        )
-    val line = remember(moment, highlight) { highlighted(moment, highlight) }
+    val line = highlighted(moment.text, moment.matches)
     Row(
         modifier =
             modifier
@@ -287,53 +254,5 @@ private fun MomentRow(moment: SubtitleMoment, onOpen: () -> Unit, modifier: Modi
             style = MaterialTheme.typography.bodyLarge,
             modifier = Modifier.weight(1f),
         )
-    }
-}
-
-/** [moment]'s line with its matches in [style]. */
-private fun highlighted(moment: SubtitleMoment, style: SpanStyle): AnnotatedString =
-    buildAnnotatedString {
-        append(moment.text)
-        for (range in highlights(moment.text, moment.matches)) {
-            addStyle(style, range.first, range.last + 1)
-        }
-    }
-
-/** A moment's start in words, such as "3 minutes 12 seconds", each part left out when zero. */
-@Composable
-private fun spokenTime(time: ClockTime): String {
-    val parts = buildList {
-        if (time.hours > 0) {
-            add(
-                pluralStringResource(
-                    R.plurals.subtitle_search_spoken_hours,
-                    time.hours.toInt(),
-                    time.hours,
-                ),
-            )
-        }
-        if (time.minutes > 0) {
-            add(
-                pluralStringResource(
-                    R.plurals.subtitle_search_spoken_minutes,
-                    time.minutes,
-                    time.minutes,
-                ),
-            )
-        }
-        if (time.seconds > 0 || isEmpty()) {
-            add(
-                pluralStringResource(
-                    R.plurals.subtitle_search_spoken_seconds,
-                    time.seconds,
-                    time.seconds,
-                ),
-            )
-        }
-    }
-    return when (parts.size) {
-        1 -> parts[0]
-        2 -> stringResource(R.string.subtitle_search_spoken_two, parts[0], parts[1])
-        else -> stringResource(R.string.subtitle_search_spoken_three, parts[0], parts[1], parts[2])
     }
 }

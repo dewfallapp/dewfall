@@ -61,6 +61,7 @@ import io.github.dewfallapp.feature.player.ui.MiniPlayer
 import io.github.dewfallapp.feature.player.ui.PlayerRoute
 import io.github.dewfallapp.feature.settings.ui.Settings
 import io.github.dewfallapp.feature.subtitlesearch.ui.SubtitleSearch
+import io.github.dewfallapp.feature.subtitlesearch.ui.SubtitleText
 import io.github.dewfallapp.feature.takeoutimport.ui.TakeoutImport
 import io.github.dewfallapp.feature.youtubesearch.ui.YouTubeSearch
 import kotlin.time.Duration.Companion.milliseconds
@@ -436,7 +437,8 @@ private fun EntryProviderScope<NavKey>.screens(
 
 /**
  * The two search screens, Search YouTube, which starts with its key's text, and Search subtitles,
- * whose "Search YouTube instead" opens Search YouTube on top of it with the query.
+ * whose "Search YouTube instead" opens Search YouTube on top of it with the query. And the saved
+ * subtitles, which Search subtitles opens for a moment that can't play.
  */
 private fun EntryProviderScope<NavKey>.searchScreens(navigation: AppNavigation) {
     entry<SearchKey>(clazzContentKey = { key -> key.entryId }) { key ->
@@ -450,8 +452,20 @@ private fun EntryProviderScope<NavKey>.searchScreens(navigation: AppNavigation) 
     entry<SubtitleSearchKey>(clazzContentKey = { key -> key.entryId }) { key ->
         SubtitleSearch(
             onOpenVideo = { videoId -> navigation.openVideo(videoId) },
-            onOpenMoment = { videoId, start -> navigation.openVideo(videoId, start) },
+            onOpenMoment = { videoId, start -> navigation.openMoment(key, videoId, start) },
+            onOpenText = { videoId, moment -> navigation.openSubtitleText(key, videoId, moment) },
             onSearchYouTube = { text -> navigation.openSearch(key, text) },
+            onBack = { navigation.close(key) },
+        )
+    }
+    entry<SubtitleTextKey>(clazzContentKey = { key -> key.entryId }) { key ->
+        val start = key.startAtMs.milliseconds
+        SubtitleText(
+            videoId = key.videoId,
+            lineId = key.lineId,
+            start = start,
+            matches = key.matchRanges,
+            onPlay = { navigation.openMoment(key, key.videoId, start) },
             onBack = { navigation.close(key) },
         )
     }
