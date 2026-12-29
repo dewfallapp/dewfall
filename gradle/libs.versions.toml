@@ -24,7 +24,7 @@ activityCompose = "1.13.0"
 # already shipped this version through other AndroidX libraries before :core:data declared it.
 androidxCore = "1.19.1"
 startup = "1.2.0"
-hilt = "2.60.1"
+hilt = "2.61"
 ksp = "2.3.14"
 # Room 3, in the androidx.room3 package, for the runtime, the compiler and the Gradle plugin.
 # Room 2 is deprecated. See docs/architecture.md#build-settings.
