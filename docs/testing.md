@@ -1200,7 +1200,7 @@ OfflineTextTest covers the saved subtitles screen with a fake connection. A chan
 - **Light, dark and the largest font.** Everything wraps, and the screen scrolls to the last line.
 - **TalkBack.** Each line is one item, the match starts with "Matching line", and the card is read when it changes.
 - **Rotation in a large window.** The lines and the highlight stay.
-- **Process end.** Go home, run `adb shell am kill io.github.dewfallapp`, and return from the recent apps. The same lines and highlight show, and back leads to Search subtitles.
+- **Process end.** Go home, run `adb shell 'run-as io.github.dewfallapp kill -9 $(pidof io.github.dewfallapp)'`, because a paused player keeps the process alive through `am kill`. Check that `adb shell pidof io.github.dewfallapp` prints nothing, and return from the recent apps. The same lines and highlight show, and back leads to Search subtitles.
 - **Afterwards.** Delete the four captive portal settings, or put back what they held, and the rest as in the section above.
 
 ## Checking onboarding by hand
