@@ -44,6 +44,7 @@ class PlayerKeepTest {
             watchStates,
             keptVideos,
             FakeDownloads(),
+            FakeSubtitles(),
             FakeConnection(),
             SavedStateHandle(),
         )

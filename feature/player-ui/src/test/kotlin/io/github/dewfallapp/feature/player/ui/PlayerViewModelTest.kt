@@ -80,6 +80,7 @@ class PlayerViewModelTest {
             watchStates,
             FakeKeptVideos(),
             downloads,
+            FakeSubtitles(),
             connection,
             savedState,
         )

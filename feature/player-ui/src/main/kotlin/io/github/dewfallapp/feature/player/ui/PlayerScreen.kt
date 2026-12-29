@@ -48,8 +48,8 @@ import io.github.dewfallapp.core.model.Thumbnail
 import io.github.dewfallapp.core.model.YouTubeError
 import io.github.dewfallapp.core.model.timeAgo
 import io.github.dewfallapp.core.ui.ChannelAvatar
+import io.github.dewfallapp.core.ui.SubtitlesBadge
 import io.github.dewfallapp.feature.player.logic.DetailsArea
-import io.github.dewfallapp.feature.player.logic.DownloadChip
 import io.github.dewfallapp.feature.player.logic.PlayerIntent
 import io.github.dewfallapp.feature.player.logic.PlayerState
 import io.github.dewfallapp.feature.player.logic.SavedKeep
@@ -116,9 +116,7 @@ internal fun PlayerScreen(
                     is DetailsArea.Shown -> {
                         Details(
                             page = details.page,
-                            saved = state.saved,
-                            kept = state.kept,
-                            download = state.shownDownload,
+                            state = state,
                             now = now,
                             zone = zone,
                             onOpenChannel = { onOpenChannel(details.page.channelId) },
@@ -129,9 +127,7 @@ internal fun PlayerScreen(
                     is DetailsArea.Saved -> {
                         Details(
                             page = details.page,
-                            saved = state.saved,
-                            kept = state.kept,
-                            download = state.shownDownload,
+                            state = state,
                             now = now,
                             zone = zone,
                             onOpenChannel = { onOpenChannel(details.page.channelId) },
@@ -167,19 +163,18 @@ private fun Loading(modifier: Modifier = Modifier) {
 }
 
 /**
- * The video's details, after the "Player" frames: the title, the publish line, the download chip
- * for [download], if it shows, the Keep chip and the watched chip once the database has answered
- * with what it holds, [kept] and [saved], the channel and the description, which the user can
- * select and copy. For the details saved with a download, [failure] is the request's failure, whose
- * Banner goes in the description's place. They scroll, so a long description, a large font or the
- * Banner never cuts anything off.
+ * The details of the video in [page], after the "Player" frames: the title, the publish line, with
+ * the "CC" badge before it while the phone keeps the video's subtitles, the download chip, if it
+ * shows, the Keep chip and the watched chip once the database has answered with what it holds, as
+ * [state] says, the channel and the description, which the user can select and copy. For the
+ * details saved with a download, [failure] is the request's failure, whose Banner goes in the
+ * description's place. They scroll, so a long description, a large font or the Banner never cuts
+ * anything off.
  */
 @Composable
 private fun Details(
     page: VideoPage,
-    saved: SavedWatch,
-    kept: SavedKeep,
-    download: DownloadChip?,
+    state: PlayerState,
     now: Instant,
     zone: ZoneId,
     onOpenChannel: () -> Unit,
@@ -187,6 +182,9 @@ private fun Details(
     modifier: Modifier = Modifier,
     failure: YouTubeError? = null,
 ) {
+    val saved = state.saved
+    val kept = state.kept
+    val download = state.shownDownload
     Column(
         modifier =
             modifier
@@ -202,13 +200,7 @@ private fun Details(
                 style = MaterialTheme.typography.titleLarge,
                 modifier = Modifier.semantics { heading() },
             )
-            publishLine(page, now, zone)?.let { line ->
-                Text(
-                    text = line,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+            PublishLine(publishLine(page, now, zone), subtitlesSaved = state.subtitlesSaved)
         }
         if (saved is SavedWatch.Known || kept is SavedKeep.Known || download != null) {
             // A row of chips, in the "Player" frames' order. Each shows once the database has
@@ -325,6 +317,31 @@ private fun ToggleChip(
                 borderWidth = ChipBorderWidth,
             ),
     )
+}
+
+/**
+ * The publish [line], if there is one, with the "CC" badge before it while the video's subtitles
+ * are saved, [subtitlesSaved], or the badge alone. The line goes under the badge when both don't
+ * fit. A screen reader reads them as one item, which is the same one with and without the badge, so
+ * its focus stays there when the badge comes or goes.
+ */
+@Composable
+private fun PublishLine(line: String?, subtitlesSaved: Boolean, modifier: Modifier = Modifier) {
+    if (line == null && !subtitlesSaved) return
+    FlowRow(
+        modifier = modifier.semantics(mergeDescendants = true) {},
+        horizontalArrangement = Arrangement.spacedBy(DewfallSpacing.sm),
+        itemVerticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (subtitlesSaved) SubtitlesBadge()
+        if (line != null) {
+            Text(
+                text = line,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
 }
 
 /** "Live now", how long ago the video was published, or null when YouTube gave no past time. */

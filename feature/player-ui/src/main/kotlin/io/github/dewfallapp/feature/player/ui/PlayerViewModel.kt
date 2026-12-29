@@ -9,6 +9,7 @@ import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.dewfallapp.core.data.download.DownloadsRepository
 import io.github.dewfallapp.core.data.keep.KeptVideosRepository
+import io.github.dewfallapp.core.data.subtitles.SubtitleSearch
 import io.github.dewfallapp.core.data.video.VideoDetailsRepository
 import io.github.dewfallapp.core.data.watch.WatchStateRepository
 import io.github.dewfallapp.core.model.PlaybackFailure
@@ -95,6 +96,9 @@ internal fun playbackOfVideo(
  * It also follows the summary saved with the video's download, which the reducer shows when YouTube
  * can't be reached. A summary that can't be read counts as none, so the failure shows as before,
  * with no log line.
+ *
+ * It follows whether the phone keeps the video's saved subtitles, from the same Flow as the video
+ * rows' mark, for the "CC" badge. A read that fails leaves the badge hidden, with no log line.
  */
 @HiltViewModel(assistedFactory = PlayerViewModel.Factory::class)
 internal class PlayerViewModel
@@ -105,6 +109,7 @@ constructor(
     private val watchStates: WatchStateRepository,
     private val keptVideos: KeptVideosRepository,
     private val downloads: DownloadsRepository,
+    private val subtitles: SubtitleSearch,
     /** The player, which the route reads and sends play, pause and seek to, never through state. */
     internal val playback: PlaybackConnection,
     private val savedState: SavedStateHandle,
@@ -172,6 +177,14 @@ constructor(
                 .savedVideo(args.videoId)
                 .catch { emit(null) }
                 .collect { dispatch(PlayerIntent.SavedVideoChanged(it)) }
+        }
+        viewModelScope.launch {
+            subtitles
+                .savedVideoIds()
+                .map { args.videoId in it }
+                .distinctUntilChanged()
+                .catch { emit(false) }
+                .collect { dispatch(PlayerIntent.SavedSubtitlesChanged(it)) }
         }
     }
 
@@ -268,12 +281,8 @@ constructor(
             PlayerIntent.PauseDownload -> {
                 viewModelScope.launch(writeFailed) { downloads.pause(args.videoId) }
             }
-            is PlayerIntent.WatchStateChanged,
-            PlayerIntent.WatchStateUnreadable,
-            is PlayerIntent.KeptChanged,
-            PlayerIntent.KeptUnreadable,
-            is PlayerIntent.DownloadChanged,
-            PlayerIntent.DownloadUnreadable -> Unit
+            // The reducer has put the other answers in the state.
+            is PlayerIntent.DatabaseAnswer -> Unit
         }
     }
 
