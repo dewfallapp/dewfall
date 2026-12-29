@@ -152,7 +152,7 @@ Tapping a moment SHALL open its video's video screen, unless "Offline, a moment 
 - **THEN** the video screen opens, and the video plays from its files from 18:24
 
 #### Scenario: A video that isn't downloaded
-- **WHEN** the phone has a connection, results show the line at 12:30 of a video that isn't downloaded, and the user taps that moment
+- **WHEN** the phone has confirmed internet access, results show the line at 12:30 of a video that isn't downloaded, and the user taps that moment
 - **THEN** the video screen opens, and the video streams from 12:30
 
 #### Scenario: Going back
@@ -160,7 +160,7 @@ Tapping a moment SHALL open its video's video screen, unless "Offline, a moment 
 - **THEN** Search subtitles shows "light" and the same results
 
 #### Scenario: Two taps
-- **WHEN** the user taps a moment twice quickly, or taps a moment and then another
+- **WHEN** the phone has confirmed internet access, and the user taps a moment twice quickly, or taps a moment and then another
 - **THEN** one video screen opens, for the first tap's moment
 
 ### Requirement: Search subtitles keeps the query on the phone
@@ -179,7 +179,7 @@ Search subtitles SHALL send no request apart from the thumbnails of its cards, a
 - **THEN** no log line holds the query, a line's text, a moment's time, a video's ID or its details
 
 #### Scenario: Opening a moment
-- **WHEN** the user opens the moment at 12:30 of a video that isn't downloaded
+- **WHEN** the phone has confirmed internet access, and the user opens the moment at 12:30 of a video that isn't downloaded
 - **THEN** the video screen's requests are those of opening any video that streams, and none holds the query or a line's text
 
 ## REMOVED Requirements

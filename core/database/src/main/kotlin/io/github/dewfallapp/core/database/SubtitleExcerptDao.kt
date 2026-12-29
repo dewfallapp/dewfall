@@ -25,8 +25,10 @@ data class SubtitleExcerptRow(
 /**
  * The excerpt's SQL. `m` is the match, or no row when the line isn't saved for the video, and then
  * neither side has a line. Each side walks the index on (`video_id`, `start_ms`), whose entries
- * also hold the rowid, away from the match, so it reads only the lines it returns. Its tests read
- * its query plan.
+ * also hold the rowid, away from the match and stops at its limit, so it doesn't read the rest of
+ * the video. Lines that start together with the match are the exception: the comparison of ids
+ * filters them after the index found them, so a side can walk all of them. Its tests read its query
+ * plan.
  */
 internal const val EXCERPT_QUERY =
     "WITH m AS (SELECT id, video_id, start_ms FROM subtitle_lines " +
