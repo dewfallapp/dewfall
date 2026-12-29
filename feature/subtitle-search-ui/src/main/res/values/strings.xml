@@ -102,4 +102,43 @@
     <string name="subtitle_search_failed_icon">Couldn\'t search</string>
     <string name="subtitle_search_failed_title">Your subtitles can\'t be searched</string>
     <string name="subtitle_search_failed_body">Dewfall couldn\'t read what it keeps on this phone. Restarting the app may help.</string>
+
+    <!-- The saved subtitles screen, for a moment of a video that can't play now: its title, and the line under it while the phone has no network. -->
+    <string name="subtitle_text_title">Saved subtitles</string>
+    <string name="subtitle_text_offline">Offline</string>
+    <!-- The card that says why the screen shows. The part is the moment's time, such as "12:30". The first is for a phone with no network, the second for one with a network. -->
+    <string name="subtitle_text_card_offline">You\'re offline and this video isn\'t on your phone, so here is what was said around %1$s.</string>
+    <string name="subtitle_text_card">This video isn\'t on your phone, so here is what was said around %1$s.</string>
+    <!-- The button that opens the video at the moment's time, such as "Play from 12:30". A screen reader hears the time in words, such as "Play from 12 minutes 30 seconds". -->
+    <string name="subtitle_text_play_from">Play from %1$s</string>
+    <!-- The badge of a video marked watched. -->
+    <string name="subtitle_text_watched">Watched</string>
+    <!-- The video's channel and when the video was marked watched, counted by the calendar, next to the badge. The first part is the channel's name. -->
+    <string name="subtitle_text_watched_today">%1$s, watched today</string>
+    <string name="subtitle_text_watched_yesterday">%1$s, watched yesterday</string>
+    <plurals name="subtitle_text_watched_days">
+        <item quantity="one">%1$s, watched %2$d day ago</item>
+        <item quantity="other">%1$s, watched %2$d days ago</item>
+    </plurals>
+    <plurals name="subtitle_text_watched_weeks">
+        <item quantity="one">%1$s, watched %2$d week ago</item>
+        <item quantity="other">%1$s, watched %2$d weeks ago</item>
+    </plurals>
+    <plurals name="subtitle_text_watched_months">
+        <item quantity="one">%1$s, watched %2$d month ago</item>
+        <item quantity="other">%1$s, watched %2$d months ago</item>
+    </plurals>
+    <plurals name="subtitle_text_watched_years">
+        <item quantity="one">%1$s, watched %2$d year ago</item>
+        <item quantity="other">%1$s, watched %2$d years ago</item>
+    </plurals>
+    <!-- What a screen reader says for the line that matched the search. The part is subtitle_search_moment. -->
+    <string name="subtitle_text_matching_line">Matching line. %1$s</string>
+    <!-- The matching line is no longer saved: the glyph, for screen readers, the title and the body, which names the setting's own words. -->
+    <string name="subtitle_text_gone_icon">Subtitles</string>
+    <string name="subtitle_text_gone_title">These subtitles are no longer on your phone</string>
+    <string name="subtitle_text_gone_body">“Keep subtitles for” in Settings decides how long Dewfall keeps them.</string>
+    <!-- The lines couldn't be read: the glyph, for screen readers, and the title. The body is subtitle_search_failed_body. -->
+    <string name="subtitle_text_failed_icon">Couldn\'t read</string>
+    <string name="subtitle_text_failed_title">These subtitles can\'t be shown</string>
 </resources>

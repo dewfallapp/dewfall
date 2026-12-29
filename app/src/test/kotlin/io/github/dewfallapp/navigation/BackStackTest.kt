@@ -2,6 +2,7 @@ package io.github.dewfallapp.navigation
 
 import androidx.navigation3.runtime.NavKey
 import io.github.dewfallapp.core.model.ChannelId
+import io.github.dewfallapp.core.model.SubtitleMoment
 import io.github.dewfallapp.core.model.VideoId
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -18,6 +19,10 @@ private val OTHER = VideoId("dQw4w9WgXcQ")
 // Made-up IDs in a channel ID's form, never real channels'.
 private val CHANNEL = ChannelId("UC" + "0".repeat(21) + "1")
 private val OTHER_CHANNEL = ChannelId("UC" + "0".repeat(21) + "2")
+
+/** A made-up line at 12:30, with "light" matched. */
+private val MOMENT =
+    SubtitleMoment(7, 750.seconds, 754.seconds, "The light from a star", listOf(4..8))
 
 class BackStackTest {
     private val backStack = mutableListOf<NavKey>(InboxKey)
@@ -398,5 +403,55 @@ class BackStackTest {
         val subtitles = listOf(InboxKey, SubtitleSearchKey(entryId = "e"))
         assertFalse(subtitles.showsNavigationBar())
         assertTrue(subtitles.showsMiniPlayer())
+    }
+
+    @Test
+    fun `a moment opens only while the screen it opens from is on top`() {
+        backStack.openSubtitleSearch(InboxKey)
+        val search = backStack.last()
+        backStack.openMoment(search, VIDEO, 15.seconds)
+        backStack.openMoment(search, OTHER, 40.seconds)
+        backStack.openSubtitleText(search, OTHER, MOMENT)
+
+        assertEquals(3, backStack.size)
+        val key = assertIs<PlayerKey>(backStack.last())
+        assertEquals(VIDEO, key.videoId)
+        assertEquals(15_000L, key.startAtMs)
+
+        // A check that ends after the user went back opens nothing.
+        backStack.goBack()
+        backStack.goBack()
+        backStack.openMoment(search, VIDEO, 15.seconds)
+        backStack.openSubtitleText(search, VIDEO, MOMENT)
+        assertEquals(listOf<NavKey>(InboxKey), backStack)
+    }
+
+    @Test
+    fun `the saved subtitles open once, play on top of themselves, and go back to the search`() {
+        backStack.openSubtitleSearch(InboxKey)
+        val search = backStack.last()
+        backStack.openSubtitleText(search, VIDEO, MOMENT)
+        backStack.openSubtitleText(search, OTHER, MOMENT)
+        backStack.openMoment(search, OTHER, 40.seconds)
+
+        assertEquals(3, backStack.size)
+        val text = assertIs<SubtitleTextKey>(backStack.last())
+        assertEquals(VIDEO, text.videoId)
+        assertEquals(7L, text.lineId)
+        assertEquals(750_000L, text.startAtMs)
+        assertEquals(MOMENT.matches, text.matchRanges)
+        assertFalse(backStack.showsNavigationBar())
+        assertTrue(backStack.showsMiniPlayer())
+
+        backStack.openMoment(text, text.videoId, 750.seconds)
+        backStack.openMoment(text, text.videoId, 750.seconds)
+        assertEquals(4, backStack.size)
+        assertEquals(750_000L, assertIs<PlayerKey>(backStack.last()).startAtMs)
+
+        backStack.goBack()
+        assertEquals(text, backStack.last())
+        backStack.close(text)
+        backStack.close(text)
+        assertEquals(listOf(InboxKey, search), backStack)
     }
 }

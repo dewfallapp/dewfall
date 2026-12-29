@@ -460,7 +460,7 @@ A configuration change SHALL keep the Channels screen's scroll position. After t
 
 #### Scenario: Process death
 - **WHEN** the system ends the app's process in the background while the Channels screen shows, and the user comes back
-- **THEN** it shows the same channels at the same scroll position, and the state Android saved holds no channel name, and no channel ID or search text beyond the IDs of open channel pages, the text of open Search YouTube screens, with the start text that Search subtitles gave one, and the text of open Search subtitles screens, in either destination
+- **THEN** it shows the same channels at the same scroll position, and the state Android saved holds no channel name, and no channel ID or search text beyond the IDs of open channel pages, the text of open Search YouTube screens, with the start text that Search subtitles gave one, the text of open Search subtitles screens, and the video ID, line ID, time and places of open saved subtitles screens, in either destination
 
 ### Requirement: The Channels screen keeps channels private
 The Channels screen SHALL never log a channel's ID or name, and SHALL send nothing to any server, apart from the requests for the channel pictures it shows that aren't saved on the phone, as the list-images spec says. Showing it SHALL send no other request to YouTube.

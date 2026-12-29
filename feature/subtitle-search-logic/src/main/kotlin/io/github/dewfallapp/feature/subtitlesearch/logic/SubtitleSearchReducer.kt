@@ -11,36 +11,58 @@ import io.github.dewfallapp.core.mvi.Reducer
  * covers. Only the latest request's answer counts, so the results are always those of a text the
  * field held, and in the end those of its latest text.
  *
- * The screen has no effects, so its effect type is Nothing. See
+ * A tapped moment waits in the state while the ViewModel checks whether its video can play, and the
+ * check's end gives one effect, which opens the video or its saved subtitles. A second tap while
+ * one waits changes nothing, so two quick taps open one screen, for the first tap's moment. See
  * openspec/specs/transcript-search/spec.md.
  */
-object SubtitleSearchReducer : Reducer<SubtitleSearchState, SubtitleSearchIntent, Nothing> {
+object SubtitleSearchReducer :
+    Reducer<SubtitleSearchState, SubtitleSearchIntent, SubtitleSearchEffect> {
     override fun reduce(
         state: SubtitleSearchState,
         intent: SubtitleSearchIntent,
-    ): Next<SubtitleSearchState, Nothing> =
-        Next(
-            when (intent) {
-                is SubtitleSearchIntent.QueryChanged -> state.typed(intent.text)
-                SubtitleSearchIntent.Submit,
-                SubtitleSearchIntent.SearchAgain -> state.searchedAgain()
-                is SubtitleSearchIntent.CoveredChanged -> state.copy(coveredCount = intent.count)
-                SubtitleSearchIntent.CoveredUnreadable -> state.copy(coveredCount = null)
-                is SubtitleSearchIntent.SearchFinished -> state.finished(intent)
-                is SubtitleSearchIntent.SearchFailed -> {
-                    if (state.isLatest(intent.number)) {
-                        state.copy(results = SubtitleResultsArea.Failed)
-                    } else {
-                        state
-                    }
-                }
-                is SubtitleSearchIntent.DownloadsChanged -> state.copy(downloads = intent.statuses)
-                SubtitleSearchIntent.DownloadsUnreadable -> state.copy(downloads = emptyMap())
-                is SubtitleSearchIntent.KeptRead -> state.copy(keptIds = intent.ids)
-                SubtitleSearchIntent.KeptUnreadable -> state.copy(keptIds = emptySet())
-            },
-        )
+    ): Next<SubtitleSearchState, SubtitleSearchEffect> =
+        when (intent) {
+            is SubtitleSearchIntent.OfTap -> state.afterTap(intent)
+            is SubtitleSearchIntent.QueryChanged -> Next(state.typed(intent.text))
+            SubtitleSearchIntent.Submit,
+            SubtitleSearchIntent.SearchAgain -> Next(state.searchedAgain())
+            is SubtitleSearchIntent.CoveredChanged -> Next(state.copy(coveredCount = intent.count))
+            SubtitleSearchIntent.CoveredUnreadable -> Next(state.copy(coveredCount = null))
+            is SubtitleSearchIntent.SearchFinished -> Next(state.finished(intent))
+            is SubtitleSearchIntent.SearchFailed -> Next(state.failed(intent.number))
+            is SubtitleSearchIntent.DownloadsChanged -> {
+                Next(state.copy(downloads = intent.statuses))
+            }
+            SubtitleSearchIntent.DownloadsUnreadable -> Next(state.copy(downloads = emptyMap()))
+            is SubtitleSearchIntent.KeptRead -> Next(state.copy(keptIds = intent.ids))
+            SubtitleSearchIntent.KeptUnreadable -> Next(state.copy(keptIds = emptySet()))
+        }
 }
+
+/** Keeps the first tap until its check ends, and then opens the video or its saved subtitles. */
+private fun SubtitleSearchState.afterTap(
+    intent: SubtitleSearchIntent.OfTap,
+): Next<SubtitleSearchState, SubtitleSearchEffect> =
+    when (intent) {
+        is SubtitleSearchIntent.MomentTapped -> Next(copy(tapped = tapped ?: intent.tap))
+        is SubtitleSearchIntent.MomentChecked -> {
+            if (intent.tap == tapped) {
+                Next(copy(tapped = null), listOf(intent.effect()))
+            } else {
+                Next(this)
+            }
+        }
+        SubtitleSearchIntent.OpenedElsewhere -> Next(copy(tapped = null))
+    }
+
+/** What a checked tap opens: the video at the moment, or its saved subtitles. */
+private fun SubtitleSearchIntent.MomentChecked.effect(): SubtitleSearchEffect =
+    if (canPlay) {
+        SubtitleSearchEffect.OpenVideo(tap.videoId, tap.moment.start)
+    } else {
+        SubtitleSearchEffect.OpenText(tap)
+    }
 
 /**
  * Keeps [text] and makes a request for it, trimmed, or shows the screen as before a search when it
@@ -69,6 +91,10 @@ private fun SubtitleSearchState.requested(query: String): SubtitleSearchState {
 }
 
 private fun SubtitleSearchState.isLatest(number: Long): Boolean = request?.number == number
+
+/** Shows the error, if the search numbered [number] is the latest request. */
+private fun SubtitleSearchState.failed(number: Long): SubtitleSearchState =
+    if (isLatest(number)) copy(results = SubtitleResultsArea.Failed) else this
 
 /** Shows the answer in [intent], if it is for the latest request. */
 private fun SubtitleSearchState.finished(

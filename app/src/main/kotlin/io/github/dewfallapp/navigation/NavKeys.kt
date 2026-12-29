@@ -55,6 +55,31 @@ data class SearchKey(val entryId: String, val startText: String? = null) : NavKe
 @Serializable data class SubtitleSearchKey(val entryId: String) : NavKey
 
 /**
+ * The saved subtitles screen, which Search subtitles opens for a moment of a video that can't play
+ * now. It holds the video's ID, the matching line's ID, the moment's start in milliseconds, and
+ * [matches], the places in the line where the words matched, as the first and last place of each in
+ * turn. They are numbers, so the back stack that Android saves holds no subtitle text, title or
+ * query. [entryId] is a random UUID's text, the entry's content key, as PlayerKey's is.
+ *
+ * All of it but [entryId] is user data, so toString hides it. See ADR 0007 and
+ * docs/architecture.md#navigation.
+ */
+@Serializable
+data class SubtitleTextKey(
+    @Serializable(with = VideoIdSerializer::class) val videoId: VideoId,
+    val lineId: Long,
+    val startAtMs: Long,
+    val matches: List<Int>,
+    val entryId: String,
+) : NavKey {
+    /** [matches] as the ranges they stand for. */
+    val matchRanges: List<IntRange>
+        get() = matches.chunked(2).filter { it.size == 2 }.map { (first, last) -> first..last }
+
+    override fun toString(): String = "SubtitleTextKey(hidden)"
+}
+
+/**
  * The Takeout import screen, which opens from the "No channels yet" state of the inbox or of the
  * Channels screen. [entryId] is a random UUID's text, the entry's content key, as SearchKey's is,
  * so a quick reopen during the closing screen's exit animation gets a new entry, with a new

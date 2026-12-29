@@ -5,6 +5,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.navigation3.runtime.NavKey
 import io.github.dewfallapp.core.model.ChannelId
+import io.github.dewfallapp.core.model.SubtitleMoment
 import io.github.dewfallapp.core.model.VideoId
 import kotlin.time.Duration
 
@@ -92,6 +93,12 @@ internal class AppNavigation(
     }
 
     fun openVideo(videoId: VideoId, startAt: Duration? = null) = current.openVideo(videoId, startAt)
+
+    fun openMoment(from: NavKey, videoId: VideoId, startAt: Duration) =
+        current.openMoment(from, videoId, startAt)
+
+    fun openSubtitleText(from: NavKey, videoId: VideoId, moment: SubtitleMoment) =
+        current.openSubtitleText(from, videoId, moment)
 
     fun openChannel(from: NavKey, channelId: ChannelId) = current.openChannel(from, channelId)
 

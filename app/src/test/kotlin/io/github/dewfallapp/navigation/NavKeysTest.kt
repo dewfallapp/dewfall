@@ -2,6 +2,7 @@ package io.github.dewfallapp.navigation
 
 import androidx.navigation3.runtime.NavKey
 import io.github.dewfallapp.core.model.ChannelId
+import io.github.dewfallapp.core.model.SubtitleMoment
 import io.github.dewfallapp.core.model.VideoId
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -9,7 +10,11 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonObject
 
 private const val ID = "aqz-KE-bpKQ"
 
@@ -163,5 +168,51 @@ class NavKeysTest {
                 Json.decodeFromString(ChannelKey.serializer(), saved)
             }
         assertFalse("not an ID" in error.message.orEmpty())
+    }
+
+    @Test
+    fun `a SubtitleTextKey survives being saved and restored, and its text hides it all`() {
+        val key =
+            SubtitleTextKey(
+                VideoId(ID),
+                lineId = 7,
+                startAtMs = 750_000L,
+                matches = listOf(4, 8, 20, 24),
+                entryId = "6f1c0d4e-0000-4000-8000-000000000006",
+            )
+
+        val saved = Json.encodeToString(SubtitleTextKey.serializer(), key)
+        val restored = Json.decodeFromString(SubtitleTextKey.serializer(), saved)
+
+        assertEquals(key, restored)
+        assertEquals(listOf(4..8, 20..24), restored.matchRanges)
+        assertEquals("SubtitleTextKey(hidden)", key.toString())
+    }
+
+    @Test
+    fun `a SubtitleTextKey made from a result saves none of the line's text or the query`() {
+        val query = "light star"
+        val text = "The light from a star is a mix of colors"
+        val moment = SubtitleMoment(7, 750.seconds, 754.seconds, text, listOf(4..8, 17..20))
+        val search = SubtitleSearchKey(entryId = "6f1c0d4e-0000-4000-8000-000000000007")
+        val backStack = mutableListOf<NavKey>(search)
+
+        backStack.openSubtitleText(search, VideoId(ID), moment)
+        val key = backStack.last() as SubtitleTextKey
+        val saved = Json.encodeToJsonElement(SubtitleTextKey.serializer(), key).jsonObject
+
+        // Exactly these values and no others, so nothing of the text can hide in one.
+        val expected =
+            mapOf(
+                "videoId" to JsonPrimitive(ID),
+                "lineId" to JsonPrimitive(7),
+                "startAtMs" to JsonPrimitive(750_000),
+                "matches" to JsonArray(listOf(4, 8, 17, 20).map(::JsonPrimitive)),
+                "entryId" to JsonPrimitive(key.entryId),
+            )
+        assertEquals<Map<String, Any>>(expected, saved)
+        for (word in (text.split(" ") + query.split(" ")).filter { it.length > 2 }) {
+            assertFalse(word in saved.values.toString(), "A saved value holds a word")
+        }
     }
 }

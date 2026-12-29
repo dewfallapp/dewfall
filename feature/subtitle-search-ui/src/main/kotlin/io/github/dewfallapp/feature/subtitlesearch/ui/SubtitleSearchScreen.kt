@@ -1,8 +1,5 @@
 package io.github.dewfallapp.feature.subtitlesearch.ui
 
-import androidx.annotation.DrawableRes
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -14,10 +11,7 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.input.TextFieldState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -28,35 +22,30 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
 import io.github.dewfallapp.core.designsystem.R as DesignR
 import io.github.dewfallapp.core.designsystem.theme.DewfallSpacing
 import io.github.dewfallapp.core.designsystem.theme.ReadableWidth
+import io.github.dewfallapp.core.model.SubtitleMoment
 import io.github.dewfallapp.core.model.VideoId
 import io.github.dewfallapp.feature.subtitlesearch.logic.SubtitleResultsArea
 import io.github.dewfallapp.feature.subtitlesearch.logic.SubtitleSearchIntent
 import io.github.dewfallapp.feature.subtitlesearch.logic.SubtitleSearchState
+import io.github.dewfallapp.feature.subtitlesearch.logic.TappedMoment
 import java.time.ZoneId
-import kotlin.time.Duration
 import kotlin.time.Instant
-
-/** The round badge behind a message's glyph, as in the SubSearch frame. */
-private val MessageBadgeSize = 64.dp
 
 /**
  * The Search subtitles screen: the back arrow, the title and how many watched videos the search
  * covers, the search field, and what the search found. It is stateless: it shows [state], the
  * field's [textFieldState], and when each video was watched, counted from [now] in [zone]. It
- * reports the search key through [onIntent], a tap on a card's video through [onOpenVideo], a tap
- * on a moment through [onOpenMoment] with its video and its start, "Search YouTube instead" through
- * [onSearchYouTube] with the query, and the back arrow through [onBack].
+ * reports the search key and a tap on a moment through [onIntent], a tap on a card's video through
+ * [onOpenVideo], "Search YouTube instead" through [onSearchYouTube] with the query, and the back
+ * arrow through [onBack].
  *
  * Its background fills the window behind the system bars. Its content sits in one centered column
  * at most ReadableWidth wide, inside the safe drawing area, so nothing is under the system bars,
@@ -70,7 +59,6 @@ internal fun SubtitleSearchScreen(
     zone: ZoneId,
     onIntent: (SubtitleSearchIntent) -> Unit,
     onOpenVideo: (VideoId) -> Unit,
-    onOpenMoment: (VideoId, Duration) -> Unit,
     onSearchYouTube: (String) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
@@ -96,7 +84,9 @@ internal fun SubtitleSearchScreen(
                     now = now,
                     zone = zone,
                     onOpenVideo = onOpenVideo,
-                    onOpenMoment = onOpenMoment,
+                    onTapMoment = { videoId, moment ->
+                        onIntent(SubtitleSearchIntent.MomentTapped(TappedMoment(videoId, moment)))
+                    },
                     onSearchYouTube = onSearchYouTube,
                     modifier = Modifier.weight(1f),
                 )
@@ -163,7 +153,7 @@ private fun ResultsArea(
     now: Instant,
     zone: ZoneId,
     onOpenVideo: (VideoId) -> Unit,
-    onOpenMoment: (VideoId, Duration) -> Unit,
+    onTapMoment: (VideoId, SubtitleMoment) -> Unit,
     onSearchYouTube: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -191,7 +181,7 @@ private fun ResultsArea(
                 now = now,
                 zone = zone,
                 onOpenVideo = onOpenVideo,
-                onOpenMoment = onOpenMoment,
+                onTapMoment = onTapMoment,
                 modifier = modifier,
             )
         }
@@ -268,51 +258,3 @@ private fun noResultsText(coveredCount: Int?, query: String): String =
             )
         }
     }
-
-/**
- * A message in the middle of the area, under its glyph in a round badge, then [extra], such as a
- * note or a button. It scrolls, so a large font or a short window never cuts it off.
- */
-@Composable
-private fun Message(
-    @DrawableRes glyph: Int,
-    glyphDescription: String,
-    title: String,
-    body: String,
-    modifier: Modifier = Modifier,
-    glyphTint: Color = MaterialTheme.colorScheme.onSurfaceVariant,
-    extra: @Composable () -> Unit = {},
-) {
-    Column(
-        modifier =
-            modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(DewfallSpacing.xl),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(DewfallSpacing.md),
-    ) {
-        Box(
-            modifier =
-                Modifier.size(MessageBadgeSize)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.surfaceContainerHigh),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                painter = painterResource(glyph),
-                contentDescription = glyphDescription,
-                tint = glyphTint,
-            )
-        }
-        Text(
-            text = title,
-            style = MaterialTheme.typography.titleLarge,
-            textAlign = TextAlign.Center,
-        )
-        Text(
-            text = body,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-        )
-        extra()
-    }
-}
