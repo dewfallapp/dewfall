@@ -13,8 +13,8 @@ Two pull requests: `feat/74-lines-around-a-moment` (group 1, nothing users see) 
 ## 2. The tap
 
 - [ ] 2.1 `:feature:subtitle-search-logic`: `MomentTapped`, its result and the effects; a second tap while one is pending changes nothing. Reducer tests.
-- [ ] 2.2 `:feature:subtitle-search-ui`: the ViewModel's decision. ViewModel tests: confirmed asks for no files; unconfirmed and none with files, without files, with missing files and with an unreadable check.
-- [ ] 2.3 `:app`: `SubtitleTextKey`, `openSubtitleText`, and `openVideo` from a moment only while the calling screen is on top. BackStackTest and NavKeysTest cover double taps, back, the round trip through serialization, and a toString that hides the contents.
+- [ ] 2.2 `:feature:subtitle-search-ui`: the ViewModel's decision. ViewModel tests: confirmed asks for no files; unconfirmed and none with files, without files, with missing files and with an unreadable check; a connection read or a file check that throws still ends in one effect, and the next tap works.
+- [ ] 2.3 `:app`: `SubtitleTextKey`, `openSubtitleText`, and `openVideo` from a moment only while the calling screen is on top. BackStackTest and NavKeysTest cover double taps, back, the round trip through serialization, and a toString that hides the contents. A test serializes the key made from a search result and checks that it holds none of the line's text and none of the query.
 
 ## 3. The screen
 
@@ -26,7 +26,7 @@ Two pull requests: `feat/74-lines-around-a-moment` (group 1, nothing users see) 
 ## 4. Checks
 
 - [ ] 4.1 The pull request workflow's checks pass locally, and `./gradlew :app:assembleDebugAndroidTest` compiles.
-- [ ] 4.2 Hand checks on emulator-5556, recorded in the pull request: airplane mode with and without a download, the network coming back and going while the screen shows, light and dark, the largest font, TalkBack, rotation in a large window, back, and process end.
+- [ ] 4.2 Hand checks on emulator-5556, recorded in the pull request: airplane mode with and without a download, a network without confirmed internet, the network coming back and going while the screen shows, light and dark, the largest font, TalkBack, rotation in a large window, back, and process end.
 
 ## Workflow follow-up
 

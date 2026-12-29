@@ -37,3 +37,19 @@ None.
 - `:app`: a new back stack key, and emulator tests with a fake connection.
 - AGENTS.md, ADR 0002, docs/architecture.md, docs/testing.md and docs/design/screens.md.
 - No new dependency, request, setting, stored data or permission in the app.
+
+## The maintainer's answers
+
+Answered by the coordinating session under the maintainer's delegation of December 1, 2026, on December 30, 2026, in a cross-session message, about this change at 2ff28211. The pull requests quote the question whole; its choices are quoted here.
+
+1. When a tap opens the text. Options: "Unconfirmed counts as offline (Recommended)" / "Only no network at all counts as offline". Answer: "Unconfirmed counts as offline".
+2. What it offers next. Options: "Button whenever there is a network (Recommended)" / "No button, as the frame". Answer: ""Button whenever there is a network". It adds to the frame, so say so in docs/design/screens.md."
+3. How many lines. Options: "3 each side (Recommended)" / "2, as the frame" / "5". Answer: "3 each side".
+4. Gone or unreadable. Options: "Accept (Recommended)" / "Keep the lines until the screen closes". Answer: "Accept".
+5. Saved state. Options: "Allow the places (Recommended)" / "IDs and times only, highlight lost on rotation and restore". Answer: ""Allow the places", as numbers only, with the video's ID, the line's ID and the time. Never the query, a line's text, a title or a channel name. My brief's "IDs and times only" is widened by this answer. Check whether PRIVACY.md describes saved state, and update it if it does."
+6. Accessibility. Options: "Accept (Recommended)" / "Change". Answer: "Accept".
+7. ADR 0002 and AGENTS.md. Options: "Accept the exception (Recommended)" / "Two new modules, shared parts moved to core". Answer: ""Accept the exception", with a dated note in ADR 0002 and in AGENTS.md that quotes this question and answer."
+
+"The change offline-text-view is approved at 2ff28211, and so is the split into two PRs. A later behavior change needs a new approval. Conditions: (a) A tap must never stay pending: if the connection or file check fails, the tap still ends in one effect. Test it. (b) Test that the saved state holds none of the line's text and none of the query. (c) By hand, check a network without confirmed internet as well as airplane mode. If the emulator can't make one, tell me before the merge desk hand-off."
+
+Tasks 2.2, 2.3 and 4.2 cover conditions (a), (b) and (c). PRIVACY.md doesn't describe the state Android saves, so it doesn't change.
