@@ -185,11 +185,11 @@ A configuration change, such as a theme change, a fold or a resized window, SHAL
 
 #### Scenario: Process death
 - **WHEN** the system ends the app's process in the background while the inbox shows, and the user comes back
-- **THEN** the inbox shows the same videos, and the state Android saved holds no video title or channel name, and no video ID, channel ID or search text beyond those of open video screens, open channel pages, open Search YouTube screens, with the start text that Search subtitles gave one, and open Search subtitles screens, in any destination, as the player, subscriptions, youtube-search and transcript-search specs allow
+- **THEN** the inbox shows the same videos, and the state Android saved holds no video title or channel name, and no video ID, channel ID or search text beyond those of open video screens, open channel pages, open Search YouTube screens, with the start text that Search subtitles gave one, and open Search subtitles screens, and beyond the video ID, line ID, time and places of an open saved subtitles screen, in any destination, as the player, subscriptions, youtube-search and transcript-search specs allow
 
 #### Scenario: Process death on a page opened from the inbox
 - **WHEN** the system ends the app's process while a video screen or channel page opened from the inbox shows
-- **THEN** the state Android saved holds that page's own video or channel ID, as the player spec and the subscriptions spec allow, nothing from the inbox, and from the Channels and Downloads destinations only the IDs of their open channel pages, the text of their open Search YouTube screens, with the start text that Search subtitles gave one, and the text of their open Search subtitles screens. Those destinations hold no video screen then, because the navigation bar hides on the video screen, so a video screen is only ever the last screen of the destination that shows
+- **THEN** the state Android saved holds that page's own video or channel ID, as the player spec and the subscriptions spec allow, nothing from the inbox, and from the Channels and Downloads destinations only the IDs of their open channel pages, the text of their open Search YouTube screens, with the start text that Search subtitles gave one, the text of their open Search subtitles screens, and the video ID, line ID, time and places of their open saved subtitles screens. Those destinations hold no video screen then, because the navigation bar hides on the video screen, so a video screen is only ever the last screen of the destination that shows
 
 ### Requirement: The inbox keeps videos private
 The inbox SHALL never log a video's ID or title, or a channel's ID or name, and SHALL send nothing to any server, apart from the requests for the images it shows, as the list-images spec says, the requests of a check for new videos that the user started or that the app runs by itself, as the background-sync spec says, and the requests of a download that the user started. A check's requests SHALL go only to YouTube, through the YouTube layer, and to YouTube's image hosts for the subscribed channels' pictures, as the subscriptions spec's "A check keeps each subscribed channel's picture" says. A download's requests SHALL go only to YouTube, through the YouTube layer, and to i.ytimg.com, YouTube's image host for thumbnails, for the download's one thumbnail request, as the downloads spec's "Downloads stay private" says, which also allows the requests that save a finished download's subtitles. Showing the inbox SHALL send no request to YouTube, apart from the requests for its images, as the list-images spec says, and from going on with a download the user started that Android couldn't schedule while the app didn't show, as the downloads spec says, and from the app's own check when it is due.
@@ -226,7 +226,7 @@ The app SHALL show a navigation bar at the bottom with four destinations, "Inbox
 - **THEN** the inbox shows, and "Inbox" is selected
 
 ### Requirement: The navigation bar shows only where it leads
-The navigation bar SHALL show on the inbox, the Channels screen, the Downloads screen, the Settings screen and a channel page. It SHALL hide on Search YouTube, Search subtitles, the video screen and the battery step opened from Settings. While a channel page shows, the destination it was opened from SHALL be selected.
+The navigation bar SHALL show on the inbox, the Channels screen, the Downloads screen, the Settings screen and a channel page. It SHALL hide on Search YouTube, Search subtitles, the saved subtitles screen, the video screen and the battery step opened from Settings. While a channel page shows, the destination it was opened from SHALL be selected.
 
 #### Scenario: A channel page from the Channels screen
 - **WHEN** the user opens a channel from the Channels screen
@@ -251,6 +251,10 @@ The navigation bar SHALL show on the inbox, the Channels screen, the Downloads s
 #### Scenario: The battery step from Settings
 - **WHEN** the user taps "Battery setting" in Settings
 - **THEN** no navigation bar shows
+
+#### Scenario: Saved subtitles
+- **WHEN** the phone is offline and the user taps a moment of a video that isn't on the phone, in Search subtitles
+- **THEN** the saved subtitles show, and no navigation bar shows
 
 ### Requirement: Each destination keeps its own history
 Each destination SHALL keep the screens opened from it and their state, such as a channel page opened from the Channels screen, while another destination shows, and across configuration changes and process death. Showing a destination again SHALL show its last screen as it was.
