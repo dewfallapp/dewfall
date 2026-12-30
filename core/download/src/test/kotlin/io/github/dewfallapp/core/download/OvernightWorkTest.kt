@@ -931,6 +931,7 @@ internal class FakeAppDownloads(
     private val onRetry: suspend () -> Unit = {},
     private val deleted: Int = 0,
     private val onDeleteOld: suspend (Instant) -> Unit = {},
+    var failures: Int = 0,
 ) : AppDownloads {
     val calls = mutableListOf<String>()
 
@@ -952,8 +953,14 @@ internal class FakeAppDownloads(
         return outcome
     }
 
-    override suspend fun retrySubtitles() {
+    /** The count of failed subtitle saves that each try of the waiting ones got. */
+    val retriedWith = mutableListOf<Int>()
+
+    override fun subtitleFailures(): Int = failures
+
+    override suspend fun retrySubtitles(failuresAtStart: Int) {
         retries++
+        retriedWith += failuresAtStart
         onRetry()
     }
 

@@ -11,10 +11,12 @@ import io.github.dewfallapp.core.model.SubtitleLine
 import io.github.dewfallapp.core.model.SubtitleTrack
 import io.github.dewfallapp.core.model.VideoId
 import io.github.dewfallapp.core.model.YouTubeResult
+import java.util.concurrent.atomic.AtomicInteger
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Clock
+import kotlin.time.Instant
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -47,7 +49,8 @@ internal enum class SaveOutcome {
 
     /**
      * An overnight retry found that the save no longer waits, or had its tries, because another try
-     * ended first, so it sent nothing and wrote nothing.
+     * ended first, or that a save failed with [YOUTUBE_FAILED] during the run, so it sent nothing
+     * and wrote nothing.
      */
     SKIPPED,
 }
@@ -78,6 +81,9 @@ constructor(
     private val log = logger.withTag("Subtitles")
     private val lock = Mutex()
 
+    /** The tries that ended YOUTUBE_FAILED since the process started. */
+    private val failures = AtomicInteger()
+
     override suspend fun afterWatched(videoId: VideoId) {
         if (wantCaught(videoId)) scope.launch { tryCaught(videoId) }
     }
@@ -90,20 +96,27 @@ constructor(
         if (wantCaught(videoId)) tryCaught(videoId)
     }
 
-    override suspend fun retryWaiting() {
+    override fun youTubeFailures(): Int = failures.get()
+
+    override suspend fun retryWaiting(failuresAtStart: Int) {
         val waiting = subtitlesDao.waiting(SAVE_TRIES)
         var tried = 0
         for (id in waiting) {
-            val outcome = trySave(VideoId(id), retry = true)
+            val outcome = trySave(VideoId(id), failuresAtStart)
             if (outcome != SaveOutcome.SKIPPED) tried++
-            // Nothing from YouTube loads now, so the rest would fail too, and each try sends.
-            if (outcome == SaveOutcome.YOUTUBE_FAILED) break
+            // This try or another save found that nothing from YouTube loads now, so the rest would
+            // fail too, and each try sends.
+            if (youTubeFailures() != failuresAtStart) break
         }
-        log.info(
-            "Waiting subtitle saves tried",
-            LogField.count("tried", tried),
-            LogField.count("waiting", waiting.size),
-        )
+        if (tried == 0 && waiting.isNotEmpty() && youTubeFailures() != failuresAtStart) {
+            log.info("Waiting subtitle saves skipped", LogField.count("waiting", waiting.size))
+        } else {
+            log.info(
+                "Waiting subtitle saves tried",
+                LogField.count("tried", tried),
+                LogField.count("waiting", waiting.size),
+            )
+        }
     }
 
     /**
@@ -139,15 +152,20 @@ constructor(
 
     /**
      * Tries to save the subtitles of the video with [videoId] once, and records how it ended.
-     * Throws when recording the outcome fails. A [retry] first checks, inside the lock, that the
-     * save still waits with fewer than [SAVE_TRIES] tries, because a try that held the lock when
-     * the overnight work read the waiting saves may have ended it, and returns SKIPPED otherwise.
+     * Throws when recording the outcome fails. With [failuresAtStart], it is an overnight retry. A
+     * try that held the lock before it may have failed with nothing from YouTube loading, so the
+     * count is no longer [failuresAtStart], or may have ended the save. So a retry first checks
+     * both, inside the lock, and returns SKIPPED when one holds.
      */
-    internal suspend fun trySave(videoId: VideoId, retry: Boolean = false): SaveOutcome =
+    internal suspend fun trySave(videoId: VideoId, failuresAtStart: Int? = null): SaveOutcome =
         lock.withLock {
-            val row = if (retry) subtitlesDao.state(videoId.value) else null
-            val skip = retry && (row?.state != SubtitlesState.WAITING || row.tries >= SAVE_TRIES)
+            val skip =
+                failuresAtStart != null &&
+                    (youTubeFailures() != failuresAtStart ||
+                        !subtitlesDao.state(videoId.value).hasTriesLeft())
             val outcome = if (skip) SaveOutcome.SKIPPED else attemptOrPhoneFailure(videoId)
+            // Counted before the write below, so a write that throws doesn't hide the failure.
+            if (outcome == SaveOutcome.YOUTUBE_FAILED) failures.incrementAndGet()
             val now = clock.now()
             when (outcome) {
                 SaveOutcome.SAVED,
@@ -189,46 +207,51 @@ constructor(
     private suspend fun readAndSave(videoId: VideoId, details: Details): SaveOutcome =
         when (val read = reader.read(videoId)) {
             is Read.Lines -> {
-                save(videoId, read.track, details, read.lines)
+                subtitlesDao.save(videoId, read.track, details, read.lines, clock.now())
                 log.info("Subtitles saved", LogField.count("lines", read.lines.size))
                 SaveOutcome.SAVED
             }
             is Read.Ended -> read.outcome
             Read.Expired -> SaveOutcome.VIDEO_FAILED
         }
+}
 
-    private suspend fun save(
-        videoId: VideoId,
-        track: SubtitleTrack,
-        details: Details,
-        lines: List<SubtitleLine>,
-    ) {
-        val now = clock.now()
-        val row =
-            VideoSubtitlesEntity(
-                videoId = videoId.value,
-                state = SubtitlesState.SAVED,
-                languageTag = track.languageTag,
-                autoGenerated = track.isAutoGenerated,
-                title = details.title,
-                channelId = details.channelId,
-                channelName = details.channelName,
-                durationMs = details.durationMs,
-                thumbnails = details.thumbnails,
-                savedAt = now,
-                tries = subtitlesDao.state(videoId.value)?.tries ?: 0,
-                triedAt = now,
-            )
-        subtitlesDao.save(
-            row,
-            lines.map {
-                SubtitleLineEntity(
-                    videoId = videoId.value,
-                    startMs = it.start.inWholeMilliseconds,
-                    endMs = it.end.inWholeMilliseconds,
-                    text = it.text,
-                )
-            },
+/** Whether the save still waits with fewer than [SAVE_TRIES] tries. */
+private fun VideoSubtitlesEntity?.hasTriesLeft(): Boolean =
+    this != null && state == SubtitlesState.WAITING && tries < SAVE_TRIES
+
+/** Saves [lines] of [track], with the video's [details], as the subtitles of [videoId]. */
+private suspend fun SubtitlesDao.save(
+    videoId: VideoId,
+    track: SubtitleTrack,
+    details: Details,
+    lines: List<SubtitleLine>,
+    now: Instant,
+) {
+    val row =
+        VideoSubtitlesEntity(
+            videoId = videoId.value,
+            state = SubtitlesState.SAVED,
+            languageTag = track.languageTag,
+            autoGenerated = track.isAutoGenerated,
+            title = details.title,
+            channelId = details.channelId,
+            channelName = details.channelName,
+            durationMs = details.durationMs,
+            thumbnails = details.thumbnails,
+            savedAt = now,
+            tries = state(videoId.value)?.tries ?: 0,
+            triedAt = now,
         )
-    }
+    save(
+        row,
+        lines.map {
+            SubtitleLineEntity(
+                videoId = videoId.value,
+                startMs = it.start.inWholeMilliseconds,
+                endMs = it.end.inWholeMilliseconds,
+                text = it.text,
+            )
+        },
+    )
 }

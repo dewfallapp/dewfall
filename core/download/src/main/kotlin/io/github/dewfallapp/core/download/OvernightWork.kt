@@ -152,8 +152,14 @@ internal interface AppDownloads {
     /** Runs the app's own downloads, as [DownloadRunner.runForApp] does. */
     suspend fun run(): AppRunOutcome
 
-    /** Tries the waiting subtitle saves again, as [SubtitleSaves.retryWaiting] does. */
-    suspend fun retrySubtitles()
+    /** The count of subtitle saves that [SubtitleSaves.youTubeFailures] gives. */
+    fun subtitleFailures(): Int
+
+    /**
+     * Tries the waiting subtitle saves again, as [SubtitleSaves.retryWaiting] does, for the run
+     * that started when [subtitleFailures] was [failuresAtStart].
+     */
+    suspend fun retrySubtitles(failuresAtStart: Int)
 
     /**
      * Deletes the subtitles that are old for the run that started at [runStart], as
@@ -180,7 +186,10 @@ constructor(
 
     override suspend fun run(): AppRunOutcome = runner.runForApp(progress.create())
 
-    override suspend fun retrySubtitles() = subtitles.retryWaiting()
+    override fun subtitleFailures(): Int = subtitles.youTubeFailures()
+
+    override suspend fun retrySubtitles(failuresAtStart: Int) =
+        subtitles.retryWaiting(failuresAtStart)
 
     override suspend fun deleteOldSubtitles(runStart: Instant): Int =
         oldSubtitles.deleteOld(runStart)
@@ -439,20 +448,22 @@ internal class OvernightWorker(
 }
 
 /**
- * Records when the night began for cleanup, first of all, so a run stopped during its check still
- * marks it. Then it runs the check, unless the work's own check already finished in this period,
- * queues the inbox's videos that never had a download, only after a check that ran and ended,
- * deletes the downloads that cleanup says are due, counting from [runStart] or the night's first
- * run, deletes the subtitles that are old for [runStart], whose failure is only logged, runs the
- * app's own downloads, and tries the waiting subtitle saves again, unless YouTube blocked the
- * downloads or [end] went to the relaunch; that step counts toward no try, and its failure is only
- * logged. Then [nextTry] decides whether the work tries again soon; a cleanup that fails asks for
- * no try, and so does a run whose [end] went to the #288 relaunch, which already set the next run.
- * Every end is a success, so WorkManager's own backoff never counts, and a try moves the next run
- * instead. A cancel, when WorkManager stops the worker, is thrown on and asks for no try, so
- * WorkManager runs the work again once its constraints hold, and that run goes on where this one
- * stopped. Nothing else escapes it. See the background-sync and cleanup specs and ADR 0012's note
- * for #61.
+ * Reads the count of failed subtitle saves, first of all, so the step at the end sees each save
+ * that failed during the run. Records when the night began for cleanup, before the check, so a run
+ * stopped during its check still marks it. Then it runs the check, unless the work's own check
+ * already finished in this period, queues the inbox's videos that never had a download, only after
+ * a check that ran and ended, deletes the downloads that cleanup says are due, counting from
+ * [runStart] or the night's first run, deletes the subtitles that are old for [runStart], whose
+ * failure is only logged, runs the app's own downloads, and tries the waiting subtitle saves again,
+ * unless YouTube blocked the downloads, [end] went to the relaunch, or a subtitle save failed
+ * during the run because nothing from YouTube loads; that step counts toward no try, and its
+ * failure is only logged. Then [nextTry] decides whether the work tries again soon; a cleanup that
+ * fails asks for no try, and so does a run whose [end] went to the #288 relaunch, which already set
+ * the next run. Every end is a success, so WorkManager's own backoff never counts, and a try moves
+ * the next run instead. A cancel, when WorkManager stops the worker, is thrown on and asks for no
+ * try, so WorkManager runs the work again once its constraints hold, and that run goes on where
+ * this one stopped. Nothing else escapes it. See the background-sync and cleanup specs and ADR
+ * 0012's note for #61.
  */
 internal suspend fun overnightRun(
     checker: UploadsChecker,
@@ -464,6 +475,7 @@ internal suspend fun overnightRun(
     log: Logger,
     end: RunEnd = RunEnd(),
 ): ListenableWorker.Result {
+    val failuresAtStart = downloads.subtitleFailures()
     val night = startNight(cleanup, runStart, log)
     val check =
         if (checkEnded.isRecent()) {
@@ -477,8 +489,11 @@ internal suspend fun overnightRun(
     // A stop that came after the downloads ended is thrown on too, and asks for nothing.
     currentCoroutineContext().ensureActive()
     // A YouTube block ends the night, and a run that the watch relaunches ends, so neither sends a
-    // subtitle save's requests.
-    if (outcome != AppRunOutcome.YOUTUBE && !end.relaunched()) retrySubtitles(downloads, log)
+    // subtitle save's requests. The step itself sends nothing after a subtitle save that failed
+    // during the run because nothing from YouTube loads.
+    if (outcome != AppRunOutcome.YOUTUBE && !end.relaunched()) {
+        retrySubtitles(downloads, failuresAtStart, log)
+    }
     settleTries(nextTry, check, outcome, end, log)
     return ListenableWorker.Result.success()
 }

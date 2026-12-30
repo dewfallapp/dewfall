@@ -164,7 +164,9 @@ internal class RecordingAppDownloads(
         return 0
     }
 
-    override suspend fun retrySubtitles() = Unit
+    override fun subtitleFailures() = 0
+
+    override suspend fun retrySubtitles(failuresAtStart: Int) = Unit
 }
 
 /** A check time in memory, which says no check ended in this period until one is marked. */
