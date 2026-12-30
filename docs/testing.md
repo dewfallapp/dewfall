@@ -1049,6 +1049,15 @@ The inbox's reducer, ViewModel, DAO and screenshot tests cover its rules and its
 - **The log.** Check that `adb logcat` shows no video ID or title, and no channel ID or name.
 - **Checking for new videos.** Turn the network back on with `adb shell svc wifi enable` and `adb shell svc data enable`. Subscribe to two channels, then tap "Check for new videos": the line under "Dewfall" reads "Checking for new videos", the glyph turns, a second tap does nothing, and the channels' new videos show once it ends, with "Inbox" again. Start a check and open Search YouTube while it runs, then come back: it still runs, or has ended with the videos saved. With airplane mode on, a check shows the connection banner with "Try again", which starts a check again. With animations off (`adb shell settings put global animator_duration_scale 0`), the glyph stays still and the words still change; put the scale back to 1 after. With TalkBack, the screen reader says "Checking for new videos" when a check starts. `adb logcat -s Dewfall.UploadsCheck` shows only counts and the failure's name.
 
+## Checking the app icon by hand
+
+AppIconTest checks the icon's files and colors, but no test sees what Android draws. So a change to the icon, the launch theme or the media notification's small icon gets these checks on Android 10 (API 29), Android 12 or 13, and the newest Android. Open the app from the launcher each time, not with `adb shell am start`, because Android may leave the icon off the splash screen otherwise. End the app before each cold start with `adb shell am force-stop io.github.dewfallapp`.
+
+- **The launcher.** The home screen and the app drawer show the pale drop with its moon on green, with the whole drop inside the launcher's shape. On Android 17, the wallpaper settings offer other icon shapes under Icons, Shape: the drop stays whole in each.
+- **Themed icons.** On Android 13 or later, turn on themed icons in the wallpaper settings, which Android 17 calls "Minimal" under Icons, Style: the drop and the moon show in the wallpaper's two colors, in light and in dark mode.
+- **The splash screen.** On Android 12 and later, light mode shows the whole icon. Dark mode shows the drop alone on Android 12 and 13, and the whole icon or the drop alone on Android 14 and later, because the colors there are close to Android's limit ([architecture.md](architecture.md#the-theme)). The moon shows each time. Android 10 shows only the surface color.
+- **The media notification.** While a video plays on Android 10, the status bar and the notification in the shade show the small drop, and its moon can be seen. On the newest Android, the media player in the shade shows it, and on December 31, 2026, Android 17's status bar showed no icon for it. Check light and dark.
+
 ## Checking images by hand
 
 Screenshot tests show only made-up fills, and the unit and emulator tests send no image request, so a change to the image loader, its rules or a row's image gets these checks on an emulator or phone with a network, Android 10 (API 29) and the newest Android:
