@@ -4,19 +4,19 @@ One pull request, `feat/336-offline-inbox`, which closes #336.
 
 ## 1. State
 
-- [ ] 1.1 `:feature:inbox-logic`: `offline`, `ConnectionChanged`, the offline banner before the check's and the storage banner, and `cantStream`. Reducer and state tests: every pair of banners and all three, each content, a running check, and `cantStream` for every download status online, offline and with unreadable statuses. Verify with `./gradlew :feature:inbox-logic:test`.
-- [ ] 1.2 `:feature:inbox-ui`: InboxViewModel reads PhoneConnection with the rest. ViewModel tests with virtual time: a first NONE counts at once; NONE after another answer counts at 1 second and not before; a gap shorter than 1 second never shows; UNCONFIRMED counts as online; a read that throws counts as online and leaves the rest of the inbox working; no read while the inbox doesn't show; an inbox that stopped reading while online and starts again while offline says so at once, although its state still said online. Verify with `./gradlew :feature:inbox-ui:testDebugUnitTest`.
+- [x] 1.1 `:feature:inbox-logic`: `offline`, `ConnectionChanged`, the offline banner before the check's and the storage banner, and `cantStream`. Reducer and state tests: every pair of banners and all three, each content, a running check, and `cantStream` for every download status online, offline and with unreadable statuses. Verify with `./gradlew :feature:inbox-logic:test`.
+- [x] 1.2 `:feature:inbox-ui`: InboxViewModel reads PhoneConnection with the rest. ViewModel tests with virtual time: a first NONE counts at once; NONE after another answer counts at 1 second and not before; a gap shorter than 1 second never shows; UNCONFIRMED counts as online; a read that throws counts as online and leaves the rest of the inbox working; no read while the inbox doesn't show; an inbox that stopped reading while online and starts again while offline says so at once, although its state still said online. Verify with `./gradlew :feature:inbox-ui:testDebugUnitTest`.
 
 ## 2. Screen
 
-- [ ] 2.1 `:core:designsystem`: `ic_cloud_off` from the same Material Symbols commit as the other glyphs. `:core:ui`: `CantStreamWords()`.
-- [ ] 2.2 `:feature:inbox-ui`: the banner and the rows. Previews and screenshot tests in light, dark, large font and dynamic color: every row state offline, and "You're all caught up" offline. Look at every new image, and check that no existing one changed.
+- [x] 2.1 `:core:designsystem`: `ic_cloud_off` from the same Material Symbols commit as the other glyphs. `:core:ui`: `CantStreamWords()`.
+- [x] 2.2 `:feature:inbox-ui`: the banner and the rows. Previews and screenshot tests in light, dark, large font and dynamic color: every row state offline, and "You're all caught up" offline. Look at every new image, and check that no existing one changed.
 - [ ] 2.3 `:app`: an emulator test, InboxOfflineTest, with FakePhoneConnection: going offline and back while the inbox is open changes the banner, the row's words and its button; the banner is a polite live region and the row isn't one; an unconfirmed network changes nothing; a tap on the row opens the video screen and back returns. Verify it, and OfflineTextTest, whose inbox is now offline too, on emulator-5556, API 29 and API 37.
 
 ## 3. Docs
 
 - [ ] 3.1 docs/testing.md: what InboxOfflineTest checks, a hand check of the offline inbox, the "Offline" hand check's banner and row words, and the three that this change makes false. In "Checking the inbox by hand", "Process death" and "Checking for new videos" get the check's banner with a network that Android reports but that reaches nothing, a private DNS host that doesn't exist, instead of with no network. In "Checking the overnight check by hand", "No connection" expects the offline banner and no check's banner. Verify each by doing it.
-- [ ] 3.2 docs/architecture.md: what the inbox reads and shows, the check's reason in "Errors from YouTube" for not looking at the connection, and PhoneConnection's third user. docs/design/screens.md: which rows say "Can't stream right now" and which keep their words. Verify each name exists in the code.
+- [x] 3.2 docs/architecture.md: what the inbox reads and shows, the check's reason in "Errors from YouTube" for not looking at the connection, and PhoneConnection's third user. docs/design/screens.md: which rows say "Can't stream right now" and which keep their words. Verify each name exists in the code.
 
 ## 4. Checks
 
