@@ -21,6 +21,7 @@ import io.github.dewfallapp.core.data.subscriptions.SubscriptionsRepository
 import io.github.dewfallapp.core.data.subscriptions.UploadsChecker
 import io.github.dewfallapp.core.playback.PlaybackConnection
 import io.github.dewfallapp.core.ui.R as CoreUiR
+import io.github.dewfallapp.fake.FakeNetwork
 import io.github.dewfallapp.fake.FakePhoneConnection
 import io.github.dewfallapp.fake.TestVideo
 import io.github.dewfallapp.feature.inbox.ui.R as InboxR
@@ -66,10 +67,12 @@ class InboxOfflineTest {
     @Inject lateinit var subscriptions: SubscriptionsRepository
     @Inject lateinit var checker: UploadsChecker
     @Inject lateinit var connection: FakePhoneConnection
+    @Inject lateinit var network: FakeNetwork
     @Inject lateinit var playback: PlaybackConnection
 
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
 
+    private val check = context.getString(InboxR.string.inbox_check)
     private val banner = hasText(context.getString(InboxR.string.inbox_offline))
     private val row = hasText(TestVideo.TITLE)
     private val offlineRow =
@@ -117,6 +120,28 @@ class InboxOfflineTest {
         assertEquals(0, count(offlineRow))
     }
 
+    /**
+     * A screen reader reads a live region when it appears, so a new banner after each check is what
+     * has it read again. The fake YouTube doesn't answer, as on a phone with no network.
+     */
+    @Test
+    fun aCheckWhileOfflinePutsANewBannerInPlace() {
+        network.setReachable(false)
+        connection.state.value = ConnectionState.NONE
+        waitForNode(banner)
+        var shown = bannerId()
+
+        repeat(2) {
+            compose.onNode(hasContentDescription(check)).performClick()
+            compose.waitUntil(SCREEN_TIMEOUT_MS) { count(banner) == 1 && bannerId() != shown }
+            shown = bannerId()
+        }
+
+        // The app's own state, such as the tick of the check's line, leaves the banner alone.
+        compose.waitForIdle()
+        assertEquals(shown, bannerId())
+    }
+
     @Test
     fun aNetworkThatAndroidHasNotConfirmedIsNotOffline() {
         connection.state.value = ConnectionState.NONE
@@ -144,6 +169,9 @@ class InboxOfflineTest {
     }
 
     private val isLiveRegion = SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion)
+
+    private fun bannerId(): Int =
+        compose.onNode(isLiveRegion and hasAnyDescendant(banner)).fetchSemanticsNode().id
 
     private fun count(matcher: SemanticsMatcher): Int =
         compose.onAllNodes(matcher).fetchSemanticsNodes().size

@@ -122,6 +122,7 @@ internal fun InboxScreen(
                     banners =
                         InboxBanners(
                             offline = state.offlineBanner,
+                            offlineChecks = state.offlineChecks,
                             check = state.banner,
                             storage = state.storageBanner,
                             onTryAgain = onCheck,

@@ -9,6 +9,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
@@ -155,26 +156,34 @@ internal fun StorageBanner(
 /**
  * The banner while the phone is offline, as the design system's Banner gives its offline kind:
  * wifi_off in the neutral color, and no button. It goes when the phone has a network again.
+ *
+ * A screen reader reads a banner when it appears. A new count of [offlineChecks], the user's checks
+ * that ended offline, puts a new banner in place of the old one, so the screen reader reads it
+ * again while nothing changes on the screen. View.announceForAccessibility is deprecated.
  */
 @Composable
-internal fun OfflineBanner(modifier: Modifier = Modifier) {
-    Banner(
-        message = stringResource(R.string.inbox_offline),
-        glyph = painterResource(DesignR.drawable.ic_wifi_off),
-        glyphDescription = stringResource(R.string.inbox_check_failed_network_icon),
-        glyphTint = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = modifier,
-    )
+internal fun OfflineBanner(offlineChecks: Int, modifier: Modifier = Modifier) {
+    key(offlineChecks) {
+        Banner(
+            message = stringResource(R.string.inbox_offline),
+            glyph = painterResource(DesignR.drawable.ic_wifi_off),
+            glyphDescription = stringResource(R.string.inbox_check_failed_network_icon),
+            glyphTint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = modifier,
+        )
+    }
 }
 
 /**
- * The inbox's one banner and its actions: the one that says that the phone is [offline], or else
- * the [check]'s banner of a check that stopped early, whose "Try again" calls [onTryAgain], or else
- * the [storage] banner while the app's own downloads wait for space, whose buttons call
- * [onRaiseLimit] and [onManageDownloads], or neither.
+ * The inbox's one banner and its actions: the one that says that the phone is [offline], which is
+ * read again with each new count of [offlineChecks], or else the [check]'s banner of a check that
+ * stopped early, whose "Try again" calls [onTryAgain], or else the [storage] banner while the app's
+ * own downloads wait for space, whose buttons call [onRaiseLimit] and [onManageDownloads], or
+ * neither.
  */
 internal class InboxBanners(
     val offline: Boolean,
+    val offlineChecks: Int,
     val check: UploadsCheckFailure?,
     val storage: SpaceWait?,
     val onTryAgain: () -> Unit,
@@ -188,7 +197,7 @@ internal fun InboxBanner(banners: InboxBanners, modifier: Modifier = Modifier) {
     val check = banners.check
     val storage = banners.storage
     when {
-        banners.offline -> OfflineBanner(modifier)
+        banners.offline -> OfflineBanner(banners.offlineChecks, modifier)
         check != null -> {
             CheckBanner(failure = check, onTryAgain = banners.onTryAgain, modifier = modifier)
         }

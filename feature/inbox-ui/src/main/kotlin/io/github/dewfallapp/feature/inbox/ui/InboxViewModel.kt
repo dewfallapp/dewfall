@@ -30,6 +30,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
@@ -99,7 +100,7 @@ constructor(
 
     override fun runSideEffects(intent: InboxIntent) {
         when (intent) {
-            InboxIntent.CheckForNewVideos -> checker.start()
+            InboxIntent.CheckForNewVideos -> checkForUser()
             is InboxIntent.Download -> {
                 viewModelScope.launch(writeFailed) { downloads.download(intent.video) }
             }
@@ -107,6 +108,19 @@ constructor(
                 viewModelScope.launch(writeFailed) { downloads.pause(intent.videoId) }
             }
             else -> Unit
+        }
+    }
+
+    /**
+     * Starts the check, and says when it ended. The checker's state says that a check runs before
+     * [UploadsChecker.start] returns, so this misses no end, however short the check is. The reads
+     * in [readWhileShown] can miss one, because a StateFlow skips values.
+     */
+    private fun checkForUser() {
+        checker.start()
+        viewModelScope.launch {
+            checker.state.first { !it.running }
+            dispatch(InboxIntent.UserCheckEnded)
         }
     }
 

@@ -52,7 +52,9 @@ sealed interface InboxContent {
  * [savedSubtitleIds] are the videos whose subtitles are saved on the phone, whose rows show the
  * searchable mark; it is empty until the phone answers and while it can't be read. [offline] is
  * whether the phone has no network, and false until Android answers and while the connection can't
- * be read. The IDs are user data, so never log them.
+ * be read. [offlineCheck] is whether the user started a check while the offline banner showed, and
+ * the phone has been offline since. [offlineChecks] counts such checks that ended, and each one has
+ * a screen reader read the banner again. The IDs are user data, so never log them.
  */
 data class InboxState(
     val content: InboxContent? = null,
@@ -61,6 +63,8 @@ data class InboxState(
     val spaceWait: SpaceWait? = null,
     val savedSubtitleIds: Set<VideoId> = emptySet(),
     val offline: Boolean = false,
+    val offlineCheck: Boolean = false,
+    val offlineChecks: Int = 0,
 ) : MviState {
     /**
      * The download status that the row of the video with [videoId] shows, or null for none while
@@ -124,6 +128,9 @@ data class InboxState(
 sealed interface InboxIntent : MviIntent {
     /** The user tapped "Check for new videos", or "Try again" on the banner. */
     data object CheckForNewVideos : InboxIntent
+
+    /** The check that the user's tap started, or joined, has ended, however it ended. */
+    data object UserCheckEnded : InboxIntent
 
     /** The app's check for new videos is now [check]. */
     data class CheckChanged(val check: UploadsCheck) : InboxIntent

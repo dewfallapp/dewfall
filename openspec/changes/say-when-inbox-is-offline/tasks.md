@@ -13,6 +13,9 @@ One pull request, `feat/336-offline-inbox`, which closes #336.
 - [x] 2.2 `:feature:inbox-ui`: the banner and the rows. Previews and screenshot tests in light, dark, large font and dynamic color: every row state offline, and "You're all caught up" offline. Look at every new image, and check that no existing one changed.
 - [x] 2.3 `:app`: an emulator test, InboxOfflineTest, with FakePhoneConnection: going offline and back while the inbox is open changes the banner, the row's words and its button; the banner is a polite live region and the row isn't one; an unconfirmed network changes nothing; a tap on the row opens the video screen and back returns. Verify it, and OfflineTextTest, whose inbox is now offline too, on emulator-5556, API 29 and API 37.
 
+- [x] 2.4 A check that the user runs offline has the banner read again when it ends: reducer and ViewModel tests, a second check in a row, a check during which the phone goes offline, and a check of the app's own.
+- [ ] 2.5 InboxOfflineTest: a new banner takes the old one's place after each of two offline checks. Verify it on emulator-5556, API 37.
+
 ## 3. Docs
 
 - [x] 3.1 docs/testing.md: what InboxOfflineTest checks, a hand check of the offline inbox, the "Offline" hand check's banner and row words, and the three that this change makes false. In "Checking the inbox by hand", "Process death" and "Checking for new videos" get the check's banner with a network that Android reports but that reaches nothing, a private DNS host that doesn't exist, instead of with no network. In "Checking the overnight check by hand", "No connection" expects the offline banner and no check's banner. Verify each by doing it.

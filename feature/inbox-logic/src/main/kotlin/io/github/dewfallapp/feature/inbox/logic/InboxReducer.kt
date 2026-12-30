@@ -10,8 +10,9 @@ import io.github.dewfallapp.core.mvi.Reducer
  * the card with the newest video comes first, and each card keeps the videos' order. The count of
  * channels and the videos come from two reads, which can disagree for a moment, such as a count of
  * 0 with the last videos while the user unsubscribes. The videos win: any video shows the cards,
- * and only an empty list looks at the count. The check for new videos is copied as it comes, and a
- * tap on "Check for new videos" changes nothing here: the ViewModel starts the check. The
+ * and only an empty list looks at the count. The check for new videos is copied as it comes, and
+ * the ViewModel starts it for a tap on "Check for new videos". The tap only notes whether the
+ * offline banner shows, so the end of that check, but of no other, has the banner read again. The
  * downloads' statuses are copied as they come too, and a row's download taps change nothing until
  * they come. So are the wait for space, the videos with saved subtitles and whether the phone is
  * offline. The inbox has no effects, so its effect type is Nothing.
@@ -22,20 +23,38 @@ object InboxReducer : Reducer<InboxState, InboxIntent, Nothing> {
             when (intent) {
                 is InboxIntent.Loaded -> state.copy(content = content(intent))
                 InboxIntent.ReadFailed -> state.copy(content = InboxContent.Unreadable)
-                // The ViewModel starts the check. The state follows from the check's own state.
-                InboxIntent.CheckForNewVideos -> state
+                // The ViewModel starts the check. Its state follows from the check's own state.
+                InboxIntent.CheckForNewVideos -> state.copy(offlineCheck = state.offlineBanner)
+                InboxIntent.UserCheckEnded -> userCheckEnded(state)
                 is InboxIntent.CheckChanged -> state.copy(check = intent.check)
                 is InboxIntent.DownloadsChanged -> state.copy(downloads = intent.statuses)
                 InboxIntent.DownloadsUnreadable -> state.copy(downloads = null)
                 is InboxIntent.SpaceWaitRead -> state.copy(spaceWait = intent.spaceWait)
                 is InboxIntent.SavedSubtitlesRead -> state.copy(savedSubtitleIds = intent.videoIds)
-                is InboxIntent.ConnectionChanged -> state.copy(offline = intent.offline)
+                is InboxIntent.ConnectionChanged -> {
+                    // Once a network returns, the check isn't one that ran offline from its start.
+                    state.copy(
+                        offline = intent.offline,
+                        offlineCheck = state.offlineCheck && intent.offline,
+                    )
+                }
                 // The ViewModel writes the download, and the phone's answer changes the state.
                 is InboxIntent.Download,
                 is InboxIntent.PauseDownload -> state
             },
         )
 }
+
+/**
+ * The state after the user's check ended. When it ran offline from its start, the offline banner is
+ * all that says so, and it was read before the check, so it is due again.
+ */
+private fun userCheckEnded(state: InboxState): InboxState =
+    if (state.offlineCheck) {
+        state.copy(offlineCheck = false, offlineChecks = state.offlineChecks + 1)
+    } else {
+        state
+    }
 
 private fun content(loaded: InboxIntent.Loaded): InboxContent =
     when {

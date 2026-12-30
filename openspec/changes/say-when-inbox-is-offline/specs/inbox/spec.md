@@ -84,6 +84,21 @@ Tapping a row that says "Can't stream right now" SHALL open the video's screen, 
 - **WHEN** a screen reader is on and the phone goes offline while the inbox shows
 - **THEN** it reads the banner once and nothing from the rows, and a row that the user reaches reads its title, length, time ago and "Can't stream right now" as one item
 
+### Requirement: A check while offline has the banner read again
+When a check that the user started while the offline banner showed ends, and the phone has been offline since, a screen reader SHALL read the offline banner again, after each such check. Nothing SHALL change on the screen. A check that only the app started SHALL stay silent, and a check during which the phone goes offline SHALL NOT have the banner read a second time.
+
+#### Scenario: Checking while offline with a screen reader
+- **WHEN** a screen reader is on, the offline banner shows, and the user taps "Check for new videos"
+- **THEN** once the check has ended, the screen reader reads "You're offline. Downloaded videos still play." again, and it does so again after a second check
+
+#### Scenario: Going offline during a check
+- **WHEN** a screen reader is on and the phone goes offline while a check that the user started runs
+- **THEN** the screen reader reads the offline banner once, when it appears
+
+#### Scenario: The app's own check while offline
+- **WHEN** a screen reader is on, the offline banner shows, and a check that only the app started ends
+- **THEN** the screen reader reads nothing about it
+
 ## MODIFIED Requirements
 
 ### Requirement: The inbox says when a check can't reach YouTube

@@ -88,8 +88,12 @@ internal class FakeChecker : UploadsChecker {
 
     var starts = 0
 
+    /** What [start] does after it counts, such as to run and end a check at once. */
+    var onStart: () -> Unit = {}
+
     override fun start() {
         starts++
+        onStart()
     }
 
     override suspend fun runInBackground(): CheckOutcome = error("Not used by the inbox")

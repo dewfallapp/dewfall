@@ -2,8 +2,11 @@ package io.github.dewfallapp.feature.inbox.ui
 
 import io.github.dewfallapp.core.data.connection.ConnectionState
 import io.github.dewfallapp.core.model.SubscribedChannel
+import io.github.dewfallapp.core.model.UploadsCheck
+import io.github.dewfallapp.core.model.UploadsCheckFailure
 import io.github.dewfallapp.feature.inbox.logic.InboxContent
 import io.github.dewfallapp.feature.inbox.logic.InboxGroup
+import io.github.dewfallapp.feature.inbox.logic.InboxIntent
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -20,6 +23,8 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 
+private val FAILED = UploadsCheck(failure = UploadsCheckFailure.CANT_REACH_YOUTUBE)
+
 /** Tests when the inbox's ViewModel says that the phone is offline. */
 // setMain, resetMain, UnconfinedTestDispatcher, runCurrent and advanceTimeBy are still marked
 // experimental.
@@ -28,6 +33,7 @@ class InboxOfflineViewModelTest {
     private val subscriptions = FakeSubscriptions()
     private val storedVideos = FakeStoredVideos()
     private val connection = FakeConnection()
+    private val checker = FakeChecker()
 
     @BeforeTest
     fun setUp() {
@@ -45,7 +51,7 @@ class InboxOfflineViewModelTest {
         InboxViewModel(
             subscriptions,
             storedVideos,
-            FakeChecker(),
+            checker,
             FakeDownloads(),
             FakeSubtitleSearch(),
             connection,
@@ -121,6 +127,74 @@ class InboxOfflineViewModelTest {
             ),
             viewModel.state.value.content,
         )
+    }
+
+    @Test
+    fun `each check that the user runs offline is counted when it ends`() = runTest {
+        connection.state.value = ConnectionState.NONE
+        val viewModel = viewModel()
+        backgroundScope.launch { viewModel.state.collect {} }
+        runCurrent()
+        checker.onStart = { checker.state.value = UploadsCheck(running = true) }
+
+        for (ended in 1..2) {
+            viewModel.dispatch(InboxIntent.CheckForNewVideos)
+            runCurrent()
+            assertEquals(ended - 1, viewModel.state.value.offlineChecks)
+
+            checker.state.value = FAILED
+            runCurrent()
+            assertEquals(ended, viewModel.state.value.offlineChecks)
+        }
+    }
+
+    @Test
+    fun `a second offline check that ends before anyone sees it run is counted too`() = runTest {
+        connection.state.value = ConnectionState.NONE
+        val viewModel = viewModel()
+        backgroundScope.launch { viewModel.state.collect {} }
+        runCurrent()
+        // The check fails before start() returns, so its state is the same before and after.
+        checker.onStart = { checker.state.value = FAILED }
+
+        repeat(2) {
+            viewModel.dispatch(InboxIntent.CheckForNewVideos)
+            runCurrent()
+        }
+
+        assertEquals(2, viewModel.state.value.offlineChecks)
+    }
+
+    @Test
+    fun `a check that only the app started isn't counted`() = runTest {
+        connection.state.value = ConnectionState.NONE
+        val viewModel = viewModel()
+        backgroundScope.launch { viewModel.state.collect {} }
+        runCurrent()
+
+        checker.state.value = UploadsCheck(running = true)
+        runCurrent()
+        checker.state.value = UploadsCheck()
+        runCurrent()
+
+        assertEquals(0, viewModel.state.value.offlineChecks)
+    }
+
+    @Test
+    fun `a check during which the phone goes offline isn't counted`() = runTest {
+        val viewModel = viewModel()
+        backgroundScope.launch { viewModel.state.collect {} }
+        runCurrent()
+        checker.onStart = { checker.state.value = UploadsCheck(running = true) }
+
+        viewModel.dispatch(InboxIntent.CheckForNewVideos)
+        connection.state.value = ConnectionState.NONE
+        advanceTimeBy(2 * OFFLINE_AFTER_MS)
+        checker.state.value = FAILED
+        runCurrent()
+
+        assertTrue(viewModel.state.value.offlineBanner)
+        assertEquals(0, viewModel.state.value.offlineChecks)
     }
 
     @Test
