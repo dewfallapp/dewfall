@@ -85,7 +85,7 @@ Tapping a row that says "Can't stream right now" SHALL open the video's screen, 
 - **THEN** it reads the banner once and nothing from the rows, and a row that the user reaches reads its title, length, time ago and "Can't stream right now" as one item
 
 ### Requirement: A check while offline has the banner read again
-When a check that the user started while the offline banner showed ends, and the phone has been offline since, a screen reader SHALL read the offline banner again, after each such check. Nothing SHALL change on the screen. A check that only the app started SHALL stay silent, and a check during which the phone goes offline SHALL NOT have the banner read a second time.
+When a check that the user started while the offline banner showed ends, and the phone has been offline since, a screen reader SHALL read the offline banner again, after each such check, unless the user has scrolled the banner off the screen. Nothing SHALL change on the screen. A check that only the app started SHALL stay silent, and a check during which the phone goes offline SHALL NOT have the banner read a second time.
 
 #### Scenario: Checking while offline with a screen reader
 - **WHEN** a screen reader is on, the offline banner shows, and the user taps "Check for new videos"

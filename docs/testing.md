@@ -1106,14 +1106,24 @@ The inbox's reducer, ViewModel, DAO and screenshot tests cover its rules and its
 - **Layout.** Check light, dark, dynamic color and the largest font size, a tablet-sized window and split screen: the cards sit in one centered column, text wraps, and nothing sits under the system bars, the display cutout or the mini player.
 - **Process death.** Close the mini player first, because a playing or paused video keeps the process alive through its media service. Scroll down the inbox, go home, end the process with `adb shell am kill io.github.dewfallapp`, check that `adb shell pidof io.github.dewfallapp` prints nothing, and come back through the recent apps: the same videos at the same scroll position. Do it again with a check's banner showing, from a check on [a network that reaches nothing](#a-network-that-reaches-nothing): the banner is gone after the process ends, and the same card is at the top.
 - **Offline.** Turn the network off with `adb shell svc wifi disable` and `adb shell svc data disable`, and open the app: the inbox shows the same videos under "You're offline. Downloaded videos still play.", and `adb logcat` shows no request.
-- **Going offline.** With the inbox open, turn airplane mode on with `adb shell cmd connectivity airplane-mode enable`. After about a second the banner shows. A video with no download, or with a waiting one of the app's, says "Can't stream right now" with no button, and a downloaded one keeps its check mark. Both open on a tap, and the downloaded one plays. Turn airplane mode off with `disable`: the banner goes and the buttons return. Turn off Wi-Fi alone, with mobile data on: no banner shows. TalkBack reads the banner once when it appears, and again after each check that you start offline.
+- **Going offline.** Turn the network back on with `adb shell svc wifi enable` and `adb shell svc data enable`, and wait until the banner goes. Give the inbox a downloaded video and one with no download: subscribe to a channel with new videos and download one of its two. With the inbox open, turn airplane mode on with `adb shell cmd connectivity airplane-mode enable`. After about a second the banner shows. A video with no download, or with a waiting one of the app's, says "Can't stream right now" with no button, and a downloaded one keeps its check mark. Both open on a tap, and the downloaded one plays. Turn airplane mode off with `disable`: the banner goes and the buttons return. Turn off Wi-Fi alone, with mobile data on: no banner shows. TalkBack reads the banner once when it appears, and again after each check that you start offline.
 - **Coming back online.** With a network, start the app cold, and also go home for a minute and come back: no offline banner flashes.
 - **The log.** Check that `adb logcat` shows no video ID or title, and no channel ID or name.
 - **Checking for new videos.** Turn the network back on with `adb shell svc wifi enable` and `adb shell svc data enable`. Subscribe to two channels, then tap "Check for new videos": the line under "Dewfall" reads "Checking for new videos", the glyph turns, a second tap does nothing, and the channels' new videos show once it ends, with "Inbox" again. Start a check and open Search YouTube while it runs, then come back: it still runs, or has ended with the videos saved. On a network that reaches nothing, a check shows the connection banner with "Try again", which starts a check again. With airplane mode on, the offline banner stays instead, and the check's banner shows once airplane mode is off. With animations off (`adb shell settings put global animator_duration_scale 0`), the glyph stays still and the words still change; put the scale back to 1 after. With TalkBack, the screen reader says "Checking for new videos" when a check starts. `adb logcat -s Dewfall.UploadsCheck` shows only counts and the failure's name.
 
 ### A network that reaches nothing
 
-Give the device a private DNS host that doesn't exist, so Android reports a network but no name resolves. Close the app first, so it holds no open connection to YouTube. On Android 10 a check there takes about 17 seconds to stop.
+Give the device a private DNS host that doesn't exist, so Android reports a network but no name resolves. Close the app first, so it holds no open connection to YouTube. Note both settings, because the device may use a private DNS host already:
+
+```bash
+adb shell settings get global private_dns_mode
+```
+
+```bash
+adb shell settings get global private_dns_specifier
+```
+
+Then set the host. On Android 10 a check there takes about 17 seconds to stop.
 
 ```bash
 adb shell settings put global private_dns_specifier dns.example.invalid
@@ -1123,7 +1133,7 @@ adb shell settings put global private_dns_specifier dns.example.invalid
 adb shell settings put global private_dns_mode hostname
 ```
 
-Put it back after the check:
+After the check, put back what you noted with `settings put`. Delete a setting that read `null`:
 
 ```bash
 adb shell settings delete global private_dns_mode
