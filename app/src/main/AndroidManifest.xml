@@ -14,18 +14,15 @@
         transfer to a new phone, so the data extraction rules leave every file out of both. The full
         backup content does the same for Android 10 and 11. See
         docs/architecture.md#backups-and-phone-transfers.
-
-        tools:ignore turns off one lint check until the task that fixes it is done:
-        - MissingApplicationIcon: #120 adds the app icon and removes this suppression.
     -->
     <application
         android:name=".DewfallApplication"
         android:allowBackup="false"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="@xml/full_backup_content"
+        android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
-        android:theme="@style/Theme.Dewfall"
-        tools:ignore="MissingApplicationIcon">
+        android:theme="@style/Theme.Dewfall">
 
         <!--
             adjustResize lets screens move their content out of the keyboard's way through

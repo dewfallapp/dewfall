@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    The launcher icon's layer for themed icons: the foreground's shape in black, which the launcher
+    tints. The source is docs/design/app-icon/monochrome.svg.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#000000"
+        android:fillType="evenOdd"
+        android:pathData="M50.96,28.74 Q54,24.48 57.04,28.74 C64.45,38.54 73,47.22 73,59 A19,19 0 0 1 35,59 C35,47.22 43.55,38.54 50.96,28.74 Z M63.76,63.56 A11.5,11.5 0 1 1 53.21,48 A9.4,9.4 0 1 0 63.76,63.56 Z" />
+</vector>
