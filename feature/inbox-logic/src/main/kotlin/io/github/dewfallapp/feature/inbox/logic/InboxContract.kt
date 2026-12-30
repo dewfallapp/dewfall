@@ -50,8 +50,9 @@ sealed interface InboxContent {
  * hasn't answered or can't read them, when the rows show no download control. [spaceWait] is the
  * app's own downloads' wait for space, or null while none holds, or while it can't be read.
  * [savedSubtitleIds] are the videos whose subtitles are saved on the phone, whose rows show the
- * searchable mark; it is empty until the phone answers and while it can't be read. The IDs are user
- * data, so never log them.
+ * searchable mark; it is empty until the phone answers and while it can't be read. [offline] is
+ * whether the phone has no network, and false until Android answers and while the connection can't
+ * be read. The IDs are user data, so never log them.
  */
 data class InboxState(
     val content: InboxContent? = null,
@@ -59,6 +60,7 @@ data class InboxState(
     val downloads: Map<VideoId, DownloadStatus>? = null,
     val spaceWait: SpaceWait? = null,
     val savedSubtitleIds: Set<VideoId> = emptySet(),
+    val offline: Boolean = false,
 ) : MviState {
     /**
      * The download status that the row of the video with [videoId] shows, or null for none while
@@ -66,6 +68,18 @@ data class InboxState(
      */
     fun downloadOf(videoId: VideoId): DownloadStatus? = downloads?.let {
         it[videoId] ?: DownloadStatus.NotDownloaded
+    }
+
+    /**
+     * Whether the row of the video with [videoId] says "Can't stream right now": while the phone is
+     * offline, for a video with no download, or with a waiting one that the app queued by itself.
+     * The others keep their status, and none says it while the statuses can't be read.
+     */
+    fun cantStream(videoId: VideoId): Boolean {
+        if (!offline) return false
+        val status = downloadOf(videoId)
+        return status == DownloadStatus.NotDownloaded ||
+            (status is DownloadStatus.Waiting && status.byApp)
     }
 
     /**
@@ -80,19 +94,27 @@ data class InboxState(
         get() = check.running
 
     /**
+     * Whether the offline banner shows, which comes before the others: while the phone is offline,
+     * unless the inbox says "No channels yet" or can't be read, when it shows no banner at all.
+     */
+    val offlineBanner: Boolean
+        get() = offline && offersCheck
+
+    /**
      * Why the last check stopped early, for the banner, or null when no banner shows: while a check
-     * runs, after one that didn't stop early, or when the inbox offers no check.
+     * runs, after one that didn't stop early, when the inbox offers no check, or while the
+     * [offlineBanner] shows, which comes first.
      */
     val banner: UploadsCheckFailure?
-        get() = if (offersCheck && !check.running) check.failure else null
+        get() = if (offersCheck && !offlineBanner && !check.running) check.failure else null
 
     /**
      * The wait for space that the storage banner shows, or null when it shows none: while no wait
      * holds, when the inbox offers no check, which is in "No channels yet" and when it can't be
-     * read, and while the check's [banner] shows, which comes first.
+     * read, and while the [offlineBanner] or the check's [banner] shows, which come first.
      */
     val storageBanner: SpaceWait?
-        get() = if (offersCheck && banner == null) spaceWait else null
+        get() = if (offersCheck && !offlineBanner && banner == null) spaceWait else null
 }
 
 /**
@@ -150,4 +172,10 @@ sealed interface InboxIntent : MviIntent {
      * throws comes as an empty set, so the rows show no mark and the inbox works as before.
      */
     data class SavedSubtitlesRead(val videoIds: Set<VideoId>) : InboxIntent
+
+    /**
+     * Android answered whether the phone is [offline]. A read that throws comes as false, so the
+     * inbox works as with a connection.
+     */
+    data class ConnectionChanged(val offline: Boolean) : InboxIntent
 }

@@ -166,7 +166,13 @@ internal fun InboxPreview(state: InboxState, dynamicColor: Boolean = false) {
                 onCheck = {},
                 onRaiseLimit = {},
                 onManageDownloads = {},
-                downloads = RowDownloads(state::downloadOf, onDownload = {}, onPause = {}),
+                downloads =
+                    RowDownloads(
+                        state::downloadOf,
+                        state::cantStream,
+                        onDownload = {},
+                        onPause = {},
+                    ),
                 // A turning glyph would draw at its first frame anyway, so the images stay the
                 // same.
                 glyphTurns = false,

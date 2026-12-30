@@ -21,8 +21,8 @@ import io.github.dewfallapp.core.model.SpaceWait
 import io.github.dewfallapp.core.model.UploadsCheckFailure
 import io.github.dewfallapp.core.ui.fileSizeText
 
-// The inbox's parts for the check for new videos, the top bar's button and the banner, and the
-// banner while the app's own downloads wait for space.
+// The inbox's parts for the check for new videos, the top bar's button and the banner, the
+// banner while the app's own downloads wait for space, and the one while the phone is offline.
 
 /** How long the check button's glyph takes to turn once, as the design system's TopAppBar says. */
 private const val TURN_MILLIS = 1_600
@@ -153,11 +153,28 @@ internal fun StorageBanner(
 }
 
 /**
- * The inbox's one banner and its actions: the [check]'s banner of a check that stopped early, whose
- * "Try again" calls [onTryAgain], or else the [storage] banner while the app's own downloads wait
- * for space, whose buttons call [onRaiseLimit] and [onManageDownloads], or neither.
+ * The banner while the phone is offline, as the design system's Banner gives its offline kind:
+ * wifi_off in the neutral color, and no button. It goes when the phone has a network again.
+ */
+@Composable
+internal fun OfflineBanner(modifier: Modifier = Modifier) {
+    Banner(
+        message = stringResource(R.string.inbox_offline),
+        glyph = painterResource(DesignR.drawable.ic_wifi_off),
+        glyphDescription = stringResource(R.string.inbox_check_failed_network_icon),
+        glyphTint = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = modifier,
+    )
+}
+
+/**
+ * The inbox's one banner and its actions: the one that says that the phone is [offline], or else
+ * the [check]'s banner of a check that stopped early, whose "Try again" calls [onTryAgain], or else
+ * the [storage] banner while the app's own downloads wait for space, whose buttons call
+ * [onRaiseLimit] and [onManageDownloads], or neither.
  */
 internal class InboxBanners(
+    val offline: Boolean,
     val check: UploadsCheckFailure?,
     val storage: SpaceWait?,
     val onTryAgain: () -> Unit,
@@ -165,12 +182,13 @@ internal class InboxBanners(
     val onManageDownloads: () -> Unit,
 )
 
-/** The check's banner of [banners] when it has one, else its storage banner, if any, or nothing. */
+/** The offline banner when [banners] has it, else its check's, else its storage one, or nothing. */
 @Composable
 internal fun InboxBanner(banners: InboxBanners, modifier: Modifier = Modifier) {
     val check = banners.check
     val storage = banners.storage
     when {
+        banners.offline -> OfflineBanner(modifier)
         check != null -> {
             CheckBanner(failure = check, onTryAgain = banners.onTryAgain, modifier = modifier)
         }

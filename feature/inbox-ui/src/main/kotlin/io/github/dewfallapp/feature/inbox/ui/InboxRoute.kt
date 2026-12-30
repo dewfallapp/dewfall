@@ -91,6 +91,7 @@ internal fun InboxRoute(
         downloads =
             RowDownloads(
                 statusOf = state::downloadOf,
+                cantStream = state::cantStream,
                 onDownload = { viewModel.dispatch(InboxIntent.Download(it)) },
                 onPause = { viewModel.dispatch(InboxIntent.PauseDownload(it)) },
             ),
