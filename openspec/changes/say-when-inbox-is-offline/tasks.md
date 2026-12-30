@@ -5,7 +5,7 @@ One pull request, `feat/336-offline-inbox`, which closes #336.
 ## 1. State
 
 - [ ] 1.1 `:feature:inbox-logic`: `offline`, `ConnectionChanged`, the offline banner before the check's and the storage banner, and `cantStream`. Reducer and state tests: every pair of banners and all three, each content, a running check, and `cantStream` for every download status online, offline and with unreadable statuses. Verify with `./gradlew :feature:inbox-logic:test`.
-- [ ] 1.2 `:feature:inbox-ui`: InboxViewModel reads PhoneConnection with the rest. ViewModel tests with virtual time: a first NONE counts at once; NONE after another answer counts at 1 second and not before; a gap shorter than 1 second never shows; UNCONFIRMED counts as online; a read that throws counts as online and leaves the rest of the inbox working; no read while the inbox doesn't show. Verify with `./gradlew :feature:inbox-ui:testDebugUnitTest`.
+- [ ] 1.2 `:feature:inbox-ui`: InboxViewModel reads PhoneConnection with the rest. ViewModel tests with virtual time: a first NONE counts at once; NONE after another answer counts at 1 second and not before; a gap shorter than 1 second never shows; UNCONFIRMED counts as online; a read that throws counts as online and leaves the rest of the inbox working; no read while the inbox doesn't show; an inbox that stopped reading while online and starts again while offline says so at once, although its state still said online. Verify with `./gradlew :feature:inbox-ui:testDebugUnitTest`.
 
 ## 2. Screen
 
@@ -15,12 +15,17 @@ One pull request, `feat/336-offline-inbox`, which closes #336.
 
 ## 3. Docs
 
-- [ ] 3.1 docs/architecture.md, docs/testing.md and docs/design/screens.md, a few lines each. Verify each name exists in the code.
+- [ ] 3.1 docs/testing.md: a hand check of the offline inbox, and the three that this change makes false. In "Checking the inbox by hand", "Process death" and "Checking for new videos" get the check's banner with a network that Android reports but that reaches nothing, a private DNS host that doesn't exist, instead of with no network. In "Checking the overnight check by hand", "No connection" expects the offline banner and no check's banner. Verify each by doing it.
+- [ ] 3.2 docs/architecture.md: what the inbox reads and shows, the check's reason in "Errors from YouTube" for not looking at the connection, and PhoneConnection's third user. docs/design/screens.md: which rows say "Can't stream right now" and which keep their words. Verify each name exists in the code.
 
 ## 4. Checks
 
 - [ ] 4.1 The pull request workflow's checks pass locally, and `./gradlew :app:assembleDebugAndroidTest` compiles.
-- [ ] 4.2 Hand checks on emulator-5556, Android 10 and Android 17, recorded in the pull request: going offline and online with airplane mode while the inbox is open; opening the app offline; opening it from the home screen online, with no flash of the banner; Wi-Fi off with mobile data on; a network without confirmed internet; a check started offline, then online again; a tap on a row that can't stream, and on a downloaded one, offline; light, dark and the largest font; TalkBack on Android 17; no request in the log while offline.
+- [ ] 4.2 The false offline check, online, with a screen recording to look for a flash of the banner:
+  - A cold start on both versions.
+  - Android 17: with the process alive, go home and stay away for at least a minute. Before returning, check that `dumpsys netpolicy` lists Dewfall's UID with a blocked reason, or the check proves nothing. Then open the app from the recent apps.
+  - Android 10: the same with Battery Saver on, which blocks the network of apps in the background there, checked the same way.
+- [ ] 4.3 Hand checks on emulator-5556, Android 10 and Android 17, recorded in the pull request: going offline and online with airplane mode while the inbox is open; opening the app offline; Wi-Fi off with mobile data on, with the gap measured while "Mobile data always active" is off; a network without confirmed internet; a check started offline, then online again; a tap on a row that can't stream, and on a downloaded one, offline; light, dark and the largest font; TalkBack on Android 17; no request in the log while offline.
 
 ## Workflow follow-up
 

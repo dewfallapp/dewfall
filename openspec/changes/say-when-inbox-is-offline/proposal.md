@@ -10,7 +10,7 @@ Being offline is a normal state for Dewfall, but the inbox doesn't mention it. A
 - **Which banner first (question 1).** The offline banner, then the check's, then the storage banner, as the design system's Banner says.
 - **The rows.** A video that isn't downloaded says "Can't stream right now" with the `cloud_off` glyph, and loses its download button while the phone is offline, as the design system's VideoRow says.
 - **A tap (question 2)** still opens the video screen.
-- **What counts as offline (question 3).** Only no usable network at all. A network that Android hasn't confirmed counts as online. A connection that drops counts as offline after 1 second, so a switch from Wi-Fi to mobile data doesn't flash the banner.
+- **What counts as offline (question 3).** Only no usable network at all. A network that Android hasn't confirmed counts as online. A connection that drops counts as offline after 1 second, so a switch from Wi-Fi to mobile data doesn't flash the banner. If the hand check shows a false flash when the app opens, the first answer waits that second too.
 - **A screen reader (question 4)** hears the banner when it appears, and nothing from the rows or when the connection returns.
 - **Downloads that run or wait (question 5).** A download that the app queued by itself and that waits says "Can't stream right now" too. Every download the user has touched, and one that runs, is paused or failed, keeps its own words and control.
 - **Not in this change.** Other screens' offline states and the final pass over all of them (#83), the slow load after airplane mode (#406), and any change to the video screen.

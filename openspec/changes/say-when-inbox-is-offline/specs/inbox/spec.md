@@ -74,7 +74,7 @@ While the phone is offline, the row of a video with no download, or with a waiti
 - **THEN** the rows show no status, as they do online
 
 ### Requirement: The offline inbox still opens videos and stays quiet
-Tapping a row that says "Can't stream right now" SHALL open the video's screen, as any row does. A screen reader SHALL read the offline banner when it appears, and nothing when it goes. It SHALL read a row's words with its title, length and time ago as one item, and SHALL NOT announce the rows' change by itself.
+Tapping a row that says "Can't stream right now" SHALL open the video's screen, as any row does. A screen reader SHALL read the offline banner when it appears, and nothing about the connection when it returns. It SHALL read a row's words with its title, length and time ago as one item, and SHALL NOT announce the rows' change by itself.
 
 #### Scenario: Tapping a row that can't stream
 - **WHEN** the user taps a row that says "Can't stream right now"
