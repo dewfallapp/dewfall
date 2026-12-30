@@ -11,8 +11,10 @@ package io.github.dewfallapp.core.logging
  * enum names. An error is written as its class names and stack frames, never its messages, because
  * libraries put URLs and IDs in them.
  *
- * A line below the minimum level returns before any text is built. The class is final, so every
- * line, in the app and in tests, goes through the same formatting.
+ * A line below the minimum level returns before any text is built. In release builds, R8 removes
+ * the calls to [debug] and [info] by their exact signatures, so a change to those also changes
+ * app/src/main/keepRules/logging.keep. The class is final, so every line, in the app and in tests,
+ * goes through the same formatting.
  */
 class Logger
 private constructor(

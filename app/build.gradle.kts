@@ -33,6 +33,15 @@ android {
         buildConfig = true
     }
 
+    buildTypes {
+        release {
+            // R8 shrinks and optimizes the code and the resources, with Android's default rules,
+            // the rules that libraries ship, and Dewfall's own in src/main/keepRules/. See
+            // docs/architecture.md#the-release-build.
+            optimization { enable = true }
+        }
+    }
+
     compileOptions {
         // NewPipeExtractor needs core library desugaring below API 33. See ADR 0006.
         isCoreLibraryDesugaringEnabled = true

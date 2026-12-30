@@ -1,0 +1,24 @@
+# Keep rules for NewPipeExtractor v0.27.1 and the libraries it brings, which ship none of their own.
+# docs/architecture.md#the-release-build explains each one, and the rules that are left out.
+
+# Rhino runs YouTube's scripts. It loads classes by name and finds their methods by reflection, and
+# a missing class often fails silently: the script just finds no RegExp or Uint8Array. So the whole
+# package stays, as NewPipeExtractor's README asks. Two parts go, because they need classes that
+# Android doesn't have and NewPipeExtractor never uses them: engine is Rhino's javax.script API, and
+# optimizer compiles scripts to JVM bytecode, while NewPipeExtractor always interprets them.
+# https://github.com/TeamNewPipe/NewPipeExtractor/blob/v0.27.1/README.md
+-keep class !org.mozilla.javascript.engine.**,!org.mozilla.javascript.optimizer.**,org.mozilla.javascript.** { *; }
+
+# Rhino's JavaToJSONConverters names these, which Android doesn't have. One by one, so that a new
+# missing class still fails the build.
+-dontwarn java.beans.BeanDescriptor
+-dontwarn java.beans.BeanInfo
+-dontwarn java.beans.IntrospectionException
+-dontwarn java.beans.Introspector
+-dontwarn java.beans.PropertyDescriptor
+
+# protobuf-javalite finds a message's fields by name. NewPipeExtractor's Xtags are such messages.
+# DataStore ships the same rule for its own copy of protobuf.
+-keepclassmembers class * extends com.google.protobuf.GeneratedMessageLite {
+    <fields>;
+}
