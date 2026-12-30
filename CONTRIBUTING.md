@@ -74,6 +74,14 @@ Secrets, keystores, signing passwords and `local.properties`.
 
 Write docs in plain English with short sentences, in Markdown, with Mermaid for diagrams. No emoji in docs, code comments or commit messages.
 
+## Reporting bugs and asking for features
+
+[Open an issue](https://github.com/dewfallapp/dewfall/issues/new/choose) and pick the bug report or the feature request. The bug report says where to find each value it asks for on your phone. If neither fits, such as a question about a dependency, open a blank issue.
+
+Issues are public. Leave out your Google Takeout file, your Dewfall export file, and channel names, video names and search words that you don't want to share.
+
+For a security problem, follow the next section instead.
+
 ## Reporting security problems
 
 Do not open a public issue. Follow [SECURITY.md](SECURITY.md).
