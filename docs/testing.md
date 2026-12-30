@@ -1425,7 +1425,7 @@ Each @Preview annotation makes one image. Every screen has a light, a dark and a
 - The suite's JVM runs with the locale en-GB and the time zone UTC, which dewfall.android.screenshots sets on the check task and the recording task. Without them, the debug screen's list of counts, which ICU's ListFormatter joins, read "LIVE: 0, and UPCOMING: 0" on a Mac set to US English and "LIVE: 0 and UPCOMING: 0" in British English.
 - The previews pass a fixed clock to the screens.
 - The video screen's made-up player holds its position with `PositionSupplier.getConstant`. Given a plain number, SimpleBasePlayer moves a playing position on with the clock, and the first images showed the Mac's uptime as the position.
-- The search field has focus, and a cursor blinks with the clock, so the Search YouTube previews turn blinking off with `LocalCursorBlinkEnabled`.
+- The fields of Search YouTube and Search subtitles take focus when their screens open. Their previews wrap the screen in `:core:ui`'s PreviewTextInput, which keeps the cursor steady, because a blinking one follows the clock, and holds the text input session, so the field never asks for the keyboard. That call reaches a class that layoutlib sometimes can't initialize, and then every later render in the same JVM fails ([#366](https://github.com/dewfallapp/dewfall/issues/366)). A new preview with a field that takes focus uses it too.
 
 A difference in text or content, such as a word, a comma, a moved element or an indicator's frame, is never settled with a tolerance. It means something like the above is still unfixed, and the fix goes there.
 

@@ -2,10 +2,9 @@ package io.github.dewfallapp.feature.youtubesearch.ui
 
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.platform.LocalCursorBlinkEnabled
 import io.github.dewfallapp.core.designsystem.theme.DewfallTheme
 import io.github.dewfallapp.core.model.ChannelId
+import io.github.dewfallapp.core.ui.PreviewTextInput
 import io.github.dewfallapp.feature.youtubesearch.logic.ChannelRow
 import io.github.dewfallapp.feature.youtubesearch.logic.ResultsArea
 import io.github.dewfallapp.feature.youtubesearch.logic.SearchRequest
@@ -33,8 +32,7 @@ private val unknownChannels =
 @Composable
 internal fun SubscriptionsUnknownPreview() {
     val found = ResultsArea.Results(SearchRequest("sourdough", 1), unknownChannels, emptyList())
-    // A steady cursor draws the same every time, as YouTubeSearchPreviews.kt's previews say.
-    CompositionLocalProvider(LocalCursorBlinkEnabled provides false) {
+    PreviewTextInput {
         DewfallTheme(dynamicColor = false) {
             YouTubeSearchScreen(
                 state = YouTubeSearchState(lastRequestNumber = 1, results = found),

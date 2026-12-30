@@ -2,14 +2,13 @@ package io.github.dewfallapp.feature.subtitlesearch.ui
 
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.platform.LocalCursorBlinkEnabled
 import io.github.dewfallapp.core.designsystem.theme.DewfallTheme
 import io.github.dewfallapp.core.model.DownloadStatus
 import io.github.dewfallapp.core.model.SubtitleMoment
 import io.github.dewfallapp.core.model.SubtitleSearchVideo
 import io.github.dewfallapp.core.model.VideoId
 import io.github.dewfallapp.core.ui.PreviewImages
+import io.github.dewfallapp.core.ui.PreviewTextInput
 import io.github.dewfallapp.feature.subtitlesearch.logic.SubtitleResultsArea
 import io.github.dewfallapp.feature.subtitlesearch.logic.SubtitleSearchRequest
 import io.github.dewfallapp.feature.subtitlesearch.logic.SubtitleSearchState
@@ -147,10 +146,7 @@ private val results =
 /** The screen with [state], in Dewfall's palette or, with [dynamicColor], the wallpaper's. */
 @Composable
 internal fun SubtitleSearchPreview(state: SubtitleSearchState, dynamicColor: Boolean = false) {
-    // The search field takes focus, and its cursor blinks with the clock, so a screenshot would
-    // catch it on or off depending on how long the render took. A steady cursor draws the same
-    // every time.
-    CompositionLocalProvider(LocalCursorBlinkEnabled provides false) {
+    PreviewTextInput {
         DewfallTheme(dynamicColor = dynamicColor) {
             PreviewImages {
                 SubtitleSearchScreen(

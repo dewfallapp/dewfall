@@ -2,8 +2,6 @@ package io.github.dewfallapp.feature.youtubesearch.ui
 
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.platform.LocalCursorBlinkEnabled
 import io.github.dewfallapp.core.designsystem.theme.DewfallTheme
 import io.github.dewfallapp.core.model.ChannelId
 import io.github.dewfallapp.core.model.PublishedTime
@@ -11,6 +9,7 @@ import io.github.dewfallapp.core.model.VideoId
 import io.github.dewfallapp.core.model.VideoKind
 import io.github.dewfallapp.core.model.YouTubeError
 import io.github.dewfallapp.core.ui.PreviewImages
+import io.github.dewfallapp.core.ui.PreviewTextInput
 import io.github.dewfallapp.core.ui.previewImageLinks
 import io.github.dewfallapp.feature.youtubesearch.logic.ChannelRow
 import io.github.dewfallapp.feature.youtubesearch.logic.ResultsArea
@@ -129,10 +128,7 @@ private fun results(
 
 @Composable
 private fun Preview(state: YouTubeSearchState, text: String = "", dynamicColor: Boolean = false) {
-    // The search field takes focus, and its cursor blinks with the clock, so a screenshot would
-    // catch it on or off depending on how long the render took. A steady cursor draws the same
-    // every time.
-    CompositionLocalProvider(LocalCursorBlinkEnabled provides false) {
+    PreviewTextInput {
         DewfallTheme(dynamicColor = dynamicColor) {
             PreviewImages {
                 YouTubeSearchScreen(

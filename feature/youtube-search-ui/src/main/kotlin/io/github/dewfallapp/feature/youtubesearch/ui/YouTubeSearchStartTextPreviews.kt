@@ -2,9 +2,8 @@ package io.github.dewfallapp.feature.youtubesearch.ui
 
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.platform.LocalCursorBlinkEnabled
 import io.github.dewfallapp.core.designsystem.theme.DewfallTheme
+import io.github.dewfallapp.core.ui.PreviewTextInput
 import io.github.dewfallapp.feature.youtubesearch.logic.YouTubeSearchState
 import java.time.ZoneId
 import kotlin.time.Instant
@@ -17,8 +16,7 @@ import kotlin.time.Instant
 /** Opened from Search subtitles' "Search YouTube instead", with its text and nothing sent. */
 @Composable
 internal fun StartTextPreview() {
-    // A steady cursor draws the same every time, as YouTubeSearchPreviews.kt's previews say.
-    CompositionLocalProvider(LocalCursorBlinkEnabled provides false) {
+    PreviewTextInput {
         DewfallTheme(dynamicColor = false) {
             YouTubeSearchScreen(
                 state = YouTubeSearchState(),
