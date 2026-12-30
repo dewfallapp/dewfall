@@ -1113,7 +1113,7 @@ The inbox's reducer, ViewModel, DAO and screenshot tests cover its rules and its
 
 ### A network that reaches nothing
 
-Give the device a private DNS host that doesn't exist, so Android reports a network but no name resolves. Close the app first, so it holds no open connection to YouTube.
+Give the device a private DNS host that doesn't exist, so Android reports a network but no name resolves. Close the app first, so it holds no open connection to YouTube. On Android 10 a check there takes about 17 seconds to stop.
 
 ```bash
 adb shell settings put global private_dns_specifier dns.example.invalid
