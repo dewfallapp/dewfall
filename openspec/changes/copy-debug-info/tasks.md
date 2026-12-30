@@ -23,12 +23,12 @@ The emulator test runs with an Arabic default locale. Every emulator test gets a
 
 - [x] 3.1 PRIVACY.md says what is kept, that it stops showing after 7 days and is deleted at the app's next start, and who can read the clipboard. ADR 0007 gets a dated note with the coordinating session's answer: these lines now stay on the phone's disk, for how long, and that a second Logger writes the crash. docs/architecture.md follows, and docs/testing.md says that the emulator tests never set the crash handler, because they run in another Application class, so the hand check covers it.
 
-- [ ] 3.2 The bug report form's "Technical details" says where "Copy debug info" is, if #403 is on main by then. If not, tell the coordinating session, so the form gets it after both are merged.
+- [x] 3.2 The bug report form's "Technical details" says where "Copy debug info" is, if #403 is on main by then. If not, tell the coordinating session, so the form gets it after both are merged.
 
 ## 4. Checks
 
 - [x] 4.1 The pull request workflow's checks pass locally, and `./gradlew :app:assembleDebugAndroidTest` compiles.
-- [ ] 4.2 Hand checks on emulator-5556, on Android 10 and the newest Android, recorded in the pull request: a crash made with `adb shell am crash`, a request that fails, the copied text compared with the files, the app's end as before it, the crash in the debug info after a restart, an error after it, an update that clears both, the files' content, Android's own message and the app's, rotation, TalkBack, dark, and the largest font. If #407 is on main by then, the crash, the failed request and the comparison again in a shrunken release build.
+- [x] 4.2 Hand checks on emulator-5556, on Android 10 and the newest Android, recorded in the pull request: a crash made with `adb shell am crash`, a request that fails, the copied text compared with the files, the app's end as before it, the crash in the debug info after a restart, an error after it, an update that clears both, the files' content, Android's own message and the app's, rotation, TalkBack, dark, and the largest font. If #407 is on main by then, the crash, the failed request and the comparison again in a shrunken release build.
 
 ## Workflow follow-up
 

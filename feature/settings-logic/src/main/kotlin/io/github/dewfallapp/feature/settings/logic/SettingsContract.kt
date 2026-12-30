@@ -1,6 +1,7 @@
 package io.github.dewfallapp.feature.settings.logic
 
 import io.github.dewfallapp.core.model.CleanupSettings
+import io.github.dewfallapp.core.model.DebugInfo
 import io.github.dewfallapp.core.model.StorageLimit
 import io.github.dewfallapp.core.model.SubtitleRetention
 import io.github.dewfallapp.core.model.WatchedCleanup
@@ -15,8 +16,9 @@ import java.util.Locale
  * limit's dialog shows, [choosing], the [cleanup] settings, null until they are read, how long
  * subtitles are kept, [retention], null until it is read, whether its dialog shows,
  * [choosingRetention], whether an export or an import runs, [dataBusy], which disables the "Your
- * data" rows, and the counts of a read file while the "Import data?" dialog asks, [confirm]. See
- * the settings and data-export specs in openspec/.
+ * data" rows, the counts of a read file while the "Import data?" dialog asks, [confirm], and what
+ * the "Copy debug info" dialog shows while it is open, [debugInfo]. See the settings, data-export
+ * and debug-info specs in openspec/.
  */
 data class SettingsState(
     val limit: StorageLimit? = null,
@@ -26,6 +28,7 @@ data class SettingsState(
     val choosingRetention: Boolean = false,
     val dataBusy: Boolean = false,
     val confirm: ImportCounts? = null,
+    val debugInfo: DebugInfo? = null,
 ) : MviState
 
 /** What a read file holds, for the "Import data?" dialog. */
@@ -52,10 +55,22 @@ enum class DataMessage {
     NEWER,
 }
 
+/** How a copy of the debug info went, as the screen's message says it. */
+enum class CopyMessage {
+    /** "Debug info copied." */
+    COPIED,
+
+    /** "Couldn't copy. Try again." */
+    FAILED,
+}
+
 /** The Settings screen's one-time effects. */
 sealed interface SettingsEffect : MviEffect {
     /** Shows [message] in the screen's snackbar. */
     data class ShowData(val message: DataMessage) : SettingsEffect
+
+    /** Shows how the copy of the debug info went, as [message], in the screen's snackbar. */
+    data class ShowCopy(val message: CopyMessage) : SettingsEffect
 }
 
 /**
@@ -131,4 +146,19 @@ sealed interface SettingsIntent : MviIntent {
      * result.
      */
     data class DataRunning(val running: Boolean) : SettingsIntent
+
+    /** The user tapped the "Copy debug info" row. The ViewModel reads the info. */
+    data object OpenDebugInfo : SettingsIntent
+
+    /** The phone answered with the debug [info], so the dialog shows it. */
+    data class DebugInfoRead(val info: DebugInfo) : SettingsIntent
+
+    /**
+     * The user tapped "Copy" in the dialog, and the screen has put the text on the clipboard or
+     * failed to. [message] is what to show, or null when Android shows its own.
+     */
+    data class DebugInfoCopied(val message: CopyMessage?) : SettingsIntent
+
+    /** The user tapped "Cancel", made the back gesture or tapped outside the dialog. */
+    data object CloseDebugInfo : SettingsIntent
 }

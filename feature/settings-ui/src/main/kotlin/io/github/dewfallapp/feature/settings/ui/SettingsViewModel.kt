@@ -3,6 +3,7 @@ package io.github.dewfallapp.feature.settings.ui
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.dewfallapp.core.data.cleanup.CleanupSettingsRepository
+import io.github.dewfallapp.core.data.debuginfo.DebugInfoRepository
 import io.github.dewfallapp.core.data.storage.StorageLimitRepository
 import io.github.dewfallapp.core.data.subtitles.SubtitleRetentionRepository
 import io.github.dewfallapp.core.data.userdata.ImportRead
@@ -59,6 +60,9 @@ private const val STOP_TIMEOUT_MS = 5_000L
  * screen reports that message handled does it tell [runs] the end was shown. A read's end comes
  * back as DataEnded straight from the read.
  *
+ * A tap on "Copy debug info" reads the info through [debugInfo] each time, so its ages are from the
+ * tap. A tap while a read runs starts no other.
+ *
  * It takes no dispatcher, because the repositories are main-safe, and no Logger, because the
  * settings are user data and the repositories log what there is to log.
  */
@@ -71,10 +75,14 @@ constructor(
     private val retention: SubtitleRetentionRepository,
     private val data: UserDataRepository,
     private val runs: UserDataRuns,
+    private val debugInfo: DebugInfoRepository,
 ) : MviViewModel<SettingsState, SettingsIntent, SettingsEffect>(SettingsState(), SettingsReducer) {
 
     /** The read that runs, if any. */
     private var dataJob: Job? = null
+
+    /** The read of the debug info that runs, if any. */
+    private var debugInfoJob: Job? = null
 
     /** The read file that the "Import data?" dialog asks about. */
     private var pending: PendingImport? = null
@@ -110,7 +118,15 @@ constructor(
                     viewModelScope.launch { retention.setRetention(intent.retention) }
                 }
             }
+            SettingsIntent.OpenDebugInfo -> readDebugInfo()
             else -> Unit
+        }
+    }
+
+    private fun readDebugInfo() {
+        if (debugInfoJob?.isActive == true) return
+        debugInfoJob = viewModelScope.launch {
+            dispatch(SettingsIntent.DebugInfoRead(debugInfo.read()))
         }
     }
 

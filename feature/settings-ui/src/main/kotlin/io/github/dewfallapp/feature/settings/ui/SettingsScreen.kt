@@ -41,6 +41,7 @@ import io.github.dewfallapp.core.designsystem.R as DesignR
 import io.github.dewfallapp.core.designsystem.theme.DewfallOpacity
 import io.github.dewfallapp.core.designsystem.theme.DewfallSpacing
 import io.github.dewfallapp.core.designsystem.theme.ReadableWidth
+import io.github.dewfallapp.core.model.DebugInfo
 import io.github.dewfallapp.core.model.StorageLimit
 import io.github.dewfallapp.core.ui.fileSizeText
 import io.github.dewfallapp.feature.settings.logic.SettingsIntent
@@ -60,23 +61,26 @@ internal val ChoiceHeight = 48.dp
 
 /**
  * What the Settings screen reports besides its intents: [onOpenBatterySetting] opens the battery
- * step, and [onExport] and [onImport] open Android's file picker. None changes state.
+ * step, [onExport] and [onImport] open Android's file picker, and [onCopyDebugInfo] copies the
+ * debug info that the dialog shows, whose end comes back as an intent.
  */
 internal class SettingsActions(
     val onIntent: (SettingsIntent) -> Unit,
     val onOpenBatterySetting: () -> Unit,
     val onExport: () -> Unit,
     val onImport: () -> Unit,
+    val onCopyDebugInfo: (DebugInfo) -> Unit,
 )
 
 /**
  * The Settings screen, after the design's "Settings" frames: its top bar, then the "Overnight
  * downloads" section with its card, then the "Cleanup" section with its card, then the "Subtitles"
- * section with its card, then the "Your data" section with its card, the storage limit's dialog
- * while [SettingsState.choosing], the "Keep subtitles for" dialog while
- * [SettingsState.choosingRetention], and the "Import data?" dialog while [SettingsState.confirm]
- * holds a read file's counts. It is stateless: it shows [state], shows its messages in
- * [snackbarHostState], and reports taps through [actions].
+ * section with its card, then the "Your data" section with its card, then the "Help" section with
+ * its card, the storage limit's dialog while [SettingsState.choosing], the "Keep subtitles for"
+ * dialog while [SettingsState.choosingRetention], the "Import data?" dialog while
+ * [SettingsState.confirm] holds a read file's counts, and the "Copy debug info" dialog while
+ * [SettingsState.debugInfo] holds the info. It is stateless: it shows [state], shows its messages
+ * in [snackbarHostState], and reports taps through [actions].
  *
  * Its background fills the window behind the system bars. Its content sits in one centered column
  * at most ReadableWidth wide, inside the safe drawing area, so nothing is under the system bars,
@@ -132,6 +136,10 @@ internal fun SettingsScreen(
                         onImport = actions.onImport,
                     )
                 }
+                SectionTitle(R.string.settings_help)
+                Card {
+                    DebugInfoRow(onClick = { onIntent(SettingsIntent.OpenDebugInfo) })
+                }
             }
             SnackbarHost(
                 hostState = snackbarHostState,
@@ -140,7 +148,7 @@ internal fun SettingsScreen(
             )
         }
     }
-    SettingsDialogs(state = state, onIntent = onIntent)
+    SettingsDialogs(state = state, actions = actions)
 }
 
 /** "Dewfall" and "Settings" under it, with no search button, as the design brief says. */

@@ -23,4 +23,7 @@ dependencies {
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
+
+    // DebugInfoTextTest builds its log lines with the real Logger.
+    testImplementation(project(":core:logging"))
 }

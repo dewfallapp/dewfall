@@ -64,4 +64,30 @@
     <string name="settings_data_import_failed">Couldn\'t import everything. Try again.</string>
     <string name="settings_data_not_readable">Couldn\'t read this file. Pick a file that Dewfall exported.</string>
     <string name="settings_data_newer">This file is from a newer version of Dewfall. Update Dewfall to import it.</string>
+    <!-- The "Help" card and its dialog. See the debug-info spec in openspec/. -->
+    <string name="settings_help">Help</string>
+    <string name="settings_debug_title">Copy debug info</string>
+    <string name="settings_debug_text">Copies technical details to paste into a bug report.</string>
+    <string name="settings_debug_intro">This is all that gets copied. Bug reports on GitHub are public, so read it first.</string>
+    <string name="settings_debug_cancel">Cancel</string>
+    <string name="settings_debug_copy">Copy</string>
+    <string name="settings_debug_copied">Debug info copied.</string>
+    <string name="settings_debug_copy_failed">Couldn\'t copy. Try again.</string>
+    <!-- The debug info itself. Developers read it, so it is in English on every phone, with the
+         words of the bug report form. -->
+    <string name="settings_debug_label" translatable="false">Dewfall debug info</string>
+    <string name="settings_debug_app" translatable="false">Dewfall version: %s</string>
+    <string name="settings_debug_app_not_set" translatable="false">not set</string>
+    <!-- The version and its API level, such as "16 (API 36)". -->
+    <string name="settings_debug_android" translatable="false">Android version: %1$s (API %2$d)</string>
+    <string name="settings_debug_phone" translatable="false">Phone model: %s</string>
+    <!-- How long ago the last crash was, such as "3 h ago", or "none". -->
+    <string name="settings_debug_crash" translatable="false">Last crash: %s</string>
+    <string name="settings_debug_errors" translatable="false">Last errors:</string>
+    <string name="settings_debug_no_errors" translatable="false">Last errors: none</string>
+    <string name="settings_debug_none" translatable="false">none</string>
+    <string name="settings_debug_just_now" translatable="false">just now</string>
+    <string name="settings_debug_minutes" translatable="false">%d min ago</string>
+    <string name="settings_debug_hours" translatable="false">%d h ago</string>
+    <string name="settings_debug_days" translatable="false">%d d ago</string>
 </resources>

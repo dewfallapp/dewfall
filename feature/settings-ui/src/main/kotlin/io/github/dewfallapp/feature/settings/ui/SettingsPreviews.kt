@@ -32,6 +32,7 @@ internal fun ScreenPreview(state: SettingsState, dynamicColor: Boolean = false) 
                     onOpenBatterySetting = {},
                     onExport = {},
                     onImport = {},
+                    onCopyDebugInfo = {},
                 ),
         )
     }
@@ -94,4 +95,15 @@ internal fun LimitDialogDynamicPreview() {
 @Composable
 internal fun SettingsDataBusyPreview() {
     ScreenPreview(READ.copy(dataBusy = true))
+}
+
+/** Every setting read, in a window tall enough for every card, down to "Help". */
+@Composable
+internal fun SettingsWholePreview() {
+    ScreenPreview(READ)
+}
+
+@Composable
+internal fun SettingsWholeDynamicPreview() {
+    ScreenPreview(READ, dynamicColor = true)
 }
