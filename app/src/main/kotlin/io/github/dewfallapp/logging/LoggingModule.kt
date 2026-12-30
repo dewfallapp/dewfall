@@ -5,17 +5,29 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import io.github.dewfallapp.BuildConfig
+import io.github.dewfallapp.core.data.debuginfo.ErrorRecorder
 import io.github.dewfallapp.core.logging.LogLevel
+import io.github.dewfallapp.core.logging.LogWriter
 import io.github.dewfallapp.core.logging.Logger
 import javax.inject.Singleton
 
-/** Provides the app's one [Logger], which writes to logcat. See ADR 0007. */
+/**
+ * Provides the app's one [Logger], which writes to logcat and to the [ErrorRecorder], which keeps
+ * the last warnings and errors for "Copy debug info". See ADR 0007.
+ */
 @Module
 @InstallIn(SingletonComponent::class)
 object LoggingModule {
     @Provides
     @Singleton
-    fun provideLogger(): Logger = Logger(LogcatWriter(), minLevel(debug = BuildConfig.DEBUG))
+    fun provideLogger(errors: ErrorRecorder): Logger =
+        Logger(bothWriters(LogcatWriter(), errors), minLevel(debug = BuildConfig.DEBUG))
+}
+
+/** A writer that hands each line to [first] and then to [second]. */
+internal fun bothWriters(first: LogWriter, second: LogWriter) = LogWriter { level, tag, text ->
+    first.write(level, tag, text)
+    second.write(level, tag, text)
 }
 
 /**
