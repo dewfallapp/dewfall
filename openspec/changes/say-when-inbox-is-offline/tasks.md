@@ -25,7 +25,7 @@ One pull request, `feat/336-offline-inbox`, which closes #336.
   - A cold start on both versions.
   - Android 17: with the process alive, go home and stay away for at least a minute. Before returning, check that `dumpsys netpolicy` lists Dewfall's UID with a blocked reason, or the check proves nothing. Then open the app from the recent apps.
   - Android 10: the same with Battery Saver on, which blocks the network of apps in the background there, checked the same way.
-- [ ] 4.3 Hand checks on emulator-5556, Android 10 and Android 17, recorded in the pull request: going offline and online with airplane mode while the inbox is open; opening the app offline; Wi-Fi off with mobile data on, with the gap measured while "Mobile data always active" is off; a network without confirmed internet; a check started offline, then online again; a tap on a row that can't stream, and on a downloaded one, offline; light, dark and the largest font; TalkBack on Android 17; no request in the log while offline.
+- [ ] 4.3 Hand checks on emulator-5556, Android 10 and Android 17, recorded in the pull request: going offline and online with airplane mode while the inbox is open; opening the app offline; Wi-Fi off with mobile data on, with the gap measured while "Mobile data always active" is off; a network without confirmed internet; a check started offline, then online again; a tap on a row that can't stream, and on a downloaded one, offline; light, dark and the largest font; TalkBack on Android 17, with a check started offline too: if the user is left without any sign of how it ended, ask the coordinating session again; no request in the log while offline.
 
 ## Workflow follow-up
 
