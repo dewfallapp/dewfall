@@ -47,6 +47,7 @@ This section is updated whenever a phase's milestone closes.
 | gradle/libs.versions.toml | The version of every plugin and library |
 | config/detekt/detekt.yml | detekt's settings: the changes to its default rules, and the list of Compose rules |
 | .editorconfig | Editor settings, with a Kotlin section that comes close to the formatter |
+| .github/ISSUE_TEMPLATE/ | The forms that GitHub shows to someone who opens an issue on its website: a bug report and a feature request. `gh issue create` with a title and a body skips them |
 | .github/workflows/ | GitHub Actions workflows. pull-request.yml runs the checks on every pull request to main and every push to main. daily-youtube-check.yml runs the live YouTube check every day and reports failures as issues. emulator-tests.yml runs the emulator tests, the database's DAO tests and the download engine's tests after every push to main, and on pull requests that change the tests, the database, the repositories, the models, the download engine, the dependencies or the build |
 | renovate.json | Renovate's settings for the weekly dependency update pull requests. docs/testing.md explains them |
 | .coderabbit.yaml | CodeRabbit's settings for its AI code reviews of pull requests. Its comments are advice, and CONTRIBUTING.md says how to ask for a review |

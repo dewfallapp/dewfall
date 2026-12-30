@@ -1,0 +1,23 @@
+name: Feature request
+description: An idea for something Dewfall could do.
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Dewfall helps people watch what they chose and then put the phone down. Some things stay out of it on purpose: a recommendation feed, accounts, ads and analytics. The [vision](https://github.com/dewfallapp/dewfall/blob/main/docs/vision.md#non-goals) lists them, and requests for them won't be accepted unless the vision changes first.
+
+        **Everything you write here is public.** Please leave out personal data, such as your Google Takeout file, your Dewfall export file, and any channel or video names, links or search words that you don't want to share.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What is hard or missing today?
+      description: Tell us what you were trying to do, and where Dewfall got in the way.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like Dewfall to do?
+    validations:
+      required: true

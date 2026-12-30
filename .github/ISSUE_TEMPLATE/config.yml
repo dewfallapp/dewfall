@@ -1,0 +1,3 @@
+# Blank issues stay on, for what no form fits, such as a question about a dependency, which
+# CONTRIBUTING.md asks contributors to raise in an issue first.
+blank_issues_enabled: true
