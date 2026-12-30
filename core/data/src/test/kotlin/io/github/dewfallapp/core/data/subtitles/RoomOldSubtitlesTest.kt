@@ -75,8 +75,9 @@ class RoomOldSubtitlesTest {
             val deleted = RoomOldSubtitles(FixedRetention(choice), dao).deleteOld(RUN_START)
 
             assertEquals(12, deleted)
-            // A waiting save goes only once it has had all of its tries.
-            assertEquals(listOf(cutoff to SAVE_TRIES), dao.deletes)
+            // A waiting save goes only once it has failed 6 times in all, the spec's number, which
+            // is written out here so a change of SAVE_TRIES fails.
+            assertEquals(listOf(cutoff to 6), dao.deletes)
         }
     }
 
