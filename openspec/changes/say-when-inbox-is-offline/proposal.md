@@ -24,8 +24,8 @@ None.
 ### Modified Capabilities
 
 - `inbox`: adds the offline banner and the offline rows, and changes the order of the banners and each row's download status while offline.
-- `background-sync`: a waiting download of the app's offers no "Download now" in the inbox while the phone is offline.
-- `downloads`: "Waiting for space" and the storage banner give way in the inbox while the phone is offline.
+- `background-sync`: while the phone is offline, a waiting download of the app's has other words in the inbox and offers no "Download now" there.
+- `downloads`: "Waiting to download", "Waiting for space" and the storage banner give way in the inbox while the phone is offline.
 
 ## Impact
 
