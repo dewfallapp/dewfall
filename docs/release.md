@@ -79,6 +79,6 @@ TODO
 
 TODO. So far:
 
-- Test the signed release build on a real phone before the first public release. #146 turned on R8 and checked a release build on emulators only.
+- Right after building the release APK, copy its mapping file, app/build/outputs/mapping/release/mapping.txt, and keep the copy with that APK. Every release build overwrites the file, and the hand check below makes more of them. Without the release's own mapping file, stack traces from it can't be read in full. See [Reading a trace from a release build](testing.md#reading-a-trace-from-a-release-build).
 - Check the release build by hand, as [testing.md](testing.md#checking-a-release-build-by-hand) says.
-- Keep the release's mapping file, app/build/outputs/mapping/release/mapping.txt. Without it, stack traces from that release can't be read in full. See [Reading a trace from a release build](testing.md#reading-a-trace-from-a-release-build).
+- Test the signed release build on a real phone before the first public release. #146 turned on R8 and checked a release build on emulators only.
