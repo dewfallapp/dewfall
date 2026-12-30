@@ -5,6 +5,8 @@ import androidx.sqlite.driver.AndroidSQLiteDriver
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.dewfallapp.core.model.Thumbnail
 import io.github.dewfallapp.core.model.VideoKind
+import kotlin.test.assertFailsWith
+import kotlin.test.assertTrue
 import kotlin.time.Instant
 
 /** Made-up IDs and times. The tests choose every time, so none depends on the clock. */
@@ -77,3 +79,13 @@ internal fun listed(savedAt: Instant, vararg videos: VideoEntity): List<VideoEnt
     videos.mapIndexed { place, video ->
         video.copy(firstSeenAt = savedAt, listPosition = place)
     }
+
+/** Runs [block] and checks that SQLite refused it for the foreign key, not for another reason. */
+internal suspend fun assertForeignKeyFails(block: suspend () -> Unit) {
+    val error = assertFailsWith<Exception> { block() }
+    val messages = generateSequence<Throwable>(error) { it.cause }.mapNotNull { it.message }
+    assertTrue(
+        messages.any { "FOREIGN KEY constraint failed" in it },
+        "Expected a foreign key failure, got $error",
+    )
+}

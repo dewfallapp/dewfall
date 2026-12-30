@@ -9,9 +9,6 @@ import io.github.dewfallapp.core.data.media.LiveMediaCalls
 import io.github.dewfallapp.core.data.media.ProgressiveMediaCalls
 import io.github.dewfallapp.core.data.youtube.YouTubeModule
 import io.github.dewfallapp.core.model.SearchResults
-import io.github.dewfallapp.core.model.SubtitleLine
-import io.github.dewfallapp.core.model.SubtitleTrack
-import io.github.dewfallapp.core.model.VideoId
 import io.github.dewfallapp.core.model.YouTubeError
 import io.github.dewfallapp.core.model.YouTubeResult
 import io.github.dewfallapp.core.youtube.ChannelUploadsRemoteDataSource
@@ -30,9 +27,9 @@ import okhttp3.Call
  * can open, and the player's media clients with [AssetMedia]. Nothing builds NewPipeYouTube, so no
  * request reaches YouTube or googlevideo.com. The repositories in `:core:data` are the real ones.
  * While [FakeNetwork] has YouTube off, the details, the stream links and the channel answer
- * NETWORK. StreamLinkCalls counts every call for the stream links, and SearchCalls every search.
- * While FakeNetwork's link hold is closed, the stream links wait for it. See
- * docs/testing.md#emulator-tests.
+ * NETWORK. StreamLinkCalls counts every call for the stream links, and SearchCalls every search. No
+ * video has subtitles until a test gives it lines through FakeSubtitles. While FakeNetwork's link
+ * hold is closed, the stream links wait for it. See docs/testing.md#emulator-tests.
  */
 @Module
 @TestInstallIn(components = [SingletonComponent::class], replaces = [YouTubeModule::class])
@@ -112,21 +109,10 @@ object FakeYouTubeModule {
             }
         }
 
-    /**
-     * Every video answers that its subtitles are unavailable, so a watch mark in a test saves none
-     * and reaches no YouTube.
-     */
-    @Provides
-    fun provideSubtitles(): SubtitlesRemoteDataSource =
-        object : SubtitlesRemoteDataSource {
-            override suspend fun subtitleTracks(
-                videoId: VideoId,
-            ): YouTubeResult<List<SubtitleTrack>> = unavailable
+    @Provides fun provideSubtitles(subtitles: FakeSubtitles): SubtitlesRemoteDataSource = subtitles
 
-            override suspend fun subtitleLines(
-                track: SubtitleTrack,
-            ): YouTubeResult<List<SubtitleLine>> = unavailable
-        }
+    /** One for the whole test, so the test can give a video lines and read its counts. */
+    @Provides @Singleton fun provideFakeSubtitles(): FakeSubtitles = FakeSubtitles()
 
     /** One for the whole test, so the test can turn it off and on. */
     @Provides @Singleton fun provideFakeNetwork(): FakeNetwork = FakeNetwork()

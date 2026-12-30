@@ -11,7 +11,6 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
@@ -188,9 +187,9 @@ class OpenMomentTest {
         runBlocking { watchStates.savePosition(TestVideo.id.value, SAVED_MS, watchedAt) }
         openSubtitleSearchAndFind()
 
-        tapMoment()
+        compose.tapMoment(LINE)
 
-        assertAtMoment(firstPlayingMs())
+        assertAtMoment(compose.firstPlayingMs(playback, TestVideo.id))
 
         // The stop of a playback opened at a moment saves where it stopped, and the mark stays.
         compose.waitUntil(PLAYBACK_TIMEOUT_MS) { playsPast(PAUSE_AFTER_MS) }
@@ -232,7 +231,7 @@ class OpenMomentTest {
         assertEquals(playLabel, node.config.getOrNull(SemanticsActions.OnClick)?.label)
         moment.performSemanticsAction(SemanticsActions.OnClick)
 
-        assertAtMoment(firstPlayingMs())
+        assertAtMoment(compose.firstPlayingMs(playback, TestVideo.id))
     }
 
     @Test
@@ -243,9 +242,9 @@ class OpenMomentTest {
         val links = linkCalls.countFor(TestVideo.id)
         openSubtitleSearchAndFind()
 
-        tapMoment()
+        compose.tapMoment(LINE)
 
-        assertAtMoment(firstPlayingMs())
+        assertAtMoment(compose.firstPlayingMs(playback, TestVideo.id))
         assertEquals(links, linkCalls.countFor(TestVideo.id), "The player asked for the links")
     }
 
@@ -263,7 +262,7 @@ class OpenMomentTest {
         openSubtitleSearchAndFind()
         recordStoredPositions()
         val seeks = recordSeeks()
-        tapMoment()
+        compose.tapMoment(LINE)
 
         compose.waitUntil(SEEK_TIMEOUT_MS) { playsPast(AT_MOMENT_MS) }
         assertEquals(setOf(MOMENT_MS), compose.runOnUiThread { seeks.toSet() })
@@ -286,7 +285,7 @@ class OpenMomentTest {
         openSubtitleSearchAndFind()
         recordStoredPositions()
         val seeks = recordSeeks()
-        tapMoment()
+        compose.tapMoment(LINE)
         hold.countDown()
 
         // The links load only now, so this wait includes the playback's first load.
@@ -304,7 +303,7 @@ class OpenMomentTest {
         openSubtitleSearchAndFind()
 
         network.setReachable(false)
-        tapMoment()
+        compose.tapMoment(LINE)
         val unreachable = compose.activity.getString(PlayerR.string.player_failed_network)
         val tryAgain = compose.activity.getString(PlayerR.string.player_try_again)
         waitForNode(hasText(unreachable))
@@ -380,38 +379,8 @@ class OpenMomentTest {
 
     /** Opens Search subtitles from the inbox and searches [WORD] until the moment shows. */
     private fun openSubtitleSearchAndFind() {
-        waitForNode(hasContentDescription(searchButton))
-        compose.onNodeWithContentDescription(searchButton).performClick()
-        compose.chooseSearchSubtitles()
-        waitForNode(hasSetTextAction())
-        compose.onNode(hasSetTextAction()).performTextInput(WORD)
-        compose.onNode(hasSetTextAction()).performImeAction()
+        compose.searchSubtitlesFromInbox(WORD)
         waitForNode(hasContentDescription(LINE, substring = true))
-    }
-
-    private fun tapMoment() {
-        compose.onNode(hasContentDescription(LINE, substring = true)).performClick()
-    }
-
-    /**
-     * Waits until the player plays the test video, and returns its position at that first look, so
-     * a start elsewhere can't pass by playing on to the moment. It reads the position in the same
-     * main-thread call that sees it play.
-     */
-    private fun firstPlayingMs(): Long {
-        var position: Long? = null
-        compose.waitUntil(PLAYBACK_TIMEOUT_MS) {
-            compose.runOnUiThread {
-                playback.failure.value?.let { fail("Playback failed: $it") }
-                val player = playback.player.value
-                val videoId = player?.currentMediaItem?.mediaId?.let(playback::videoOf)
-                if (player != null && videoId == TestVideo.id && player.isPlaying) {
-                    position = player.currentPosition
-                }
-                position != null
-            }
-        }
-        return assertNotNull(position)
     }
 
     /**

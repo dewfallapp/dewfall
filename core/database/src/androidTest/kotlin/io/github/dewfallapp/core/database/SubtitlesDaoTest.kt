@@ -25,18 +25,6 @@ class SubtitlesDaoTest {
 
     @AfterTest fun closeDatabase() = database.close()
 
-    /**
-     * Runs [block] and checks that SQLite refused it for the foreign key, not for another reason.
-     */
-    private suspend fun assertForeignKeyFails(block: suspend () -> Unit) {
-        val error = assertFailsWith<Exception> { block() }
-        val messages = generateSequence<Throwable>(error) { it.cause }.mapNotNull { it.message }
-        assertTrue(
-            messages.any { "FOREIGN KEY constraint failed" in it },
-            "Expected a foreign key failure, got $error",
-        )
-    }
-
     private fun saved(videoId: String = video) =
         VideoSubtitlesEntity(
             videoId = videoId,
