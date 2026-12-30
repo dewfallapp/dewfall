@@ -39,6 +39,7 @@ import io.github.dewfallapp.core.model.ChannelId
 import io.github.dewfallapp.core.model.StorageLimit
 import io.github.dewfallapp.core.model.WatchedCleanup
 import io.github.dewfallapp.core.playback.PlaybackConnection
+import io.github.dewfallapp.fake.FakeSubtitles
 import io.github.dewfallapp.fake.TestVideo
 import io.github.dewfallapp.feature.settings.ui.R as SettingsR
 import java.io.File
@@ -90,8 +91,8 @@ private val CHANNELS =
  * pickers are the hand check's, as docs/testing.md says. The YouTube layer is FakeYouTubeModule's,
  * which the export and import never call, the database is TestDatabaseModule's and the settings are
  * TestSettingsModule's, both empty for every test. A second test imports a file set to "Never" that
- * marks a downloaded video watched into a phone on "Right away", and checks that the download
- * stays. See docs/testing.md#emulator-tests.
+ * marks a downloaded video watched into a phone on "Right away", and checks that the download stays
+ * and that no subtitles are asked for. See docs/testing.md#emulator-tests.
  */
 @HiltAndroidTest
 @RunWith(AndroidJUnit4::class)
@@ -125,6 +126,8 @@ class ExportImportTest {
     @Inject lateinit var rightAway: RightAwayCleanup
 
     @Inject lateinit var playback: PlaybackConnection
+
+    @Inject lateinit var subtitles: FakeSubtitles
 
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
     private val file = File(context.cacheDir, "export-import-test.json")
@@ -231,6 +234,8 @@ class ExportImportTest {
         assertFailsWith<ComposeTimeoutException>("The download's folder is still there") {
             compose.waitUntil(CLEANUP_SETTLE_MS) { !folder.exists() }
         }
+        // Read after that wait, because the app launches the save after a mark in the background.
+        assertEquals(0, subtitles.trackCount, "The import asked for the video's subtitles")
 
         runBlocking { cleanupSettings.setWatched(WatchedCleanup.RIGHT_AWAY) }
         compose.waitUntil(CLEANUP_SETTLE_MS) { !folder.exists() }

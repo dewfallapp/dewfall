@@ -91,6 +91,13 @@ class SubtitleSearchTest {
     private val back = context.getString(SubtitleSearchR.string.subtitle_search_back)
     private val noResults =
         context.getString(SubtitleSearchR.string.subtitle_search_no_results_title)
+    private val noMatchInOneVideo =
+        context.resources.getQuantityString(
+            SubtitleSearchR.plurals.subtitle_search_no_results_body,
+            1,
+            1,
+            NO_MATCH,
+        )
     private val youTubeInstead =
         context.getString(SubtitleSearchR.string.subtitle_search_youtube_instead)
     private val youTubeBack = context.getString(YouTubeSearchR.string.youtube_search_back)
@@ -148,6 +155,7 @@ class SubtitleSearchTest {
         openSubtitleSearch()
         search(NO_MATCH)
         waitFor(hasText(noResults))
+        waitFor(hasText(noMatchInOneVideo))
 
         compose.onNodeWithText(youTubeInstead).performClick()
         waitFor(hasSetTextAction() and hasText(NO_MATCH))
