@@ -1,6 +1,7 @@
 # Checks every pull request to main: formatting, detekt, Android Lint with the Android API check,
 # unit tests, screenshot tests, a debug build, the Room schema check, and the scan of the screenshot
-# test folders. It runs the all-checks command from AGENTS.md.
+# test folders. It runs the all-checks command from AGENTS.md. A second job builds the release APK,
+# which R8 shrinks, so that a class or a rule that R8 needs shows as missing before a release.
 name: Pull request
 
 on:
@@ -102,5 +103,82 @@ jobs:
           path: |
             **/build/reports/
             **/build/intermediates/*/testDebugScreenshotTestDefaultTestSuite/results/
+          retention-days: 7
+          if-no-files-found: ignore
+
+  # Not required by branch protection, which names only Checks. It runs beside Checks. See
+  # docs/testing.md#the-pull-request-workflow.
+  release-build:
+    name: Release build
+    # The same image, JDK, actions and SDK packages as the Checks job, so change both together.
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          # Basic caching keeps Gradle's proprietary caching component from loading.
+          cache-provider: basic
+          # The Checks job on main fills the cache. This job only reads it.
+          cache-read-only: true
+          validate-wrappers: true
+
+      - name: Install the Android SDK packages
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install \
+            "platforms;android-37.1" \
+            "build-tools;36.0.0"
+
+      - name: Build the release APK
+        run: ./gradlew -Pandroid.builder.sdkDownload=false :app:assembleRelease
+
+      # R8 removes the debug and info log calls. See ADR 0007. R8 inlines the calls when the rule
+      # doesn't match, so counting calls would always find none. This looks for their texts instead.
+      # The warning shows that the search finds a text that is there.
+      - name: Check that the debug and info log lines are gone
+        run: |
+          apk=app/build/outputs/apk/release/app-release-unsigned.apk
+          unzip -p "$apk" 'classes*.dex' > "$RUNNER_TEMP/classes"
+          failed=0
+          # $1 is the line's text, and $2 is the code that shows the line is still in the source.
+          check_gone() {
+            if ! grep -rqF --include='*.kt' "$2" core/*/src/main; then
+              echo "::error::The code in core/ no longer has '$2'. Pick another line in this step."
+              failed=1
+            fi
+            if grep -qaF "$1" "$RUNNER_TEMP/classes"; then
+              echo "::error::The release APK still holds the log line '$1'. See logging.keep."
+              failed=1
+            fi
+          }
+          # The one debug line, whose text is a constant.
+          check_gone "Video page shared" 'const val PAGE_SHARED = "Video page shared"'
+          check_gone "Video page shared" 'log.debug(PAGE_SHARED'
+          for text in "Downloads run started" "Uploads check started" "Playing a download"; do
+            check_gone "$text" "info(\"$text\""
+          done
+          if ! grep -qaF "Download failed on the phone" "$RUNNER_TEMP/classes"; then
+            echo "::error::The release APK lacks a warning that it should hold."
+            failed=1
+          fi
+          exit "$failed"
+
+      - name: Upload R8's list of missing classes
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: r8-missing-rules
+          path: app/build/outputs/mapping/release/missing_rules.txt
           retention-days: 7
           if-no-files-found: ignore
