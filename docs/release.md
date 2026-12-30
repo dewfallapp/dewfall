@@ -36,7 +36,7 @@ Only the maintainer runs this, because it needs the key file and its password. k
 keytool -list -v -keystore <key file> -alias dewfall
 ```
 
-Type the password when keytool asks for it, and never put it in the command. The `SHA256:` line must match the table. If the password is left empty, keytool warns that the integrity of the keystore "has NOT been verified", and the check doesn't count.
+Type the password when keytool asks for it, and never put it in the command. The output must show `Entry type: PrivateKeyEntry`, and the `SHA256:` line must match the table. A file with `trustedCertEntry` holds only the certificate, so it shows the same fingerprint but can't sign. If the password is left empty, keytool warns that the integrity of the keystore "has NOT been verified", and the check doesn't count.
 
 ### Checking a release APK
 
@@ -54,7 +54,7 @@ It must not report an error, and the `Signer #1 certificate SHA-256 digest:` lin
 - Never store the password in either of those services, or next to the key file. Then someone who gets into one of them has the file but not the password. The one exception is GitHub's encrypted secrets, described below.
 - Keep two copies of the password that don't depend on the same device, and make sure that at least one can be reached without the maintainer's computer. Without the password, the backups are useless.
 - Test each copy of the password by opening the key file with it, as in [the check of a key file](#checking-a-key-file).
-- After each upload, download the file again from that service, and run [the check of a key file](#checking-a-key-file) on the download. A backup counts only when its fingerprint matches. Both backups passed on December 30, 2026.
+- After each upload, download the file again from that service, and run [the check of a key file](#checking-a-key-file) on the download. A backup counts only when it passes that check. Both downloads showed the key's fingerprint on December 30, 2026.
 - If one service closes or loses its copy, upload the file to another one right away, and check that download too.
 
 The key file and its password never go into the repository, an issue, a pull request or a chat. Don't write down there which services hold the backups, or where the copies of the password are. The release workflow will read the key and its password from GitHub's encrypted secrets, which #78 sets up. Those secrets don't count as a backup, because GitHub doesn't give a secret's value back ([Get a repository secret](https://docs.github.com/en/rest/actions/secrets#get-a-repository-secret)).
