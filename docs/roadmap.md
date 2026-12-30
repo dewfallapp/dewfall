@@ -350,7 +350,7 @@ Fast tests run on every change. They cover reducers, use cases, repositories wit
 
 The project uses four GitHub Actions workflows, plus Renovate's weekly update pull requests, which workflow 1 tests:
 
-1. Every pull request: formatting, lint, unit tests, screenshot tests, a database migration check, and a debug build. Branch protection blocks merging when any of them fail.
+1. Every pull request: formatting, lint, unit tests, screenshot tests, a database migration check, and a debug build. Branch protection blocks merging when any of them fail. A second job builds the release APK. Branch protection doesn't enforce it, but it has to pass too.
 2. Every merge to main: everything above, plus the emulator tests, and a nightly APK.
 3. Daily schedule: the YouTube layer runs against real YouTube and opens an issue when something breaks. It never blocks pull requests.
 4. Version tag: a signed release build, changelog, checksums, and a GitHub release.

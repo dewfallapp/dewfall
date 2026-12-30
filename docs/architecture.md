@@ -375,6 +375,37 @@ Both get kotlinx-coroutines-test. [testing.md](testing.md#running-tests-locally)
 
 The versions of every plugin and library are in gradle/libs.versions.toml. To add a module, include it in settings.gradle.kts, apply one of the three plugins in its build.gradle.kts, add dewfall.android.compose, dewfall.android.hilt or dewfall.android.room if it uses them, and set a namespace if it is an Android module.
 
+### The release build
+
+R8 shrinks and optimizes release builds. `optimization { enable = true }` in `:app`'s release build type turns on code shrinking, resource shrinking and Android's default rules together ([Enable app optimization](https://developer.android.com/topic/performance/app-optimization/enable-app-optimization)). Debug builds aren't shrunk, so a problem that R8 causes shows only in a release build. [testing.md](testing.md#checking-a-release-build-by-hand) says how to check one.
+
+Most libraries ship the rules they need, and R8 reads them from their artifacts: Hilt, Room, WorkManager, Media3, OkHttp, Coil, DataStore, kotlinx.serialization, coroutines and jsoup. Dewfall's own rules are in app/src/main/keepRules/, one file for each reason:
+
+| File | What it does |
+|---|---|
+| newpipe-extractor.keep | Keeps Rhino, which runs YouTube's scripts, and the fields of protobuf messages |
+| logging.keep | Removes debug and info log calls. See [Levels in each build](#levels-in-each-build). |
+| names.keep | Keeps the names of classes and methods |
+
+app/build/outputs/mapping/release/configuration.txt lists every rule of a build, with where it comes from. Before adding a rule, check there whether a library already has it. Keep each new rule narrow, and write its reason and source next to it.
+
+**Rhino.** NewPipeExtractor v0.27.1 ships no rules, and neither do the libraries it brings. Its [README](https://github.com/TeamNewPipe/NewPipeExtractor/blob/v0.27.1/README.md) asks to keep all of org.mozilla.javascript, because Rhino loads classes by name and finds their methods by reflection. Naming only those classes would make the APK about 0.4 MB smaller. But a class that is missing often fails silently: Rhino then tells the script that there is no `RegExp` or `Uint8Array`. YouTube changes its scripts at any time, and an update of Rhino can add a name. So the package stays, except for two parts that NewPipeExtractor never uses and that name classes Android doesn't have, which would fail the build:
+
+- `engine` is Rhino's javax.script API.
+- `optimizer` compiles scripts to JVM bytecode. NewPipeExtractor always tells Rhino to interpret them ([JavaScript.java](https://github.com/TeamNewPipe/NewPipeExtractor/blob/v0.27.1/extractor/src/main/java/org/schabi/newpipe/extractor/utils/JavaScript.java)).
+
+Three rules that upstream projects have aren't needed here, so don't add them out of caution:
+
+- The README's rule for `ClassFileWriter`, which only that compiler uses.
+- The README's `-dontwarn org.mozilla.javascript.tools.**`. R8 reports no missing class there.
+- NewPipe's rule for `timeago.patterns`. NewPipeExtractor v0.27.1 names each of those classes in its code.
+
+**protobuf.** NewPipeExtractor reads one part of a stream's details, its xtags, with protobuf-javalite, which finds a message's fields by name. The rule keeps those fields.
+
+**Names stay.** `-dontobfuscate` stops R8 from giving classes and methods short names. Google's [global options](https://developer.android.com/topic/performance/app-optimization/global-options) page says to use it only for a while, when debugging, and to remove it from production builds, because it limits optimization. Dewfall departs from that on purpose. It has no crash reporting, so a report is what a user copies out of logcat: warnings and errors, with class names and stack frames ([ADR 0007](adr/0007-how-the-app-logs.md)). With names, those lines say which class and method failed without any tool. The code is public, so short names would hide nothing. They would save about 0.9 MB. Names also keep the check that release builds leave out the debug screen honest, because it searches for class names.
+
+**The mapping file is still needed.** With names kept, R8 still replaces each frame's file name with an ID of the build, `r8-map-id-` and a hash, and gives lines its own numbers. It also merges classes and moves code between them, so a frame can name a class that has nothing to do with the code that ran. A release's mapping file turns a trace back into the source's names, files and lines. The build writes it to app/build/outputs/mapping/release/mapping.txt, and each build overwrites it, so keep a copy for every release. [testing.md](testing.md#reading-a-trace-from-a-release-build) says how to use it.
+
 ### Formatting and lint
 
 Four tools check the code. AGENTS.md lists the commands that run them.
@@ -530,11 +561,11 @@ Caused by: java.net.SocketTimeoutException
 
 Debug builds keep every level. Release builds keep WARN and ERROR. LoggingModule picks the level from BuildConfig.DEBUG, which `:app` turns on, as [Build settings](#build-settings) describes.
 
-Google's [Log Info Disclosure](https://developer.android.com/privacy-and-security/risks/log-info-disclosure) page recommends a logcat backend in developer builds only. For apps that can't avoid logs in production, it falls back to keeping only warnings and errors, with R8 removing the other levels, with no values that aren't constant in the log statements, and with flags that can shut logging down during an incident. Dewfall keeps one part of the fallback, warnings and errors in release builds, because it has no crash reporting: the WARN and ERROR lines in logcat are what a user can read with adb and share when reporting a problem. It departs from the fallback in three ways, as [ADR 0007](adr/0007-how-the-app-logs.md#why-release-builds-keep-warnings-and-errors) explains. Its lines keep LogField values and error class names and frames, which aren't constant, but whose types keep user data out. Until Phase 9 turns on R8, a level check drops the other levels, not R8. And it has no flag to shut logging down, because it has no server or remote settings, so only a new release can change logging.
+Google's [Log Info Disclosure](https://developer.android.com/privacy-and-security/risks/log-info-disclosure) page recommends a logcat backend in developer builds only. For apps that can't avoid logs in production, it falls back to keeping only warnings and errors, with R8 removing the other levels, with no values that aren't constant in the log statements, and with flags that can shut logging down during an incident. Dewfall keeps one part of the fallback, warnings and errors in release builds, because it has no crash reporting: the WARN and ERROR lines in logcat are what a user can read with adb and share when reporting a problem. It departs from the fallback in three ways, as [ADR 0007](adr/0007-how-the-app-logs.md#why-release-builds-keep-warnings-and-errors) explains. Its lines keep LogField values and error class names and frames, which aren't constant, but whose types keep user data out. R8 removes the other levels, as the fallback asks, but a level check stays as a second guard. And it has no flag to shut logging down, because it has no server or remote settings, so only a new release can change logging.
 
-Nothing shrinks the code yet, so release builds still contain the debug and info calls and their constant text. Those calls return after one level check, before building any text. When Phase 9 turns on R8 (#146):
+R8 shrinks release builds, as [The release build](#the-release-build) describes, and removes the debug and info calls and their text:
 
-- A `-assumenosideeffects` rule on Logger.debug and Logger.info removes those calls ([rule types](https://developer.android.com/topic/performance/app-optimization/additional-rule-types)). Phase 9 checks R8's output for what stays, such as the code that builds the LogField arguments.
+- A `-assumenosideeffects` rule on Logger.debug and Logger.info, in app/src/main/keepRules/logging.keep, removes those calls ([rule types](https://developer.android.com/topic/performance/app-optimization/additional-rule-types)). The code that builds their LogFields goes too, unless a warning uses the same fields. ADR 0007's note of December 30, 2026 has the numbers. The rule matches the two functions by their exact signatures, so a change to those changes the rule too. The Release build job in CI checks that the lines are gone, as [testing.md](testing.md#the-pull-request-workflow) describes.
 - The same page describes `-maximumremovedandroidloglevel` as removing Android logging calls, such as Log.w and Log.isLoggable, at or below a level. LogcatWriter passes the priority as a variable, so that rule can't remove its calls by level. The `-assumenosideeffects` rule above does that job instead.
 
 ### Long text

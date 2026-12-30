@@ -33,7 +33,7 @@ Benchmarks for startup and scrolling run on a real phone before each release.
 
 The project uses four GitHub Actions workflows, plus Renovate's weekly update pull requests, which workflow 1 tests.
 
-1. **Every pull request.** Formatting, lint, unit tests, screenshot tests, a database migration check, and a debug build. Branch protection blocks merging when any of them fail.
+1. **Every pull request.** Formatting, lint, unit tests, screenshot tests, a database migration check, and a debug build. Branch protection blocks merging when any of them fail. A second job builds the release APK. Branch protection doesn't enforce it, but it has to pass too.
 2. **Every merge to main.** Everything above, plus the emulator tests, and a nightly APK.
 3. **Daily schedule.** The YouTube layer runs against real YouTube and opens an issue when something breaks. It never blocks pull requests. See [The daily YouTube check](#the-daily-youtube-check).
 4. **Version tag.** A signed release build, changelog, checksums, and a GitHub release.
@@ -41,7 +41,7 @@ The project uses four GitHub Actions workflows, plus Renovate's weekly update pu
 
 ### The pull request workflow
 
-Workflow 1 is .github/workflows/pull-request.yml. Today it runs one job, Checks, with the all-checks command from [AGENTS.md](../AGENTS.md#commands): formatting, detekt, Android Lint with the Android API check, unit tests, [screenshot tests](#screenshot-tests), and a debug build. After the build, it checks that the Room schemas are committed, and runs scripts/scan_screenshot_tests.py on the screenshot test folders. Database migration tests need an emulator, so the task that adds them decides which workflow runs them.
+Workflow 1 is .github/workflows/pull-request.yml. It runs two jobs, Checks and Release build. Checks runs the all-checks command from [AGENTS.md](../AGENTS.md#commands): formatting, detekt, Android Lint with the Android API check, unit tests, [screenshot tests](#screenshot-tests), and a debug build. After the build, it checks that the Room schemas are committed, and runs scripts/scan_screenshot_tests.py on the screenshot test folders. Database migration tests need an emulator, so the task that adds them decides which workflow runs them.
 
 - It also runs on every push to main. Those runs fill the Gradle cache, which pull request runs and the other workflows only read. Workflow 2 runs the emulator tests, as [The emulator tests workflow](#the-emulator-tests-workflow) describes. The nightly APK isn't built yet.
 - It adds `--continue` to the command, so one run reports every failing check.
@@ -49,6 +49,7 @@ Workflow 1 is .github/workflows/pull-request.yml. Today it runs one job, Checks,
 - After the Gradle command, a step fails when the build changed or added files in core/database/schemas/. It runs even when the Gradle command failed. See [Database migration tests](#database-migration-tests).
 - When the job fails, it uploads the build/reports/ folder of every project as an artifact called reports, kept for 7 days. The artifact also holds each module's build/intermediates/debug/testDebugScreenshotTestDefaultTestSuite/results/ folder, with the new and diff images of the screenshot tests, which their report names but doesn't hold.
 - It caches Gradle with setup-gradle's basic caching, which is MIT licensed, because the default, enhanced caching, loads a proprietary component ([DISTRIBUTION.md](https://github.com/gradle/actions/blob/v6.4.0/DISTRIBUTION.md)).
+- The Release build job runs `./gradlew :app:assembleRelease` beside Checks. R8 fails that build when a library names a class that Android doesn't have and no rule covers, which a dependency update can bring. Then the job searches the APK for the text of the one debug line and of three info lines, which [ADR 0007](adr/0007-how-the-app-logs.md)'s R8 rule must have removed, and of one warning, which must be there. It looks for text, not calls, because without the rule R8 inlines the calls, and a count of them finds none either way. When it fails, it uploads R8's missing_rules.txt, if R8 wrote one. It only reads the Gradle cache. It can't see what breaks only when the app runs. [Checking a release build by hand](#checking-a-release-build-by-hand) covers that.
 - A repository ruleset named main protects the branch. It requires a pull request, allows only merge commits, and requires the check named Checks to pass on a branch that's up to date with main. It blocks force pushes and deletion, and nobody can bypass it, maintainers included. The ruleset requires the check by its name, so renaming the job blocks merging until the ruleset is updated.
 - The repository allows only GitHub's own actions and gradle/actions/setup-gradle, and requires every action to be pinned to a full commit SHA. A new action needs the allow list changed in the repository settings first.
 
@@ -954,6 +955,56 @@ apkanalyzer manifest print app/build/outputs/apk/release/app-release-unsigned.ap
 ```
 
 Both print 0. For app/build/outputs/apk/debug/app-debug.apk, the first prints several hundred and the second prints 1, which shows that the commands find the screen where it is. The release workflow on version tags should run the same two commands, and fail if either finds the screen. A comment on #78, the task that adds the workflow, asks for this.
+
+## Checking a release build by hand
+
+R8 shrinks release builds only, as [The release build](architecture.md#the-release-build) describes. It can remove a class or a method that the app finds by name while it runs, and no test sees that, because the tests run debug builds. So check a release build on Android 10 and the newest Android before each release, and after a change to app/src/main/keepRules/, and after an update of NewPipeExtractor, Hilt or AGP.
+
+**Installing it.** The release APK is unsigned. Sign a copy with a throwaway key, and keep both outside the repository. A debug build has another signature, so uninstall it first, which deletes its data. Set `check` to a folder outside the repository first.
+
+```bash
+./gradlew :app:assembleRelease
+```
+
+```bash
+keytool -genkeypair -keystore "$check/check.jks" -alias check -keyalg RSA -keysize 2048 -validity 30 -dname CN=check -storepass checkonly
+```
+
+```bash
+"$ANDROID_HOME/build-tools/36.0.0/apksigner" sign --ks "$check/check.jks" --ks-pass pass:checkonly --out "$check/check.apk" app/build/outputs/apk/release/app-release-unsigned.apk
+```
+
+```bash
+adb install "$check/check.apk"
+```
+
+**What to check.** Keep `adb logcat` running. It must hold no crash, no ClassNotFoundException, NoSuchMethodException or NoSuchFieldException from Dewfall's process, and no DEBUG or INFO line with a Dewfall tag.
+
+- **Every screen with a ViewModel.** Hilt finds ViewModels through generated code that R8 once broke ([google/dagger#4739](https://github.com/google/dagger/issues/4739)). Open onboarding, the inbox, Channels, Downloads, Settings, its battery step, Search YouTube, a channel page, a video, Search subtitles, the saved subtitles around a moment, and the Takeout import.
+- **YouTube.** Search, play a video, and see its thumbnails, description and channel. Play in the background and use the notification. Use the mini player and fullscreen.
+- **Downloads.** Download a video with a tap, on Android 10, where a worker runs it, and on the newest Android, where a job does. Play it with airplane mode on. Run the overnight work, as [Checking the overnight check by hand](#checking-the-overnight-check-by-hand) says.
+- **What the app stores.** Change settings, subscribe to a channel, end the process and open the app: all of it is still there.
+- **Navigation.** Open a video from a channel page and go home. End the process with `adb shell am kill io.github.dewfallapp`, and check with `adb shell pidof io.github.dewfallapp` that it is gone. Android can keep it while the player's service runs. Then use `adb root` and `adb shell kill -9` with its process ID, on an emulator image without Google Play. Open the app from the recent apps: the same screen shows, and Back goes to the channel page.
+- **Files.** Import a Takeout file, export the app's data, and import that file.
+- **Subtitles.** Mark a video with subtitles as watched, search for a word in it, open the moment, and read the saved subtitles with airplane mode on.
+
+**Rhino and protobuf.** Playing a video doesn't always run one of YouTube's scripts, so it doesn't prove that Rhino works. Check that on its own, after every NewPipeExtractor update too. Write a small Java program that calls Rhino the way NewPipeExtractor's JavaScript.java does, with `setInterpretedMode(true)` and `initSafeStandardObjects()`. Let its scripts use string and array functions, a regular expression and `new RegExp`, typed arrays, JSON, Map and Set, and a caught TypeError. Let it also parse a few bytes with NewPipeExtractor's `Xtags.XTags.parseFrom`, and read a key and a value by reflection from the fields `xtags_`, `key_` and `value_`, because R8 inlines the getters. Compile it against NewPipeExtractor's jars, turn it into a dex jar with d8, push it and the release APK to /data/local/tmp, and run it with the APK's classes, where Probe is the program's class:
+
+```bash
+adb shell CLASSPATH=/data/local/tmp/check.apk:/data/local/tmp/probe.jar app_process /system/bin Probe
+```
+
+Run it once with an APK built without newpipe-extractor.keep's two keep rules too. It must fail there, or it checks nothing.
+
+### Reading a trace from a release build
+
+A stack frame from a release build keeps its class and method names, but holds `r8-map-id-` and a hash where the source file's name was, and its number isn't a line in the source. R8 also merges classes and moves code, so a frame can name the wrong class. Turn the trace back with the mapping file of the same build, which has to be kept for each release, as the [release checklist](release.md#release-checklist) says, and the `retrace` tool from the Android SDK command-line tools:
+
+```bash
+"$ANDROID_HOME/cmdline-tools/latest/bin/retrace" mapping.txt trace.txt
+```
+
+It reads both an uncaught exception's trace and the frames under Dewfall's own WARN and ERROR lines.
 
 ## Checking the player by hand
 

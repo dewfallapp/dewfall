@@ -77,4 +77,8 @@ TODO
 
 ## Release checklist
 
-TODO
+TODO. So far:
+
+- Test the signed release build on a real phone before the first public release. #146 turned on R8 and checked a release build on emulators only.
+- Check the release build by hand, as [testing.md](testing.md#checking-a-release-build-by-hand) says.
+- Keep the release's mapping file, app/build/outputs/mapping/release/mapping.txt. Without it, stack traces from that release can't be read in full. See [Reading a trace from a release build](testing.md#reading-a-trace-from-a-release-build).
