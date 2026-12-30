@@ -16,13 +16,13 @@ import kotlinx.coroutines.flow.Flow
  * text from `subtitle_lines`, its content table, and the triggers that Room writes on that table
  * keep it in step with every insert, update and delete there. Nothing writes to it directly. The
  * `unicode61` tokenizer folds case for the case pairs of Unicode 6.1, and with
- * `remove_diacritics=1` it ignores a single accent on a Latin letter. See
- * docs/architecture.md#searching-subtitles.
+ * `remove_diacritics=1` it ignores a single accent on a Latin letter. [WORD_MARKS_ARGUMENT] keeps
+ * vowel signs and other marks inside their word. See docs/architecture.md#searching-subtitles.
  */
 @Fts4(
     contentEntity = SubtitleLineEntity::class,
     tokenizer = FtsOptions.TOKENIZER_UNICODE61,
-    tokenizerArgs = ["remove_diacritics=1"],
+    tokenizerArgs = ["remove_diacritics=1", WORD_MARKS_ARGUMENT],
 )
 @Entity(tableName = "subtitle_lines_fts")
 data class SubtitleLineFtsEntity(

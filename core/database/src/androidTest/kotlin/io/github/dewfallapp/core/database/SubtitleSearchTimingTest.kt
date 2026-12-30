@@ -117,7 +117,8 @@ private val WORDS =
  * large database first and its time depends on the device. Run it by hand, as
  * docs/testing.md#database-tests says. For each case and query it reports the median in
  * milliseconds as the instrumentation status `search_<case>_<query>_median_ms`, and fails when a
- * median is at or over the bound.
+ * median is at or over the bound. It also reports how long the saves took, as `search_fill_ms`,
+ * with no bound.
  */
 @RunWith(AndroidJUnit4::class)
 class SubtitleSearchTimingTest {
@@ -128,8 +129,10 @@ class SubtitleSearchTimingTest {
     @Test
     fun theSearchStaysUnderItsBound() = runBlocking {
         assumeTrue(InstrumentationRegistry.getArguments().getString("searchTiming") == "true")
-        fill()
         val status = Bundle()
+        val filling = TimeSource.Monotonic.markNow()
+        fill()
+        status.putLong("search_fill_ms", filling.elapsedNow().inWholeMilliseconds)
         val over = mutableListOf<String>()
         markWatched(0 until VIDEOS)
         time("all_watched", status, over)

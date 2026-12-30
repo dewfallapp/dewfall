@@ -33,8 +33,8 @@ private val NEWER = VideoId("queryTest02")
  * runs it on the phone's own SQLite. SubtitleMatchTest checks only the expression's text, and
  * SubtitleSearchDaoTest writes its expressions by hand, so only this test shows that the words the
  * query builder makes are the words the index holds. It shows no screen, and saves its lines
- * through the DAOs. Words with vowel signs, such as Hindi's, aren't here: see
- * https://github.com/dewfallapp/dewfall/issues/398.
+ * through the DAOs. SubtitleSearchScriptsTest in `:core:database` covers more scripts whose words
+ * hold vowel signs.
  */
 @HiltAndroidTest
 @RunWith(AndroidJUnit4::class)
@@ -176,6 +176,16 @@ class SubtitleQueryTest {
         assertHighlights("안녕", hangul, "안녕하세요")
         assertHighlights("光が", japanese, japanese)
         assertHighlights("light", emoji, "light")
+    }
+
+    @Test
+    fun aWordWithVowelSignsFindsOnlyItselfWhole() = runTest {
+        // Hindi for "water" and "to drink", which have the same letters with other vowel signs.
+        val water = "\u092A\u093E\u0928\u0940"
+        val toDrink = "\u092A\u0940\u0928\u0947"
+        saveWatched("$water light", "$toDrink light")
+
+        assertHighlights(water, "$water light", water)
     }
 
     @Test
