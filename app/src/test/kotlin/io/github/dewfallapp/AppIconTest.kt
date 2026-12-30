@@ -66,9 +66,14 @@ class AppIconTest {
 
     @Test
     fun `the moon is a hole in the drop`() {
-        // Without evenOdd, whether the moon shows would hang on the direction of its path.
         for (name in listOf("foreground", "monochrome")) {
-            assertEquals("evenOdd", path(name).getAttribute("android:fillType"), name)
+            val path = path(name)
+            // Without evenOdd, whether the moon shows would hang on the direction of its path.
+            assertEquals("evenOdd", path.getAttribute("android:fillType"), name)
+            // A second shape inside the drop is what evenOdd cuts out.
+            val shapes = path.getAttribute("android:pathData").split("Z").filter { it.isNotBlank() }
+            assertEquals(2, shapes.size, "$name has the drop and the moon")
+            assertEquals(MOON, shapes.last().trim(), name)
         }
     }
 
@@ -117,6 +122,8 @@ class AppIconTest {
 
     private companion object {
         const val DRAWABLE = "@drawable/"
+        /** The crescent: a circle's outer arc, and a smaller circle's arc back to its start. */
+        const val MOON = "M63.76,63.56 A11.5,11.5 0 1 1 53.21,48 A9.4,9.4 0 1 0 63.76,63.56"
         val LAYERS = listOf("background", "foreground", "monochrome")
     }
 }
