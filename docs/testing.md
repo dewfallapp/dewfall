@@ -1222,7 +1222,7 @@ OpenMomentTest covers opening a moment with the fake layer. A change to opening 
 OfflineTextTest covers the saved subtitles screen with a fake connection. A change to the screen, to what a tap on a moment opens, or to PhoneConnection gets these checks too, with the same setup as [Checking a moment by hand](#checking-a-moment-by-hand).
 
 - **Airplane mode.** A moment of a video that isn't downloaded opens "Saved subtitles" with "Offline", the lines around the moment and no button. A moment of a downloaded video plays from its files.
-- **A network without confirmed internet.** Make Android's own check fail, with `adb shell settings put global` and `captive_portal_https_url`, `captive_portal_http_url`, `captive_portal_fallback_url` and `captive_portal_other_fallback_urls`, each set to an address that never answers, such as `http://192.0.2.1/` ([RFC 5737](https://www.rfc-editor.org/rfc/rfc5737)), then turn the network off and on. `adb shell dumpsys connectivity` lists the network without VALIDATED. A moment opens the lines with "Play from".
+- **A network without confirmed internet.** Make Android's own check fail, with `adb shell settings put global` and `captive_portal_https_url`, `captive_portal_http_url`, `captive_portal_fallback_url` and `captive_portal_other_fallback_urls`, the names in Android's [NetworkStackUtils](https://android.googlesource.com/platform/packages/modules/NetworkStack/+/refs/heads/main/src/com/android/networkstack/util/NetworkStackUtils.java) (checked on December 30, 2026), each set to an address that never answers, such as `http://192.0.2.1/` ([RFC 5737](https://www.rfc-editor.org/rfc/rfc5737)), then turn the network off and on. `adb shell dumpsys connectivity` lists the network without VALIDATED. A moment opens the lines with "Play from".
 - **The network comes and goes.** While the lines show, turn airplane mode off, then on. The card changes each time and the lines stay. "Play from" streams from the moment, and back returns to the lines.
 - **Light, dark and the largest font.** Everything wraps, and the screen scrolls to the last line.
 - **TalkBack.** Each line is one item, the match starts with "Matching line", and the card is read when it changes.
@@ -1240,7 +1240,7 @@ SubtitlesBadgeTest covers the badge with rows that it saves itself, because the 
 - **The other places.** The fullscreen player, the mini player and the media notification show no badge.
 - **Fonts and themes.** At the largest font and in light and dark, nothing overlaps or is cut off.
 
-On December 30, 2026, #376's checks passed on the Dewfall_Pixel_6_API_37 emulator with two public videos. TalkBack's focus stayed on the publish line when the badge came and when it went. TalkBack's speech showed on the screen, with its developer setting for that, and a screen recording showed none when the badge came and went.
+On December 30, 2026, #376's checks passed on the Dewfall_Pixel_6_API_37 emulator with two public videos. TalkBack's focus stayed on the publish line when the badge came and when it went. TalkBack's speech showed on the screen, with its developer setting for that, and a screen recording showed none when the badge came and went. A badge on a video with no publish line wasn't checked by hand.
 
 ## Checking onboarding by hand
 
