@@ -27,6 +27,8 @@ Three of the 31 screens have names that start with "Flow 1". The canvas keeps th
 
 The light inbox is Main.dc.html, and its dark pair is Inbox-dark.dc.html. "Flow 1 ends: inbox right after import" is the inbox right after onboarding, with every video queued for tonight.
 
+The app puts "Check for new videos" before the search button, not after it as these frames and the design system's [TopAppBar](claude-design/design-system/components/TopAppBar/README.md) do. The check button shows only once the phone has answered that the user has a channel, and after the search button it pushed that button away from a finger about to tap it (#363). The coordinating session chose the new order on December 31, 2026, under the maintainer's delegation of December 1, 2026.
+
 | Screen | Light frame | Dark frame | Light screenshot | Dark screenshot |
 |---|---|---|---|---|
 | Inbox | [Main.dc.html](claude-design/design/Main.dc.html) | [Inbox-dark.dc.html](claude-design/design/Inbox-dark.dc.html) | [Main.png](claude-design/screenshots/Main.png) | [Inbox-dark.png](claude-design/screenshots/Inbox-dark.png) |

@@ -17,6 +17,16 @@ import com.android.tools.screenshot.PreviewTest
 private fun CheckingScreenshot() = CheckingPreview()
 
 @PreviewTest
+@Preview(name = "Light")
+@Preview(
+    name = "Dark",
+    uiMode = Configuration.UI_MODE_NIGHT_YES or Configuration.UI_MODE_TYPE_NORMAL,
+)
+@Preview(name = "LargeFont", fontScale = 2f)
+@Composable
+private fun CheckingBeforeTheAnswerScreenshot() = CheckingBeforeTheAnswerPreview()
+
+@PreviewTest
 @Preview(name = "DynamicLight", wallpaper = Wallpapers.BLUE_DOMINATED_EXAMPLE)
 @Composable
 private fun CheckingDynamicScreenshot() = CheckingDynamicPreview()

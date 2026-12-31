@@ -19,6 +19,12 @@ internal fun CheckingPreview() {
     InboxPreview(loaded(PREVIEW_CHANNELS, previewVideos).copy(check = running))
 }
 
+/** The app's own check runs while the phone hasn't answered yet, so no check button shows. */
+@Composable
+internal fun CheckingBeforeTheAnswerPreview() {
+    InboxPreview(InboxState(check = running))
+}
+
 @Composable
 internal fun CheckingDynamicPreview() {
     InboxPreview(loaded(PREVIEW_CHANNELS, previewVideos).copy(check = running), dynamicColor = true)

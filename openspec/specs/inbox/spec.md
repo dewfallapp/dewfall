@@ -335,7 +335,7 @@ The Takeout import screen SHALL have a back button that returns to where it open
 - **THEN** the inbox shows again, and says "You're all caught up" and "Nothing new from your 12 channels."
 
 ### Requirement: The inbox has a button that checks for new videos
-While the user subscribes to at least one channel and the inbox could be read, its top bar SHALL show a button after the search button, which a screen reader SHALL hear as "Check for new videos". A tap SHALL start a check for new videos, as the subscriptions spec's "A check for new videos saves every subscribed channel's uploads" says. Besides the check that the app runs by itself, as the background-sync spec says, nothing else SHALL start one: not opening the app, and not pulling the list.
+While the user subscribes to at least one channel and the inbox could be read, its top bar SHALL show a button before the search button, which a screen reader SHALL hear as "Check for new videos". The search button SHALL keep its place whether or not this button shows. A tap SHALL start a check for new videos, as the subscriptions spec's "A check for new videos saves every subscribed channel's uploads" says. Besides the check that the app runs by itself, as the background-sync spec says, nothing else SHALL start one: not opening the app, and not pulling the list.
 
 #### Scenario: Checking from the inbox
 - **WHEN** the user subscribes to a channel whose uploads were never saved, and taps "Check for new videos"
@@ -352,6 +352,10 @@ While the user subscribes to at least one channel and the inbox could be read, i
 #### Scenario: Opening the app sends nothing
 - **WHEN** the user opens the app and doesn't tap "Check for new videos"
 - **THEN** no request leaves the phone because of the opening, apart from the app's own check when it is already due, as the background-sync spec's "Opening the app doesn't start the app's own check" says, and the only other requests that may leave it are for the images that the inbox shows, as the list-images spec says, and for a download the user started that goes on, as "The inbox keeps videos private" says
+
+#### Scenario: Tapping search as the inbox opens
+- **WHEN** the user taps the search button while the inbox's read answers, or right after subscribing to a first channel
+- **THEN** the "Choosing a search" sheet opens, and no check for new videos starts
 
 ### Requirement: The inbox shows a running check
 While a check runs, whether the user or the app started it, the line under "Dewfall" SHALL read "Checking for new videos", the button's glyph SHALL turn slowly, and the button SHALL NOT start another check. When the phone's animations are off, the glyph SHALL stay still and the words SHALL still change. The inbox SHALL show a check that is still running whenever it shows again, such as after the user opened a video.

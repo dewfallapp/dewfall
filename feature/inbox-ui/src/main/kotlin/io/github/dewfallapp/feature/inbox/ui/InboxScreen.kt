@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -30,6 +31,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -198,9 +200,11 @@ private fun Content(
 }
 
 /**
- * "Dewfall", "Inbox" under it, or "Checking for new videos" while [checking], the search button,
- * and the "Check for new videos" button when [onCheck] isn't null, as in the "Inbox" frame. The
- * title reads as one node, which a screen reader reads again when its second line changes.
+ * "Dewfall", "Inbox" under it, or "Checking for new videos" while [checking], the "Check for new
+ * videos" button when [onCheck] isn't null, and the search button. The check button comes once the
+ * phone has answered, so it goes before the search button, unlike in the "Inbox" frame: the search
+ * button stays at the end and doesn't move away from a finger when the check button comes (#363).
+ * The title reads as one node, which a screen reader reads again when its second line changes.
  */
 @Composable
 private fun TopBar(
@@ -235,15 +239,19 @@ private fun TopBar(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
+        if (onCheck != null) {
+            CheckButton(checking = checking, glyphTurns = glyphTurns, onCheck = onCheck)
+        } else {
+            // The title wraps the same without the check button, so search doesn't move down when
+            // that button comes. The room is empty, and next to the title, so nobody sees a gap.
+            Spacer(modifier = Modifier.minimumInteractiveComponentSize())
+        }
         IconButton(onClick = onOpenSearch) {
             Icon(
                 painter = painterResource(DesignR.drawable.ic_search),
                 contentDescription = stringResource(R.string.inbox_search),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-        }
-        if (onCheck != null) {
-            CheckButton(checking = checking, glyphTurns = glyphTurns, onCheck = onCheck)
         }
     }
 }
