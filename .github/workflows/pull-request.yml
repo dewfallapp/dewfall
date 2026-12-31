@@ -1,7 +1,8 @@
 # Checks every pull request to main: formatting, detekt, Android Lint with the Android API check,
-# unit tests, screenshot tests, a debug build, the Room schema check, and the scan of the screenshot
-# test folders. It runs the all-checks command from AGENTS.md. A second job builds the release APK,
-# which R8 shrinks, so that a class or a rule that R8 needs shows as missing before a release.
+# unit tests, screenshot tests, a debug build, the two Room schema checks, and the scan of the
+# screenshot test folders. It runs the all-checks command from AGENTS.md. A second job builds the
+# release APK, which R8 shrinks, so that a class or a rule that R8 needs shows as missing before a
+# release.
 name: Pull request
 
 on:
@@ -17,7 +18,9 @@ permissions:
   contents: read
 
 # A new push to a pull request cancels its older run. On main, a new run lets a running one finish
-# but replaces one that is still waiting. That does no harm, because runs on main fill the cache.
+# but replaces one that is still waiting. That does no harm: runs on main fill the cache, and the
+# check of released Room schemas compares with the releases, so the next run finds a released file
+# that is wrong.
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -35,6 +38,8 @@ jobs:
       - name: Check out the code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          # The check of released Room schemas compares with HEAD^1.
+          fetch-depth: 2
           # No later step needs git credentials.
           persist-credentials: false
 
@@ -85,6 +90,17 @@ jobs:
             echo "$changes"
             exit 1
           fi
+
+      # Fails when a Room schema file of a public release, or one that main has, changes or
+      # disappears. Before the first public release it always passes. HEAD^1 is main: on a pull
+      # request, HEAD merges the branch into main, and on main, every push is a merge. The token
+      # only reads the public list of releases, and gh needs one. See
+      # docs/testing.md#database-migration-tests. It runs even when a step above failed.
+      - name: Check that released Room schemas don't change
+        if: ${{ !cancelled() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -I scripts/check_released_schemas.py HEAD^1
 
       # Lint can't read the src/screenshotTest folders, so this checks that they hold only one-call
       # preview wrappers and reference images. See docs/testing.md#screenshot-tests. It runs even
