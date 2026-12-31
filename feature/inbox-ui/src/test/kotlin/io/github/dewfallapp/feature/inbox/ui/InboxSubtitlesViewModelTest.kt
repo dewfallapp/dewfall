@@ -26,6 +26,7 @@ class InboxSubtitlesViewModelTest {
     private val checker = FakeChecker()
     private val downloads = FakeDownloads()
     private val subtitles = FakeSubtitleSearch()
+    private val connection = FakeConnection()
 
     @BeforeTest
     fun setUp() {
@@ -40,7 +41,7 @@ class InboxSubtitlesViewModelTest {
     }
 
     private fun viewModel() =
-        InboxViewModel(subscriptions, storedVideos, checker, downloads, subtitles)
+        InboxViewModel(subscriptions, storedVideos, checker, downloads, subtitles, connection)
 
     @Test
     fun `a shown inbox follows the videos with saved subtitles`() = runTest {

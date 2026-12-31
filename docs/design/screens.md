@@ -104,6 +104,8 @@ The app adds three things to this frame, which the coordinating session approved
 
 The rows follow the order of the states in the brief. "No search results" has two rows, one for each search.
 
+In "Inbox, offline", a row says "Can't stream right now" when its video has no download, or when the app queued its download by itself and it still waits. The user's own waiting download, and a running, paused or failed one, keep their words and buttons, which the frame doesn't show. The coordinating session approved that on December 31, 2026, under the maintainer's delegation of December 1, 2026.
+
 | Screen | Light frame | Dark frame | Light screenshot | Dark screenshot |
 |---|---|---|---|---|
 | Inbox, no channels yet | [StateNoChannels-light.dc.html](claude-design/design/StateNoChannels-light.dc.html) | [StateNoChannels-dark.dc.html](claude-design/design/StateNoChannels-dark.dc.html) | [StateNoChannels-light.png](claude-design/screenshots/StateNoChannels-light.png) | [StateNoChannels-dark.png](claude-design/screenshots/StateNoChannels-dark.png) |

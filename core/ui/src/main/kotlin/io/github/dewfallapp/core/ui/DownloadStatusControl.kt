@@ -18,6 +18,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -56,22 +57,47 @@ private val InnerGlyphSize = 20.dp
 fun DownloadStatusWords(status: DownloadStatus, modifier: Modifier = Modifier) {
     val words = downloadWords(status) ?: return
     val colors = MaterialTheme.colorScheme
+    when (status) {
+        is DownloadStatus.Waiting -> StatusWords(words, modifier, waitingGlyph(status))
+        is DownloadStatus.Failed -> {
+            StatusWords(words, modifier, DesignR.drawable.ic_error, colors.error)
+        }
+        else -> StatusWords(words, modifier)
+    }
+}
+
+/**
+ * The `cloud_off` glyph and "Can't stream right now", which a row shows in place of its download
+ * words while the phone is offline and its video isn't on it, after the design system's VideoRow.
+ * The words read with the row's text, and the glyph adds nothing for a screen reader.
+ */
+@Composable
+fun CantStreamWords(modifier: Modifier = Modifier) {
+    StatusWords(
+        words = stringResource(R.string.core_ui_cant_stream),
+        modifier = modifier,
+        glyph = DesignR.drawable.ic_cloud_off,
+    )
+}
+
+/** The [words] of a row's status, after its [glyph] in [glyphTint], if it has one. */
+@Composable
+private fun StatusWords(
+    words: String,
+    modifier: Modifier = Modifier,
+    @DrawableRes glyph: Int? = null,
+    glyphTint: Color = MaterialTheme.colorScheme.onSurfaceVariant,
+) {
     Row(
         modifier = modifier,
         horizontalArrangement = Arrangement.spacedBy(DewfallSpacing.xs),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        val glyph =
-            when (status) {
-                is DownloadStatus.Waiting -> waitingGlyph(status) to colors.onSurfaceVariant
-                is DownloadStatus.Failed -> DesignR.drawable.ic_error to colors.error
-                else -> null
-            }
         if (glyph != null) {
             Icon(
-                painter = painterResource(glyph.first),
+                painter = painterResource(glyph),
                 contentDescription = null,
-                tint = glyph.second,
+                tint = glyphTint,
                 modifier = Modifier.size(MetaGlyphSize),
             )
         }
@@ -85,7 +111,7 @@ fun DownloadStatusWords(status: DownloadStatus, modifier: Modifier = Modifier) {
                     hyphens = Hyphens.Auto,
                     lineBreak = LineBreak.Paragraph,
                 ),
-            color = colors.onSurfaceVariant,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }

@@ -50,6 +50,7 @@ import io.github.dewfallapp.core.model.CHANNEL_CARD_EMBLEM_DP
 import io.github.dewfallapp.core.model.ChannelId
 import io.github.dewfallapp.core.model.DownloadStatus
 import io.github.dewfallapp.core.model.VideoId
+import io.github.dewfallapp.core.ui.CantStreamWords
 import io.github.dewfallapp.core.ui.ChannelAvatar
 import io.github.dewfallapp.core.ui.DownloadStatusControl
 import io.github.dewfallapp.core.ui.DownloadStatusWords
@@ -120,6 +121,8 @@ internal fun InboxScreen(
                     onImportFromTakeout = onImportFromTakeout,
                     banners =
                         InboxBanners(
+                            offline = state.offlineBanner,
+                            offlineChecks = state.offlineChecks,
                             check = state.banner,
                             storage = state.storageBanner,
                             onTryAgain = onCheck,
@@ -250,12 +253,12 @@ private fun TopBar(
  * list. The list and its scroll state live only here, so after process death the list is first laid
  * out with its cards, and the saved scroll position holds. The banner's slot is always the first
  * item, empty and of no height when there is no banner, because the saved position is an item's
- * index: the check's banner is gone after process death, the storage banner may come or go with the
- * wait for space, and as an item that comes and goes it would move every card's index. So the gaps
- * sit in the items, not in the list's arrangement, and an empty slot adds none. The list's top
- * padding keeps the empty slot the first visible item at the top, so a banner that comes while the
- * list is at the top shows there. The items hold no saveable state, so the state Android saves
- * holds no channel or video ID.
+ * index: the check's banner is gone after process death, the offline and storage banners may come
+ * or go with the connection and the wait for space, and as an item that comes and goes it would
+ * move every card's index. So the gaps sit in the items, not in the list's arrangement, and an
+ * empty slot adds none. The list's top padding keeps the empty slot the first visible item at the
+ * top, so a banner that comes while the list is at the top shows there. The items hold no saveable
+ * state, so the state Android saves holds no channel or video ID.
  */
 @Composable
 private fun Cards(
@@ -305,8 +308,9 @@ private fun Cards(
 
 /**
  * One channel's card: its channel row, which opens the channel, then its videos, each with its
- * download status from [downloads], or none while the statuses can't be read, and the searchable
- * mark when its ID is in [savedSubtitleIds].
+ * download status from [downloads], or "Can't stream right now" and no control in its place while
+ * the phone is offline, or none while the statuses can't be read, and the searchable mark when its
+ * ID is in [savedSubtitleIds].
  */
 @Composable
 private fun Card(
@@ -331,6 +335,7 @@ private fun Card(
         ChannelRow(group = group, onOpenChannel = onOpenChannel)
         for (video in group.videos) {
             val status = downloads.statusOf(video.id)
+            val cantStream = downloads.cantStream(video.id)
             VideoRowItem(
                 title = video.title,
                 channelName = null,
@@ -346,17 +351,24 @@ private fun Card(
                     },
                 savedThumbnail = (status as? DownloadStatus.Downloaded)?.savedThumbnail,
                 badges = if (video.id in savedSubtitleIds) ({ SubtitlesBadge() }) else null,
-                statusWords = status?.let { { DownloadStatusWords(it) } },
-                statusControl =
-                    status?.let {
-                        {
-                            DownloadStatusControl(
-                                status = it,
-                                onDownload = { downloads.onDownload(video) },
-                                onPause = { downloads.onPause(video.id) },
-                            )
-                        }
+                statusWords =
+                    if (cantStream) {
+                        { CantStreamWords() }
+                    } else {
+                        status?.let { { DownloadStatusWords(it) } }
                     },
+                statusControl =
+                    status
+                        ?.takeUnless { cantStream }
+                        ?.let {
+                            {
+                                DownloadStatusControl(
+                                    status = it,
+                                    onDownload = { downloads.onDownload(video) },
+                                    onPause = { downloads.onPause(video.id) },
+                                )
+                            }
+                        },
             )
         }
     }

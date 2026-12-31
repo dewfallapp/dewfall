@@ -1,5 +1,7 @@
 package io.github.dewfallapp.feature.inbox.ui
 
+import io.github.dewfallapp.core.data.connection.ConnectionState
+import io.github.dewfallapp.core.data.connection.PhoneConnection
 import io.github.dewfallapp.core.data.download.DownloadsRepository
 import io.github.dewfallapp.core.data.subscriptions.CheckOutcome
 import io.github.dewfallapp.core.data.subscriptions.SubscriptionsRepository
@@ -86,8 +88,12 @@ internal class FakeChecker : UploadsChecker {
 
     var starts = 0
 
+    /** What [start] does after it counts, such as to run and end a check at once. */
+    var onStart: () -> Unit = {}
+
     override fun start() {
         starts++
+        onStart()
     }
 
     override suspend fun runInBackground(): CheckOutcome = error("Not used by the inbox")
@@ -166,4 +172,26 @@ internal class FakeSubtitleSearch : SubtitleSearch {
 
     /** This screen doesn't read it. */
     override fun coveredVideoIds(): Flow<Set<VideoId>> = emptyFlow()
+}
+
+/**
+ * A phone's connection the test sets in [state], as PhoneConnection's `changes()` gives it: the
+ * connection of that moment first, then every change. When [fails], it gives [state]'s and throws.
+ */
+internal class FakeConnection : PhoneConnection {
+    val state = MutableStateFlow(ConnectionState.CONFIRMED)
+    var fails = false
+
+    override fun current(): ConnectionState = error("The inbox follows the changes")
+
+    override fun changes(): Flow<ConnectionState> =
+        if (fails) {
+            flow {
+                // The state first, so a test sees that the failure clears an offline it showed.
+                emit(state.value)
+                throw IllegalStateException("Android refused another listener")
+            }
+        } else {
+            state
+        }
 }

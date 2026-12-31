@@ -63,6 +63,8 @@
     <string name="core_ui_download_failed">Download failed</string>
     <string name="core_ui_download_no_space">Not enough space on this phone</string>
     <string name="core_ui_downloaded">Downloaded</string>
+    <!-- In place of the download's words while the phone is offline, on a row whose video isn't on the phone. -->
+    <string name="core_ui_cant_stream">Can\'t stream right now</string>
     <!-- A size on the phone, with 1,000 bytes to a kilobyte: "940 MB". The number comes formatted for the phone's language. -->
     <string name="core_ui_size_kb">%1$s kB</string>
     <string name="core_ui_size_mb">%1$s MB</string>

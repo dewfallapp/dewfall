@@ -2,6 +2,8 @@ package io.github.dewfallapp.feature.inbox.ui
 
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import io.github.dewfallapp.core.data.connection.ConnectionState
+import io.github.dewfallapp.core.data.connection.PhoneConnection
 import io.github.dewfallapp.core.data.download.DownloadsRepository
 import io.github.dewfallapp.core.data.subscriptions.SubscriptionsRepository
 import io.github.dewfallapp.core.data.subscriptions.UploadsChecker
@@ -18,17 +20,22 @@ import io.github.dewfallapp.feature.inbox.logic.InboxState
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingCommand
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
+import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.launch
 
 /**
@@ -36,6 +43,12 @@ import kotlinx.coroutines.launch
  * configuration change doesn't start the reads again, as Android's state production guide does.
  */
 private const val STOP_TIMEOUT_MS = 5_000L
+
+/**
+ * How long the phone must be without a network, after it had one, before the inbox says that it is
+ * offline, so a switch from Wi-Fi to mobile data doesn't flash the banner. See the inbox spec.
+ */
+internal const val OFFLINE_AFTER_MS = 1_000L
 
 /**
  * Reads the inbox from the phone: the number of subscribed channels and the inbox's videos, and
@@ -58,7 +71,8 @@ private const val STOP_TIMEOUT_MS = 5_000L
  * the app's own downloads' wait for space too, as [InboxIntent.SpaceWaitRead], and a read of it
  * that throws shows no storage banner. It reads which videos have saved subtitles, as
  * [InboxIntent.SavedSubtitlesRead], for the rows' searchable mark, and a read of them that throws
- * shows no mark.
+ * shows no mark. It reads whether the phone is offline, as [InboxIntent.ConnectionChanged], from
+ * Android alone, with no request, and a connection that can't be read counts as online.
  *
  * It takes no dispatcher, because the repositories' Flows are main-safe. It has no Logger, as
  * PlayerViewModel has none, and logs nothing.
@@ -72,6 +86,7 @@ constructor(
     private val checker: UploadsChecker,
     private val downloads: DownloadsRepository,
     private val subtitles: SubtitleSearch,
+    private val connection: PhoneConnection,
 ) : MviViewModel<InboxState, InboxIntent, Nothing>(InboxState(), InboxReducer) {
 
     /**
@@ -85,7 +100,7 @@ constructor(
 
     override fun runSideEffects(intent: InboxIntent) {
         when (intent) {
-            InboxIntent.CheckForNewVideos -> checker.start()
+            InboxIntent.CheckForNewVideos -> checkForUser()
             is InboxIntent.Download -> {
                 viewModelScope.launch(writeFailed) { downloads.download(intent.video) }
             }
@@ -93,6 +108,19 @@ constructor(
                 viewModelScope.launch(writeFailed) { downloads.pause(intent.videoId) }
             }
             else -> Unit
+        }
+    }
+
+    /**
+     * Starts the check, and says when it ended. The checker's state says that a check runs before
+     * [UploadsChecker.start] returns, so this misses no end, however short the check is. The reads
+     * in [readWhileShown] can miss one, because a StateFlow skips values.
+     */
+    private fun checkForUser() {
+        checker.start()
+        viewModelScope.launch {
+            checker.state.first { !it.running }
+            dispatch(InboxIntent.UserCheckEnded)
         }
     }
 
@@ -119,7 +147,14 @@ constructor(
             merge(command, returnAfterFailure)
                 .flatMapLatest { read ->
                     if (read) {
-                        merge(inbox(), check(), downloadStatuses(), spaceWait(), savedSubtitles())
+                        merge(
+                            inbox(),
+                            check(),
+                            downloadStatuses(),
+                            spaceWait(),
+                            savedSubtitles(),
+                            offline(),
+                        )
                     } else {
                         emptyFlow()
                     }
@@ -180,6 +215,30 @@ constructor(
         subtitles.savedVideoIds().map<_, InboxIntent>(InboxIntent::SavedSubtitlesRead).catch {
             emit(InboxIntent.SavedSubtitlesRead(emptySet()))
         }
+
+    /**
+     * Whether the phone has no network at all. One that Android hasn't confirmed counts as online.
+     * The first answer counts at once, and a network lost after it once that has lasted
+     * [OFFLINE_AFTER_MS]. A read that throws counts as online, and the inbox works as before.
+     */
+    // transformLatest is still marked experimental.
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private fun offline(): Flow<InboxIntent> = flow {
+        var answered = false
+        emitAll(
+            connection
+                .changes()
+                .map { it == ConnectionState.NONE }
+                .distinctUntilChanged()
+                .transformLatest { offline ->
+                    if (offline && answered) delay(OFFLINE_AFTER_MS)
+                    answered = true
+                    emit(offline)
+                },
+        )
+    }
+        .catch { emit(false) }
+        .map(InboxIntent::ConnectionChanged)
 
     /** The check's state, which is a StateFlow, so it never throws and starts with its value. */
     private fun check(): Flow<InboxIntent> = checker.state.map(InboxIntent::CheckChanged)

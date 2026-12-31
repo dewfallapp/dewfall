@@ -35,6 +35,7 @@ class InboxViewModelTest {
     private val checker = FakeChecker()
     private val downloads = FakeDownloads()
     private val subtitles = FakeSubtitleSearch()
+    private val connection = FakeConnection()
 
     @BeforeTest
     fun setUp() {
@@ -51,7 +52,8 @@ class InboxViewModelTest {
 
     @Test
     fun `nothing is read while nothing shows the state`() = runTest {
-        val viewModel = InboxViewModel(subscriptions, storedVideos, checker, downloads, subtitles)
+        val viewModel =
+            InboxViewModel(subscriptions, storedVideos, checker, downloads, subtitles, connection)
         runCurrent()
 
         assertEquals(0, readers())
@@ -60,7 +62,8 @@ class InboxViewModelTest {
 
     @Test
     fun `a shown inbox turns the reads into its content`() = runTest {
-        val viewModel = InboxViewModel(subscriptions, storedVideos, checker, downloads, subtitles)
+        val viewModel =
+            InboxViewModel(subscriptions, storedVideos, checker, downloads, subtitles, connection)
         backgroundScope.launch { viewModel.state.collect {} }
         runCurrent()
         assertEquals(InboxContent.NoChannels, viewModel.state.value.content)
@@ -81,7 +84,8 @@ class InboxViewModelTest {
 
     @Test
     fun `a saved avatar reaches the channel's card when it changes`() = runTest {
-        val viewModel = InboxViewModel(subscriptions, storedVideos, checker, downloads, subtitles)
+        val viewModel =
+            InboxViewModel(subscriptions, storedVideos, checker, downloads, subtitles, connection)
         backgroundScope.launch { viewModel.state.collect {} }
         subscriptions.channels.value = listOf(SubscribedChannel(KETTLE, SUBSCRIBED_AT))
         storedVideos.inbox.value = listOf(VIDEO)
@@ -101,7 +105,8 @@ class InboxViewModelTest {
 
     @Test
     fun `a saved picture reaches the channel's card when a check saves it`() = runTest {
-        val viewModel = InboxViewModel(subscriptions, storedVideos, checker, downloads, subtitles)
+        val viewModel =
+            InboxViewModel(subscriptions, storedVideos, checker, downloads, subtitles, connection)
         backgroundScope.launch { viewModel.state.collect {} }
         subscriptions.channels.value = listOf(SubscribedChannel(KETTLE, SUBSCRIBED_AT))
         storedVideos.inbox.value = listOf(VIDEO)
@@ -119,7 +124,8 @@ class InboxViewModelTest {
 
     @Test
     fun `reading stops 5 seconds after the last collector leaves and starts again`() = runTest {
-        val viewModel = InboxViewModel(subscriptions, storedVideos, checker, downloads, subtitles)
+        val viewModel =
+            InboxViewModel(subscriptions, storedVideos, checker, downloads, subtitles, connection)
         val shown = backgroundScope.launch { viewModel.state.collect {} }
         runCurrent()
         assertEquals(2, readers())
@@ -146,7 +152,8 @@ class InboxViewModelTest {
 
     @Test
     fun `a collector that comes back within 5 seconds keeps the reads going`() = runTest {
-        val viewModel = InboxViewModel(subscriptions, storedVideos, checker, downloads, subtitles)
+        val viewModel =
+            InboxViewModel(subscriptions, storedVideos, checker, downloads, subtitles, connection)
         val first = backgroundScope.launch { viewModel.state.collect {} }
         runCurrent()
 
@@ -163,7 +170,8 @@ class InboxViewModelTest {
     @Test
     fun `a read that throws shows unreadable instead of crashing`() = runTest {
         storedVideos.fails = true
-        val viewModel = InboxViewModel(subscriptions, storedVideos, checker, downloads, subtitles)
+        val viewModel =
+            InboxViewModel(subscriptions, storedVideos, checker, downloads, subtitles, connection)
         backgroundScope.launch { viewModel.state.collect {} }
         runCurrent()
 
@@ -173,7 +181,8 @@ class InboxViewModelTest {
     @Test
     fun `after a failed read, the inbox reads again when it shows again`() = runTest {
         storedVideos.fails = true
-        val viewModel = InboxViewModel(subscriptions, storedVideos, checker, downloads, subtitles)
+        val viewModel =
+            InboxViewModel(subscriptions, storedVideos, checker, downloads, subtitles, connection)
         val shown = backgroundScope.launch { viewModel.state.collect {} }
         runCurrent()
         shown.cancel()
@@ -192,7 +201,14 @@ class InboxViewModelTest {
         runTest {
             storedVideos.fails = true
             val viewModel =
-                InboxViewModel(subscriptions, storedVideos, checker, downloads, subtitles)
+                InboxViewModel(
+                    subscriptions,
+                    storedVideos,
+                    checker,
+                    downloads,
+                    subtitles,
+                    connection,
+                )
             val shown = backgroundScope.launch { viewModel.state.collect {} }
             runCurrent()
             assertEquals(InboxContent.Unreadable, viewModel.state.value.content)
@@ -209,7 +225,8 @@ class InboxViewModelTest {
 
     @Test
     fun `check for new videos starts the app's check`() = runTest {
-        val viewModel = InboxViewModel(subscriptions, storedVideos, checker, downloads, subtitles)
+        val viewModel =
+            InboxViewModel(subscriptions, storedVideos, checker, downloads, subtitles, connection)
 
         viewModel.dispatch(InboxIntent.CheckForNewVideos)
 
@@ -218,7 +235,8 @@ class InboxViewModelTest {
 
     @Test
     fun `the check's state reaches the inbox only while it shows`() = runTest {
-        val viewModel = InboxViewModel(subscriptions, storedVideos, checker, downloads, subtitles)
+        val viewModel =
+            InboxViewModel(subscriptions, storedVideos, checker, downloads, subtitles, connection)
         checker.state.value = UploadsCheck(running = true)
         runCurrent()
         assertEquals(0, checker.state.subscriptionCount.value)
@@ -241,7 +259,8 @@ class InboxViewModelTest {
     @Test
     fun `a failed read still lets the check's state through`() = runTest {
         storedVideos.fails = true
-        val viewModel = InboxViewModel(subscriptions, storedVideos, checker, downloads, subtitles)
+        val viewModel =
+            InboxViewModel(subscriptions, storedVideos, checker, downloads, subtitles, connection)
         backgroundScope.launch { viewModel.state.collect {} }
         runCurrent()
 

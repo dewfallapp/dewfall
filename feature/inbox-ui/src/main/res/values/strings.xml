@@ -13,7 +13,9 @@
     <string name="inbox_check_failed_network">Couldn\'t check for new videos. YouTube can\'t be reached. Check your connection.</string>
     <!-- The banner after a check that YouTube refused, or answered in a way the app can't read. -->
     <string name="inbox_check_failed_youtube">Couldn\'t check for new videos because YouTube isn\'t loading.</string>
-    <!-- The content descriptions of the two banners' glyphs. -->
+    <!-- The banner while the phone has no network. -->
+    <string name="inbox_offline">You\'re offline. Downloaded videos still play.</string>
+    <!-- The content descriptions of the check's two banners' glyphs. The offline banner shares the first. -->
     <string name="inbox_check_failed_network_icon">No connection</string>
     <string name="inbox_check_failed_youtube_icon">Error</string>
     <string name="inbox_try_again">Try again</string>
