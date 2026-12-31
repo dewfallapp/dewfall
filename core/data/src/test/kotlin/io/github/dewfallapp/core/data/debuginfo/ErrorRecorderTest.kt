@@ -146,6 +146,19 @@ class ErrorRecorderTest {
     }
 
     @Test
+    fun `a failed download keeps the unexpected answer before it, with its status`() = runTest {
+        val recorder = recorder()
+        val log = logger(recorder).withTag("Downloads")
+        log.warn("Download answer unexpected", LogField.count("status", 410))
+        log.warn("Download failed", LogField.state("reason", DownloadFailure.YOUTUBE))
+
+        assertEquals(
+            listOf("Download failed reason=YOUTUBE", "Download answer unexpected status=410"),
+            recorder.texts(),
+        )
+    }
+
+    @Test
     fun `an error and a crash hold no message of the exception or its cause`() = runTest {
         val error = IllegalStateException("$LINK $TITLE", IOException("$PATH $TITLE $LINK"))
         val first = recorder()
