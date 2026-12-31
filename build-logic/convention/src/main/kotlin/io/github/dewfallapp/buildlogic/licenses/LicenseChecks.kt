@@ -18,7 +18,7 @@ import org.gradle.language.base.plugins.LifecycleBasePlugin
 private const val DESUGARING = "coreLibraryDesugaring"
 
 /** The assets folders with the license texts. The APK merges them into one. */
-private val textFolders =
+private val textFolderPaths =
     listOf("core/data/src/main/assets/licenses", "core/designsystem/src/main/assets/licenses")
 
 /**
@@ -49,7 +49,7 @@ internal fun Project.addLicenseChecks() {
                     this.poms.from(poms.incoming.artifacts.artifactFiles)
                     pomPaths = pathsOf(poms.incoming.artifacts.resolvedArtifacts)
                     list = listFile
-                    texts.from(textFolders.map { root.dir(it).asFileTree })
+                    textFolders.from(textFolderPaths.map { root.dir(it) })
                     report = layout.buildDirectory.file("reports/licenses/list.txt")
                 }
             tasks.named { it == "lint" }.configureEach { dependsOn(checkList) }

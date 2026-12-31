@@ -40,10 +40,10 @@ abstract class CheckReleaseLicensesTask : DefaultTask() {
     /** licenses.json. */
     @get:InputFile @get:PathSensitive(PathSensitivity.NONE) abstract val list: RegularFileProperty
 
-    /** The files in the folders that hold the license texts. */
+    /** The folders that hold the license texts. */
     @get:InputFiles
-    @get:PathSensitive(PathSensitivity.NAME_ONLY)
-    abstract val texts: ConfigurableFileCollection
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val textFolders: ConfigurableFileCollection
 
     /** Says what the check compared. Gradle needs an output to skip a check that has run. */
     @get:OutputFile abstract val report: RegularFileProperty
@@ -59,7 +59,7 @@ abstract class CheckReleaseLicensesTask : DefaultTask() {
             }
         val listFile = list.get().asFile
         val entries = readLicenseList(listFile)
-        val textNames = texts.files.map { it.name }.toSet() - listFile.name
+        val textNames = textNames(textFolders.files) - listFile.name
         failOn(licenseProblems(entries, shipped, textNames))
         report.get().asFile.writeText("${entries.size} entries, ${shipped.size} artifacts\n")
     }

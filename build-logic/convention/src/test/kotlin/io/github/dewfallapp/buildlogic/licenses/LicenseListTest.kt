@@ -1,16 +1,19 @@
 package io.github.dewfallapp.buildlogic.licenses
 
 import java.io.File
+import kotlin.io.path.createTempDirectory
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class LicenseListTest {
     private val list = File.createTempFile("licenses", ".json")
+    private val folder = createTempDirectory("licenses").toFile()
 
     @AfterTest
     fun tearDown() {
         list.delete()
+        folder.deleteRecursively()
     }
 
     @Test
@@ -43,6 +46,18 @@ class LicenseListTest {
             ),
             readLicenseList(list),
         )
+    }
+
+    @Test
+    fun `a text below a license folder keeps its path, so its name alone is missing`() {
+        val first = folder.resolve("first").apply { mkdirs() }
+        val second = folder.resolve("second/below").apply { mkdirs() }.parentFile
+        first.resolve("a.txt").writeText("A")
+        second.resolve("b.txt").writeText("B")
+        second.resolve(".DS_Store").writeText("Finder's")
+        second.resolve("below/c.txt").writeText("C")
+
+        assertEquals(setOf("a.txt", "b.txt", "below/c.txt"), textNames(listOf(first, second)))
     }
 
     @Test

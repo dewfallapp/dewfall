@@ -52,6 +52,19 @@ private fun licenseEntry(entry: Map<*, *>): LicenseEntry =
 
 private fun strings(value: Any?): List<String> = (value as List<*>?).orEmpty().map { it as String }
 
+/**
+ * The files in [folders], each as its path inside its folder. The app looks a text up right in the
+ * folder, so a text that moved to a folder below it is missing under its own name. It leaves out
+ * hidden files, such as the .DS_Store that Finder writes.
+ */
+internal fun textNames(folders: Iterable<File>): Set<String> =
+    folders
+        .flatMap { folder ->
+            val files = folder.walkTopDown().filter { it.isFile && !it.name.startsWith(".") }
+            files.map { it.relativeTo(folder).invariantSeparatorsPath }
+        }
+        .toSet()
+
 /** A whole entry for [component], for a person to paste into the list and complete. */
 internal fun entryToPaste(component: Component, license: String?): String {
     val entry =
