@@ -65,5 +65,5 @@ body:
     id: debug-info
     attributes:
       label: Technical details
-      description: Optional. If you have an error text or other technical details, paste them here. Read them first, and take out anything you don't want to be public.
+      description: Optional, but it helps a lot. In Dewfall, open Settings, scroll down to "Help" and tap "Copy debug info". Read the text, tap "Copy" and paste it here. It holds no titles, channels, links or searches. You can also paste another error text. Before you send the report, take out anything you don't want to be public.
       render: text
