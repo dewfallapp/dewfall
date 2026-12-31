@@ -26,6 +26,13 @@ class FakeNetwork {
      */
     @Volatile var linkHold: CountDownLatch? = null
 
+    /**
+     * While it is closed, the fake YouTube layer holds every call for a channel's uploads until it
+     * opens, so a check for new videos keeps running while a test looks at it. Null, the default,
+     * holds nothing.
+     */
+    @Volatile var uploadsHold: CountDownLatch? = null
+
     /** Turns both off, or both on. */
     fun setReachable(reachable: Boolean) {
         youTubeReachable = reachable

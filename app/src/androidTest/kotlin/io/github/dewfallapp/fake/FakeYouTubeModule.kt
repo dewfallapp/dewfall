@@ -29,7 +29,8 @@ import okhttp3.Call
  * While [FakeNetwork] has YouTube off, the details, the stream links and the channel answer
  * NETWORK. StreamLinkCalls counts every call for the stream links, and SearchCalls every search. No
  * video has subtitles until a test gives it lines through FakeSubtitles. While FakeNetwork's link
- * hold is closed, the stream links wait for it. See docs/testing.md#emulator-tests.
+ * hold is closed, the stream links wait for it, and while its uploads hold is closed, a channel's
+ * uploads do. See docs/testing.md#emulator-tests.
  */
 @Module
 @TestInstallIn(components = [SingletonComponent::class], replaces = [YouTubeModule::class])
@@ -101,6 +102,7 @@ object FakeYouTubeModule {
     @Provides
     fun provideChannelUploads(network: FakeNetwork): ChannelUploadsRemoteDataSource =
         ChannelUploadsRemoteDataSource { id ->
+            network.uploadsHold?.let { hold -> withContext(Dispatchers.IO) { hold.await() } }
             when {
                 !network.youTubeReachable -> unreachable
                 id == TestVideo.channelId -> YouTubeResult.Success(TestVideo.uploads)
