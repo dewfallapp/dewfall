@@ -14,13 +14,15 @@ import io.github.dewfallapp.feature.inbox.logic.InboxState
 // docs/testing.md#screenshot-tests.
 
 /**
- * The first card has a video with no download and a downloaded one, the second a waiting download
- * of the app's, which can't stream either, and one that the user asked for, which keeps its words.
- * The rest have a running, a paused and a failed download, which keep theirs.
+ * The first card has a downloaded video and one with no download, the second a waiting download of
+ * the app's, which can't stream either, and one that the user asked for, which keeps its words. The
+ * rest have a running, a paused and a failed download, which keep theirs. The downloaded one comes
+ * first because with "Can't stream right now" there, one edge pixel of its glyph came out a shade
+ * different on Linux than on the Mac.
  */
 private val offlineDownloads: Map<VideoId, DownloadStatus> =
     mapOf(
-        VideoId("aaaaaaaaaa3") to DownloadStatus.Downloaded(bytes = 100),
+        VideoId("aaaaaaaaaa1") to DownloadStatus.Downloaded(bytes = 100),
         VideoId("aaaaaaaaaa2") to DownloadStatus.Waiting(DownloadProgress(0, null), byApp = true),
         VideoId("aaaaaaaaaa4") to DownloadStatus.Waiting(DownloadProgress(42, 100)),
         VideoId("aaaaaaaaaa5") to DownloadStatus.Downloading(DownloadProgress(42, 100)),
