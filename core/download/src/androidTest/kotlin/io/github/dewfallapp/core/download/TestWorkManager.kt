@@ -1,6 +1,7 @@
 package io.github.dewfallapp.core.download
 
 import android.content.Context
+import androidx.test.platform.app.InstrumentationRegistry
 import androidx.work.Configuration
 import androidx.work.ListenableWorker
 import androidx.work.WorkInfo
@@ -10,6 +11,7 @@ import androidx.work.WorkerParameters
 import androidx.work.testing.SynchronousExecutor
 import androidx.work.testing.TestDriver
 import androidx.work.testing.WorkManagerTestInitHelper
+import androidx.work.testing.WorkManagerTestInitHelper.ExecutorsMode
 import java.util.UUID
 import kotlin.test.assertTrue
 import kotlin.test.fail
@@ -35,9 +37,14 @@ internal val workManager: WorkManager
 
 /**
  * Starts a test WorkManager in this process whose workers [make] builds from the worker's class
- * name, and returns its TestDriver. Its executor is synchronous, so TestScheduler decides on the
+ * name, and returns its TestDriver. Its executors are synchronous, so TestScheduler decides on the
  * test's own thread whether a work may run, while a CoroutineWorker's `doWork` runs on its own
  * dispatcher, and a test waits for its end with [awaitWork].
+ *
+ * PRESERVE_EXECUTORS keeps WorkManager's main thread executor on the phone's main thread, as in the
+ * app. The default mode would run its work on whichever thread calls. Below Android 12 the end of
+ * an expedited work then changed the notifications of WorkManager's foreground service while the
+ * main thread read them, which crashed the test process once (#411).
  */
 internal fun startTestWorkManager(
     make: (Context, String, WorkerParameters) -> ListenableWorker,
@@ -51,14 +58,29 @@ internal fun startTestWorkManager(
             ): ListenableWorker = make(appContext, workerClassName, workerParameters)
         }
     val configuration =
-        Configuration.Builder().setExecutor(SynchronousExecutor()).setWorkerFactory(factory).build()
-    WorkManagerTestInitHelper.initializeTestWorkManager(testContext, configuration)
+        Configuration.Builder()
+            .setExecutor(SynchronousExecutor())
+            .setTaskExecutor(SynchronousExecutor())
+            .setWorkerFactory(factory)
+            .build()
+    WorkManagerTestInitHelper.initializeTestWorkManager(
+        testContext,
+        configuration,
+        ExecutorsMode.PRESERVE_EXECUTORS,
+    )
     return checkNotNull(WorkManagerTestInitHelper.getTestDriver(testContext))
 }
 
-/** Cancels every work of the test WorkManager, so no run outlives the test, and closes it. */
+/**
+ * Cancels every work of the test WorkManager, so no run outlives the test, and closes it. After a
+ * run, WorkManager reads its database in a message on the main thread, and a read while the
+ * database closes can crash the test process. So this first lets the main thread handle what is
+ * left. A cancelled run leaves two messages: the first ends the run and posts the second, which
+ * reads the database. A run that had ended leaves only that one.
+ */
 internal fun stopTestWorkManager() {
     workManager.cancelAllWork().result.get()
+    repeat(2) { InstrumentationRegistry.getInstrumentation().runOnMainSync {} }
     WorkManagerTestInitHelper.closeWorkDatabase()
 }
 
