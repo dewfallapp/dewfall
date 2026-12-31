@@ -86,4 +86,4 @@ TODO. So far:
 - Right after building the release APK, copy its mapping file, app/build/outputs/mapping/release/mapping.txt, and keep the copy with that APK. Every release build overwrites the file, and the hand check below makes more of them. Without the release's own mapping file, stack traces from it can't be read in full. See [Reading a trace from a release build](testing.md#reading-a-trace-from-a-release-build).
 - Check the release build by hand, as [testing.md](testing.md#checking-a-release-build-by-hand) says.
 - Test the signed release build on a real phone before the first public release. #146 turned on R8 and checked a release build on emulators only.
-- Right after publishing the first public release, run the Checks job again on every open pull request that changes core/database/schemas/. Its last run was before the release, so it let the change pass.
+- Right after publishing the first release whose tag doesn't start with "nightly", even one made only as a test, run the Checks job again on every open pull request that changes core/database/schemas/. Its last run was before the release, so it let the change pass.
