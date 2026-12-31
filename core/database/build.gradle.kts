@@ -9,8 +9,8 @@ android {
     namespace = "io.github.dewfallapp.core.database"
 
     defaultConfig {
-        // The DAO tests run on an emulator or a phone, against its own SQLite. See
-        // docs/testing.md#database-tests.
+        // The DAO tests and the migration tests run on an emulator or a phone, against its own
+        // SQLite. See docs/testing.md#database-tests and docs/testing.md#database-migration-tests.
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // AndroidX Test's runner has a usage tracker that is off unless a test turns it on. This
         // keeps it off.
@@ -28,6 +28,7 @@ dependencies {
 
     androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(libs.androidx.test.ext.junit)
+    androidTestImplementation(libs.androidx.room3.testing)
     androidTestImplementation(libs.kotlin.test.junit)
     androidTestImplementation(libs.kotlinx.coroutines.test)
 }

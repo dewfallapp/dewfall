@@ -1,9 +1,9 @@
 # Runs the emulator tests, on the oldest and the newest Android that the app supports, after every
-# merge to main: :app's tests, :core:database's DAO tests, which run against each Android's own
-# SQLite, and :core:download's tests of its workers. docs/testing.md#emulator-tests,
-# docs/testing.md#database-tests and docs/testing.md#download-engine-tests describe them. :app's
-# tests replace the YouTube layer with fakes, and :core:download's use fakes of its seams, so this
-# workflow sends nothing to YouTube.
+# merge to main: :app's tests, :core:database's DAO tests and migration tests, which run against
+# each Android's own SQLite, and :core:download's tests of its workers. docs/testing.md#emulator-tests,
+# docs/testing.md#database-tests, docs/testing.md#database-migration-tests and
+# docs/testing.md#download-engine-tests describe them. :app's tests replace the YouTube layer with
+# fakes, and :core:download's use fakes of its seams, so this workflow sends nothing to YouTube.
 name: Emulator tests
 
 on:

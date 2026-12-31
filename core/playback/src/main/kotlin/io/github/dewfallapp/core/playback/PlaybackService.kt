@@ -110,7 +110,8 @@ class PlaybackService : MediaSessionService() {
         setMediaNotificationProvider(
             DefaultMediaNotificationProvider.Builder(this)
                 .setChannelId(NOTIFICATION_CHANNEL_ID)
-                .build(),
+                .build()
+                .apply { setSmallIcon(R.drawable.ic_notification_playback) },
         )
         setListener(ServiceListener())
         session =

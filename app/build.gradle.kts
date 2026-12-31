@@ -33,6 +33,15 @@ android {
         buildConfig = true
     }
 
+    buildTypes {
+        release {
+            // R8 shrinks and optimizes the code and the resources, with Android's default rules,
+            // the rules that libraries ship, and Dewfall's own in src/main/keepRules/. See
+            // docs/architecture.md#the-release-build.
+            optimization { enable = true }
+        }
+    }
+
     compileOptions {
         // NewPipeExtractor needs core library desugaring below API 33. See ADR 0006.
         isCoreLibraryDesugaringEnabled = true
@@ -120,9 +129,10 @@ dependencies {
     debugImplementation(project(":feature:youtube-debug-ui"))
 }
 
-// LaunchThemeTest checks the static launch colors against docs/design/'s tokens.json and inspects
-// :app's manifest and resource XMLs. Declaring them as test inputs makes Gradle run the tests
-// again when they change, instead of reusing a cached result.
+// LaunchThemeTest checks the static launch colors against docs/design/'s tokens.json, AppIconTest
+// the launcher icon's colors, and both inspect :app's manifest and resource XMLs. Declaring them as
+// test inputs makes Gradle run the tests again when they change, instead of reusing a cached
+// result.
 val designTokens =
     rootProject.layout.projectDirectory.file("docs/design/claude-design/design-system/tokens.json")
 val appResources = layout.projectDirectory.dir("src/main/res")

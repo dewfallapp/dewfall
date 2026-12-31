@@ -1,0 +1,7 @@
+# Removes every call to Logger.debug and Logger.info, with its text, from release builds. See
+# ADR 0007. The rule matches the exact signatures, so change it when they change. The pull request
+# workflow's Release build job checks that the texts are gone.
+-assumenosideeffects class io.github.dewfallapp.core.logging.Logger {
+    public void debug(java.lang.String, io.github.dewfallapp.core.logging.LogField[]);
+    public void info(java.lang.String, io.github.dewfallapp.core.logging.LogField[]);
+}

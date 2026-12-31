@@ -1,0 +1,6 @@
+# Keeps the names of classes and methods. Dewfall has no crash reporting: the warnings and errors
+# that users share by hand hold class names and stack frames, and this keeps the names in them
+# readable. Source files and line numbers still need the build's mapping file.
+# Google advises against this option in production builds. Dewfall departs from that on purpose, as
+# docs/architecture.md#the-release-build explains.
+-dontobfuscate
