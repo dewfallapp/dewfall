@@ -1,12 +1,17 @@
-# Checks every pull request to main: formatting, detekt, Android Lint with the Android API check,
-# unit tests, screenshot tests, a debug build, the two Room schema checks, and the scan of the
-# screenshot test folders. It runs the all-checks command from AGENTS.md. A second job builds the
-# release APK, which R8 shrinks, so that a class or a rule that R8 needs shows as missing before a
-# release.
+# Checks every pull request to main, and every one in the merge queue: formatting, detekt, Android
+# Lint with the Android API check, unit tests, screenshot tests, a debug build, the two Room schema
+# checks, and the scan of the screenshot test folders. It runs the all-checks command from
+# AGENTS.md. A second job builds the release APK, which R8 shrinks, so that a class or a rule that
+# R8 needs shows as missing before a release. It doesn't run in the merge queue.
 name: Pull request
 
 on:
   pull_request:
+    branches: [main]
+  # The merge queue waits for this check on each pull request, combined with main and the pull
+  # requests ahead of it. Without this event, nothing in the queue can merge.
+  merge_group:
+    types: [checks_requested]
     branches: [main]
   # Runs on main fill the Gradle cache. Pull request runs only read it.
   push:
@@ -19,8 +24,8 @@ permissions:
 
 # A new push to a pull request cancels its older run. On main, a new run lets a running one finish
 # but replaces one that is still waiting. That does no harm: runs on main fill the cache, and the
-# check of released Room schemas compares with the releases, so the next run finds a released file
-# that is wrong.
+# newest run also covers the merges of the run that it replaced. The check of released Room schemas
+# compares with the releases, so the next run finds a released file that is wrong.
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -93,9 +98,10 @@ jobs:
 
       # Fails when a Room schema file of a public release, or one that main has, changes or
       # disappears. Before the first public release it always passes. HEAD^1 is main: on a pull
-      # request, HEAD merges the branch into main, and on main, every push is a merge. The token
-      # only reads the public list of releases, and gh needs one. See
-      # docs/testing.md#database-migration-tests. It runs even when a step above failed.
+      # request, HEAD merges the branch into main, and on main, every push is a merge. In the
+      # merge queue, HEAD^1 is main plus the pull requests ahead. The token only reads the public
+      # list of releases, and gh needs one. See docs/testing.md#database-migration-tests. It runs
+      # even when a step above failed.
       - name: Check that released Room schemas don't change
         if: ${{ !cancelled() }}
         env:
@@ -126,6 +132,8 @@ jobs:
   # docs/testing.md#the-pull-request-workflow.
   release-build:
     name: Release build
+    # The merge queue waits only for Checks, so nobody would see this job's result there.
+    if: github.event_name != 'merge_group'
     # The same image, JDK, actions and SDK packages as the Checks job, so change both together.
     runs-on: ubuntu-26.04
     timeout-minutes: 30

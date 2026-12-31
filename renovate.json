@@ -13,7 +13,7 @@
     "minimumReleaseAge": null
   },
   "osvVulnerabilityAlerts": true,
-  "rebaseWhen": "behind-base-branch",
+  "rebaseWhen": "conflicted",
   "prConcurrentLimit": 5,
   "prHourlyLimit": 0,
   "automerge": false,

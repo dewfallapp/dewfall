@@ -51,15 +51,19 @@ python3 -I scripts/maintainer_checkout.py remove <path that add printed>
 
 `add` fetches the pull request's branch, fails with INCOMPLETE when origin's head differs from GitHub's or the pull request comes from a fork, and prints the worktree's path, the commit and the remote branch. Your worktree shares the repository's Git objects, so read the pull request's files from the root with `git show <commit>:<file>`, compare with `git diff origin/main...<commit>`, and search with `git grep -n <pattern> <commit> -- <paths>`. Read also opens `<path>/<file>`. Grep and Glob may skip paths under `.git/`.
 
-Run the pre-push gate in your worktree through the checkout script, with the remote branch that `add` printed, and a Bash timeout of 600000 milliseconds, because the build can take minutes. On November 19, 2026, the gate took 44 seconds in a fresh worktree, because Gradle's build cache is shared between checkouts. Never run it in the background: Read can't open a background command's output.
+Run the pre-push gate in your worktree through the checkout script, without its build, and with the remote branch that `add` printed. GitHub's Checks already built this commit, merged with main as it was then.
 
 ```bash
-python3 -I scripts/maintainer_checkout.py gate <path> --remote-branch origin/<branch>
+python3 -I scripts/maintainer_checkout.py gate <path> --no-build --remote-branch origin/<branch>
 ```
 
-The gate ends with PASS, FAIL or INCOMPLETE, on its last lines. If they are cut off, run it again with `| tail -n 60` after the command. A timeout counts as INCOMPLETE. The gate and its scan are the pull request's own copies, so a pull request that changes anything in scripts/ is judged partly by its own code. Read such a diff line by line, and say in your report that the gate was the pull request's own.
+Its good result is INCOMPLETE with no FAIL line: every check passed but the build and the manifest merge reports, which only a build writes. The author's own gate ran both before the push. Renovate runs no gate, so for its updates of AGP or Gradle, which can move those reports, leave out `--no-build`, and the gate must end with PASS. While the merge queue is on, exactly two FAIL lines are also fine when main moved after the push: `FAIL branch contains origin/main` and the closing `FAIL: the gate failed.` that it causes. The queue tests the pull request on the newest main. It is on when `gh api repos/dewfallapp/dewfall/rules/branches/main --jq '.[].type'` lists `merge_queue`. This holds for a gate with its build too, when the build and the manifest merge reports passed. Anything else is Fix first.
 
-`gate` and `dependencies` run the pull request's own build and scripts, with the maintainer's rights, and the guard can't see what they do. The checkout script refuses forks, so the pull request's own code comes only from someone who can push to the repository. But a dependency pull request makes the build download and run outside code, such as a plugin, a library or a new Gradle distribution, which no diff shows. So read a change to the build, such as a build script, a Gradle plugin or the Gradle wrapper, before you run anything. For a dependency pull request, check the release dates, the advisories and the release notes below before any `gate` or `dependencies` run, because both run Gradle with the new code.
+The only other time to leave out `--no-build` is when GitHub Actions is down, as githubstatus.com shows, and Checks has no result on the commit. The gate must then end with PASS too. Give a gate with its build a Bash timeout of 600000 milliseconds, and never start it in the background, because Read can't open a background command's output. Claude Code may still move a run of more than about 180 seconds there. Then wait for it to end and run the gate once more, which is faster, because the first run filled Gradle's build cache. If you still can't read a PASS, or the gate times out, that is Verdict: Incomplete.
+
+If the last lines are cut off, run the gate again with `| tail -n 60` after the command. The gate, its scan and the workflows are the pull request's own copies, so a pull request that changes scripts/ or .github/workflows/ is judged partly by its own code. Read such a diff line by line, and say so in your report.
+
+`gate` and `dependencies` run the pull request's own build and scripts, with the maintainer's rights, and the guard can't see what they do. The checkout script refuses forks, so the pull request's own code comes only from someone who can push to the repository. But a dependency pull request makes the build download and run outside code, such as a plugin, a library or a new Gradle distribution, which no diff shows. So read a change to the build, such as a build script, a Gradle plugin or the Gradle wrapper, before you run anything. For a dependency pull request, check the release dates, the advisories and the release notes below before any `dependencies` run or `gate` run with its build, because both run Gradle with the new code.
 
 For a dependency's tree, run its project's dependencies task in your worktree, such as:
 
@@ -85,10 +89,10 @@ Verdict: Build, Fix first, or Ask the maintainer.
 Inputs: the pull request number and the issue number. Do these in order:
 
 1. Read the issue and the pull request's description with `gh pr view <n>`. List the changed files with `gh pr diff <n> --name-only`, then read each one's diff with `git diff origin/main...<commit> -- <file>` once your worktree exists, so no output is too long to read.
-2. Make your worktree, and note the commit that `add` printed. Everything you check is about that commit.
+2. Make your worktree, and note the commit that `add` printed. Everything you check is about that commit. It may also carry the commits of other open pull requests, when it is stacked on them, as AGENTS.md allows. `gh pr list --json number,headRefOid` shows whose they are. That alone is never Fix first, and never a condition on your verdict: each of those gets its own check, and whoever merges waits for all of them.
 3. Read every changed file in your worktree, for readability as well as correctness: plain English and short sentences in docs, AGENTS.md's Kotlin style in code, names that say what things are, no dead code.
-4. Run the gate there. Never say Merge without a gate PASS on that commit. Read the gate's line for each commit, which covers the identity, the conventional prefix, the trailers, the closing words, secrets and the saved responses.
-5. Check Checks with `gh pr view <n> --json headRefOid,statusCheckRollup`. headRefOid must be the commit that `add` printed, and every check in statusCheckRollup must have passed.
+4. Run the gate there, and never say Merge without its good result, as above. Read the gate's line for each commit, which covers the identity, the conventional prefix, the trailers, the closing words, secrets and the saved responses.
+5. Check Checks with `gh pr view <n> --json headRefOid,statusCheckRollup`. headRefOid must be the commit that `add` printed, and every check in statusCheckRollup must have passed, Checks among them. A check that is missing or still running is Verdict: Incomplete. Only a full gate PASS while GitHub Actions is down replaces Checks.
 6. Compare each item under the description's "Decisions" with the ADRs, the roadmap and docs/vision.md. A decision that changes an ADR's decision needs a new ADR or a dated note that the maintainer approved, or that the coordinating session approved under AGENTS.md's delegation note.
 7. Check that the docs and the tests changed with the code: new logic has tests, docs/architecture.md follows a change of structure, and no test was deleted, skipped or weakened.
 8. Run `gh pr view <n> --json closingIssuesReferences`. A pull request that finishes the issue's task must list exactly that issue. One that does only part of the task, whose description says "Part of #<issue>.", and one given no issue, must list nothing. GitHub closes every issue named after a closing word anywhere in the description, so read every sentence. Check that the issue, if there is one, has a milestone and an item on the project board, as AGENTS.md's rule for new issues asks, with `gh issue view <issue> --json milestone,projectItems`. If either is missing, say so under Not blocking, and whoever merges adds it before merging. It doesn't change the verdict, because the fix is on GitHub, not in the pull request.
@@ -123,8 +127,8 @@ Each of these is a check, not advice:
 
 Write it in plain English, short sentences:
 
-- Line 1: `Verdict: Build`, `Verdict: Merge`, `Verdict: Fix first`, `Verdict: Ask the maintainer`, or `Verdict: Incomplete`, with why when it is Incomplete, such as a gate that timed out or a head that differs.
-- Line 2, for a pull request: `Checked <commit>, gate PASS`, or FAIL, or INCOMPLETE.
+- Line 1: `Verdict: Build`, `Verdict: Merge`, `Verdict: Fix first`, `Verdict: Ask the maintainer`, or `Verdict: Incomplete`, with why when it is Incomplete, such as a check that is still running or a head that differs.
+- Line 2, for a pull request: `Checked <commit>, Checks passed, gate good without its build`, or what differed.
 - **Fix first**: numbered items, each with file:line, what is wrong and why it matters. These block.
 - **Not blocking**: numbered items that would make the work better but don't block.
 - **What users would see**, for a pull request.
