@@ -3,6 +3,7 @@ package io.github.dewfallapp.core.download
 import android.content.Context
 import android.content.pm.ServiceInfo
 import android.os.Build
+import android.os.Looper
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.work.CoroutineWorker
 import androidx.work.ForegroundInfo
@@ -10,6 +11,8 @@ import androidx.work.ListenableWorker
 import androidx.work.NetworkType
 import androidx.work.WorkInfo
 import androidx.work.WorkerParameters
+import com.google.common.util.concurrent.ListenableFuture
+import java.util.Collections
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.AfterTest
@@ -36,12 +39,14 @@ import org.junit.runner.RunWith
 class QueueWorkTest {
     private val probes = AtomicInteger()
     private val foregroundAsks = AtomicInteger()
+    private val startLoopers: MutableList<Looper?> = Collections.synchronizedList(mutableListOf())
     @Volatile private var answer: ListenableWorker.Result = ListenableWorker.Result.success()
 
     private val driver = startTestWorkManager { context, name, params ->
         check(name == DownloadWorker::class.java.name) { "Not the queue's work: $name" }
         probes.incrementAndGet()
-        ProbeWorker(context, params, answer, foregroundAsks)
+        val probe = ProbeWorker(context, params, answer, foregroundAsks)
+        LooperRecorder(context, params, probe, startLoopers)
     }
 
     @AfterTest
@@ -68,6 +73,21 @@ class QueueWorkTest {
 
         awaitWork(work.id) { it.state == WorkInfo.State.SUCCEEDED }
         assertEquals(1, probes.get())
+    }
+
+    /**
+     * That the test WorkManager calls a worker's `startWork` on the main thread, as the app's does.
+     * It ends a work through the same executor, so this guards [startTestWorkManager]'s mode,
+     * without which these tests can crash (#411).
+     */
+    @Test
+    fun theWorkStartsOnTheMainThread() {
+        val work = launch()
+
+        driver.setAllConstraintsMet(work.id)
+
+        awaitWork(work.id) { it.state == WorkInfo.State.SUCCEEDED }
+        assertEquals(listOf<Looper?>(Looper.getMainLooper()), startLoopers.toList())
     }
 
     @Test
@@ -158,6 +178,25 @@ private const val POLL_MS = 20L
 
 private fun WorkInfo.isBackedOff(atLeast: Int): Boolean =
     state == WorkInfo.State.ENQUEUED && runAttemptCount >= atLeast
+
+/**
+ * Runs [probe] as its own, and adds the looper of the thread that starts it to [loopers], or null
+ * for a thread without one. It exists only for that: CoroutineWorker's `startWork` is final.
+ */
+private class LooperRecorder(
+    context: Context,
+    params: WorkerParameters,
+    private val probe: ListenableWorker,
+    private val loopers: MutableList<Looper?>,
+) : ListenableWorker(context, params) {
+    override fun startWork(): ListenableFuture<Result> {
+        loopers += Looper.myLooper()
+        return probe.startWork()
+    }
+
+    override fun getForegroundInfoAsync(): ListenableFuture<ForegroundInfo> =
+        probe.getForegroundInfoAsync()
+}
 
 /**
  * Stands in for DownloadWorker: it ends with [answer], and gives the download notification as its
