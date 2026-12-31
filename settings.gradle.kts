@@ -74,6 +74,12 @@ include(":feature:inbox-logic")
 
 include(":feature:inbox-ui")
 
+// The open-source licenses, which Settings opens. See
+// docs/architecture.md#the-open-source-licenses.
+include(":feature:licenses-logic")
+
+include(":feature:licenses-ui")
+
 // The first launch's onboarding, which stands in front of the app until it ends. See
 // docs/architecture.md#onboarding.
 include(":feature:onboarding-logic")

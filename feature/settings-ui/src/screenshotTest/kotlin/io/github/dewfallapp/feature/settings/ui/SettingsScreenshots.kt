@@ -78,23 +78,23 @@ private fun LimitDialogDynamicScreenshot() = LimitDialogDynamicPreview()
 private fun SettingsDataBusyScreenshot() = SettingsDataBusyPreview()
 
 @PreviewTest
-@Preview(name = "Light", heightDp = 1300)
+@Preview(name = "Light", heightDp = 1450)
 @Preview(
     name = "Dark",
     uiMode = Configuration.UI_MODE_NIGHT_YES or Configuration.UI_MODE_TYPE_NORMAL,
-    heightDp = 1300,
+    heightDp = 1450,
 )
-@Preview(name = "LargeFont", fontScale = 2f, heightDp = 2600)
+@Preview(name = "LargeFont", fontScale = 2f, heightDp = 2700)
 @Composable
 private fun SettingsWholeScreenshot() = SettingsWholePreview()
 
 @PreviewTest
-@Preview(name = "DynamicLight", wallpaper = Wallpapers.BLUE_DOMINATED_EXAMPLE, heightDp = 1300)
+@Preview(name = "DynamicLight", wallpaper = Wallpapers.BLUE_DOMINATED_EXAMPLE, heightDp = 1450)
 @Preview(
     name = "DynamicDark",
     uiMode = Configuration.UI_MODE_NIGHT_YES or Configuration.UI_MODE_TYPE_NORMAL,
     wallpaper = Wallpapers.BLUE_DOMINATED_EXAMPLE,
-    heightDp = 1300,
+    heightDp = 1450,
 )
 @Composable
 private fun SettingsWholeDynamicScreenshot() = SettingsWholeDynamicPreview()

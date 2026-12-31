@@ -31,6 +31,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -56,6 +57,7 @@ import io.github.dewfallapp.feature.channelpage.ui.ChannelPage
 import io.github.dewfallapp.feature.channels.ui.Channels
 import io.github.dewfallapp.feature.downloads.ui.Downloads
 import io.github.dewfallapp.feature.inbox.ui.Inbox
+import io.github.dewfallapp.feature.licenses.ui.Licenses
 import io.github.dewfallapp.feature.onboarding.ui.BatterySetting
 import io.github.dewfallapp.feature.player.ui.MiniPlayer
 import io.github.dewfallapp.feature.player.ui.PlayerRoute
@@ -403,11 +405,15 @@ private fun EntryProviderScope<NavKey>.screens(
         )
     }
     entry<SettingsKey>(metadata = mapOf(SHOWS_NAVIGATION_BAR to true)) {
-        Settings(onOpenBatterySetting = { navigation.current.openBatterySetting() })
+        Settings(
+            onOpenBatterySetting = { navigation.current.openBatterySetting() },
+            onOpenLicenses = { navigation.current.openLicenses(SettingsKey) },
+        )
     }
     entry<BatterySettingKey>(clazzContentKey = { key -> key.entryId }) { key ->
         BatterySetting(onBack = { navigation.close(key) })
     }
+    licenseScreens(navigation)
     searchScreens(navigation)
     entry<TakeoutImportKey>(clazzContentKey = { key -> key.entryId }) { key ->
         TakeoutImport(onBack = { navigation.close(key) }, onDone = { navigation.close(key) })
@@ -466,6 +472,19 @@ private fun EntryProviderScope<NavKey>.searchScreens(navigation: AppNavigation) 
             start = start,
             matches = key.matchRanges,
             onPlay = { navigation.openMoment(key, key.videoId, start) },
+            onBack = { navigation.close(key) },
+        )
+    }
+}
+
+/** The open-source licenses: the list, and each project's texts on top of it. */
+private fun EntryProviderScope<NavKey>.licenseScreens(navigation: AppNavigation) {
+    entry<LicensesKey>(clazzContentKey = { key -> key.entryId }) { key ->
+        val context = LocalContext.current
+        Licenses(
+            id = key.id,
+            onOpen = { id -> navigation.current.openLicenses(key, id) },
+            onOpenLink = { address -> openLink(address, context::startActivity) },
             onBack = { navigation.close(key) },
         )
     }

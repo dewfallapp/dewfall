@@ -27,12 +27,21 @@ import kotlinx.coroutines.launch
 /**
  * The Settings screen, with its ViewModel: the "Overnight downloads" card with the storage limit
  * and the battery setting, the "Cleanup" card, the "Your data" card with the export and import, and
- * "Copy debug info". [onOpenBatterySetting] runs when the user taps "Battery setting". See the
- * settings spec in openspec/.
+ * "Copy debug info" and "Open-source licenses". [onOpenBatterySetting] runs when the user taps
+ * "Battery setting", and [onOpenLicenses] when they tap "Open-source licenses". See the settings
+ * spec in openspec/.
  */
 @Composable
-fun Settings(onOpenBatterySetting: () -> Unit, modifier: Modifier = Modifier) {
-    SettingsRoute(onOpenBatterySetting = onOpenBatterySetting, modifier = modifier)
+fun Settings(
+    onOpenBatterySetting: () -> Unit,
+    onOpenLicenses: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    SettingsRoute(
+        onOpenBatterySetting = onOpenBatterySetting,
+        onOpenLicenses = onOpenLicenses,
+        modifier = modifier,
+    )
 }
 
 /**
@@ -58,6 +67,7 @@ private val ImportTypes = arrayOf("*/*")
 @Composable
 internal fun SettingsRoute(
     onOpenBatterySetting: () -> Unit,
+    onOpenLicenses: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: SettingsViewModel = viewModel(),
 ) {
@@ -110,6 +120,7 @@ internal fun SettingsRoute(
                 onExport = { exportPicker.launch(exportFileName(LocalDate.now())) },
                 onImport = { importPicker.launch(ImportTypes) },
                 onCopyDebugInfo = copyDebugInfo,
+                onOpenLicenses = onOpenLicenses,
             ),
         modifier = modifier,
     )

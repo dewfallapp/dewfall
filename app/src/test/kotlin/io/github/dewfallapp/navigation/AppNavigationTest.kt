@@ -390,6 +390,20 @@ class AppNavigationTest {
     }
 
     @Test
+    fun `the licenses show without the bar and with the mini player, and Settings closes them`() {
+        navigation.select(Destination.SETTINGS)
+        navigation.current.openLicenses(SettingsKey)
+        val list = settings.last()
+        navigation.current.openLicenses(list, "rhino")
+
+        assertFalse(navigation.showsNavigationBar())
+        assertTrue(settings.showsMiniPlayer())
+
+        navigation.select(Destination.SETTINGS, firstScreen = true)
+        assertEquals(listOf<NavKey>(SettingsKey), settings)
+    }
+
+    @Test
     fun `Battery setting opens nothing from another screen`() {
         navigation.select(Destination.SETTINGS)
         settings.add(BatterySettingKey("held"))

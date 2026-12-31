@@ -1,8 +1,6 @@
 package io.github.dewfallapp.feature.settings.ui
 
 import androidx.annotation.DrawableRes
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -29,15 +27,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import io.github.dewfallapp.core.designsystem.R as DesignR
+import io.github.dewfallapp.core.designsystem.component.MessageSnackbar
 import io.github.dewfallapp.core.designsystem.theme.DewfallOpacity
 import io.github.dewfallapp.core.designsystem.theme.DewfallSpacing
 import io.github.dewfallapp.core.designsystem.theme.ReadableWidth
@@ -61,8 +55,9 @@ internal val ChoiceHeight = 48.dp
 
 /**
  * What the Settings screen reports besides its intents: [onOpenBatterySetting] opens the battery
- * step, [onExport] and [onImport] open Android's file picker, and [onCopyDebugInfo] copies the
- * debug info that the dialog shows, whose end comes back as an intent.
+ * step, [onExport] and [onImport] open Android's file picker, [onCopyDebugInfo] copies the debug
+ * info that the dialog shows, whose end comes back as an intent, and [onOpenLicenses] opens the
+ * open-source licenses.
  */
 internal class SettingsActions(
     val onIntent: (SettingsIntent) -> Unit,
@@ -70,17 +65,19 @@ internal class SettingsActions(
     val onExport: () -> Unit,
     val onImport: () -> Unit,
     val onCopyDebugInfo: (DebugInfo) -> Unit,
+    val onOpenLicenses: () -> Unit,
 )
 
 /**
  * The Settings screen, after the design's "Settings" frames: its top bar, then the "Overnight
  * downloads" section with its card, then the "Cleanup" section with its card, then the "Subtitles"
  * section with its card, then the "Your data" section with its card, then the "Help" section with
- * its card, the storage limit's dialog while [SettingsState.choosing], the "Keep subtitles for"
- * dialog while [SettingsState.choosingRetention], the "Import data?" dialog while
- * [SettingsState.confirm] holds a read file's counts, and the "Copy debug info" dialog while
- * [SettingsState.debugInfo] holds the info. It is stateless: it shows [state], shows its messages
- * in [snackbarHostState], and reports taps through [actions].
+ * its card, then the "About" section with its card, the storage limit's dialog while
+ * [SettingsState.choosing], the "Keep subtitles for" dialog while
+ * [SettingsState.choosingRetention], the "Import data?" dialog while [SettingsState.confirm] holds
+ * a read file's counts, and the "Copy debug info" dialog while [SettingsState.debugInfo] holds the
+ * info. It is stateless: it shows [state], shows its messages in [snackbarHostState], and reports
+ * taps through [actions].
  *
  * Its background fills the window behind the system bars. Its content sits in one centered column
  * at most ReadableWidth wide, inside the safe drawing area, so nothing is under the system bars,
@@ -108,15 +105,7 @@ internal fun SettingsScreen(
                         .padding(bottom = DewfallSpacing.md),
             ) {
                 TopBar()
-                SectionTitle(R.string.settings_overnight)
-                Card {
-                    WifiRow()
-                    LimitRow(
-                        limit = state.limit,
-                        onClick = { onIntent(SettingsIntent.OpenLimit) },
-                    )
-                    BatteryRow(onClick = actions.onOpenBatterySetting)
-                }
+                OvernightSection(state = state, actions = actions)
                 SectionTitle(R.string.settings_cleanup)
                 Card {
                     CleanupCard(cleanup = state.cleanup, onIntent = onIntent)
@@ -140,6 +129,7 @@ internal fun SettingsScreen(
                 Card {
                     DebugInfoRow(onClick = { onIntent(SettingsIntent.OpenDebugInfo) })
                 }
+                AboutSection(onOpenLicenses = actions.onOpenLicenses)
             }
             SnackbarHost(
                 hostState = snackbarHostState,
@@ -168,98 +158,6 @@ private fun TopBar() {
             text = stringResource(R.string.settings_title),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
-}
-
-/** A section's title, a heading for screen readers. */
-@Composable
-private fun SectionTitle(title: Int) {
-    Text(
-        text = stringResource(title),
-        style = MaterialTheme.typography.titleSmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier =
-            Modifier.padding(horizontal = DewfallSpacing.margin + DewfallSpacing.sm)
-                .padding(top = DewfallSpacing.md, bottom = DewfallSpacing.sm)
-                .semantics { heading() },
-    )
-}
-
-/** A section's card, which holds its rows. */
-@Composable
-private fun Card(content: @Composable () -> Unit) {
-    Column(
-        modifier =
-            Modifier.padding(horizontal = DewfallSpacing.margin)
-                .fillMaxWidth()
-                .clip(MaterialTheme.shapes.large)
-                .background(MaterialTheme.colorScheme.surfaceContainerLow)
-                .padding(vertical = DewfallSpacing.xs),
-    ) {
-        content()
-    }
-}
-
-/**
- * "Downloads wait for Wi-Fi and charging": information, not a control, so a screen reader reads it
- * as one item with no action.
- */
-@Composable
-private fun WifiRow() {
-    SettingRow(
-        modifier = Modifier.semantics(mergeDescendants = true) {},
-        glyph = DesignR.drawable.ic_battery_charging_full,
-    ) {
-        RowText(
-            title = stringResource(R.string.settings_wifi_title),
-            text = stringResource(R.string.settings_wifi_text),
-        )
-    }
-}
-
-/**
- * "Storage limit", its text and the chosen [limit] at its end, or no limit before the read. A
- * screen reader reads it as one item that opens the dialog.
- */
-@Composable
-private fun LimitRow(limit: StorageLimit?, onClick: () -> Unit) {
-    SettingRow(modifier = Modifier.clickable(role = Role.Button, onClick = onClick)) {
-        RowText(
-            title = stringResource(R.string.settings_limit_title),
-            text = stringResource(R.string.settings_limit_text),
-        )
-        if (limit != null) {
-            Text(
-                text = fileSizeText(limit.bytes),
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-    }
-}
-
-/**
- * "Battery setting" and its text, with the chevron at its end, which opens the battery step. A
- * screen reader reads it as one item that can be activated, with its click label, "Open battery
- * setting", which says what the chevron shows, so the chevron itself is skipped, as on the Channels
- * screen's rows.
- */
-@Composable
-private fun BatteryRow(onClick: () -> Unit) {
-    val open = stringResource(R.string.settings_battery_open)
-    SettingRow(
-        modifier = Modifier.clickable(role = Role.Button, onClickLabel = open, onClick = onClick),
-    ) {
-        RowText(
-            title = stringResource(R.string.settings_battery_title),
-            text = stringResource(R.string.settings_battery_text),
-        )
-        Icon(
-            painter = painterResource(DesignR.drawable.ic_chevron_right),
-            contentDescription = open,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.clearAndSetSemantics {},
         )
     }
 }

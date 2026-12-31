@@ -64,6 +64,7 @@ dependencies {
     implementation(project(":feature:channels-ui"))
     implementation(project(":feature:downloads-ui"))
     implementation(project(":feature:inbox-ui"))
+    implementation(project(":feature:licenses-ui"))
     // Onboarding stands in front of the navigation until it ends. See
     // docs/architecture.md#onboarding.
     implementation(project(":feature:onboarding-ui"))

@@ -31,6 +31,13 @@ import kotlinx.serialization.encoding.Encoder
 @Serializable data class BatterySettingKey(val entryId: String) : NavKey
 
 /**
+ * The open-source licenses, opened from Settings' "Open-source licenses" row: the list when [id] is
+ * null, or the project with [id], opened from the list. [entryId] is a random UUID's text, the
+ * entry's content key, as SearchKey's is. Neither is user data.
+ */
+@Serializable data class LicensesKey(val entryId: String, val id: String? = null) : NavKey
+
+/**
  * Search YouTube, which opens from the "Choosing a search" sheet of the inbox, the Channels screen
  * and the Downloads screen, from "No channels yet", and from Search subtitles. [entryId] is a
  * random UUID's text, made when the key is created, and the entry's content key, as PlayerKey's is,

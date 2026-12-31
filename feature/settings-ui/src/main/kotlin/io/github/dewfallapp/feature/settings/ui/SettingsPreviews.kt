@@ -33,6 +33,7 @@ internal fun ScreenPreview(state: SettingsState, dynamicColor: Boolean = false) 
                     onExport = {},
                     onImport = {},
                     onCopyDebugInfo = {},
+                    onOpenLicenses = {},
                 ),
         )
     }
@@ -97,7 +98,7 @@ internal fun SettingsDataBusyPreview() {
     ScreenPreview(READ.copy(dataBusy = true))
 }
 
-/** Every setting read, in a window tall enough for every card, down to "Help". */
+/** Every setting read, in a window tall enough for every card, down to "About". */
 @Composable
 internal fun SettingsWholePreview() {
     ScreenPreview(READ)
