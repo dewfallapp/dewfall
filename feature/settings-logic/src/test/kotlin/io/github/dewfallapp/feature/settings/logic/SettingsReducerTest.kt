@@ -1,6 +1,7 @@
 package io.github.dewfallapp.feature.settings.logic
 
 import io.github.dewfallapp.core.model.CleanupSettings
+import io.github.dewfallapp.core.model.DebugInfo
 import io.github.dewfallapp.core.model.StorageLimit
 import io.github.dewfallapp.core.model.SubtitleRetention
 import io.github.dewfallapp.core.model.WatchedCleanup
@@ -20,6 +21,16 @@ private val BUSY = CLEANUP_READ.copy(dataBusy = true)
 private val ASKING = BUSY.copy(confirm = COUNTS)
 private val RETENTION_READ = CLEANUP_READ.copy(retention = SubtitleRetention.FOREVER)
 private val CHOOSING_RETENTION = RETENTION_READ.copy(choosingRetention = true)
+private val INFO =
+    DebugInfo(
+        appVersion = null,
+        androidVersion = "16",
+        apiLevel = 36,
+        phoneModel = "Google Pixel 9",
+        crash = null,
+        errors = emptyList(),
+    )
+private val SHOWING_INFO = RETENTION_READ.copy(debugInfo = INFO)
 
 /** Every kind of state the screen can be in. */
 private val ALL_STATES =
@@ -34,6 +45,7 @@ private val ALL_STATES =
         ASKING,
         RETENTION_READ,
         CHOOSING_RETENTION,
+        SHOWING_INFO,
     )
 
 private fun reduce(state: SettingsState, intent: SettingsIntent) =
@@ -272,6 +284,38 @@ class SettingsReducerTest {
                 assertEquals(emptyList(), reduce(state, intent).effects)
             }
         }
+    }
+
+    @Test
+    fun `the debug info's dialog opens only once the info is read`() {
+        for (state in ALL_STATES) {
+            assertEquals(state, reduce(state, SettingsIntent.OpenDebugInfo).state)
+            assertEquals(emptyList(), reduce(state, SettingsIntent.OpenDebugInfo).effects)
+            val next = reduce(state, SettingsIntent.DebugInfoRead(INFO))
+            assertEquals(state.copy(debugInfo = INFO), next.state)
+            assertEquals(emptyList(), next.effects)
+        }
+    }
+
+    @Test
+    fun `a copy closes the debug info's dialog and shows its message, if any`() {
+        for (message in CopyMessage.entries) {
+            val next = reduce(SHOWING_INFO, SettingsIntent.DebugInfoCopied(message))
+
+            assertEquals(RETENTION_READ, next.state)
+            assertEquals(listOf(SettingsEffect.ShowCopy(message)), next.effects)
+        }
+        val next = reduce(SHOWING_INFO, SettingsIntent.DebugInfoCopied(message = null))
+        assertEquals(RETENTION_READ, next.state)
+        assertEquals(emptyList(), next.effects)
+    }
+
+    @Test
+    fun `cancelling closes the debug info's dialog and copies nothing`() {
+        val next = reduce(SHOWING_INFO, SettingsIntent.CloseDebugInfo)
+
+        assertEquals(RETENTION_READ, next.state)
+        assertEquals(emptyList(), next.effects)
     }
 
     @Test

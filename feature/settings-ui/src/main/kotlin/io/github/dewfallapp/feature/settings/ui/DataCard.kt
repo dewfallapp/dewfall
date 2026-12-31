@@ -71,8 +71,9 @@ internal fun DataCard(busy: Boolean, onExport: () -> Unit, onImport: () -> Unit)
     }
 }
 
+/** A row that is a button, such as "Export data": its [title] with its [text] under it. */
 @Composable
-private fun DataRow(title: String, text: String, enabled: Boolean, onClick: () -> Unit) {
+internal fun DataRow(title: String, text: String, enabled: Boolean, onClick: () -> Unit) {
     SettingRow(
         modifier = Modifier.clickable(enabled = enabled, role = Role.Button, onClick = onClick),
     ) {
@@ -176,11 +177,12 @@ internal fun MessageSnackbar(message: String, modifier: Modifier = Modifier) {
 }
 
 /**
- * The storage limit's dialog and the "Keep subtitles for" dialog while each is open, and the
- * "Import data?" dialog while it asks.
+ * The storage limit's dialog and the "Keep subtitles for" dialog while each is open, the "Import
+ * data?" dialog while it asks, and the "Copy debug info" dialog while it shows the info.
  */
 @Composable
-internal fun SettingsDialogs(state: SettingsState, onIntent: (SettingsIntent) -> Unit) {
+internal fun SettingsDialogs(state: SettingsState, actions: SettingsActions) {
+    val onIntent = actions.onIntent
     val limit = state.limit
     if (state.choosing && limit != null) {
         LimitDialog(
@@ -203,6 +205,14 @@ internal fun SettingsDialogs(state: SettingsState, onIntent: (SettingsIntent) ->
             counts = counts,
             onImport = { onIntent(SettingsIntent.ConfirmImport) },
             onCancel = { onIntent(SettingsIntent.CancelImport) },
+        )
+    }
+    val debugInfo = state.debugInfo
+    if (debugInfo != null) {
+        DebugInfoDialog(
+            info = debugInfo,
+            onCopy = { actions.onCopyDebugInfo(debugInfo) },
+            onCancel = { onIntent(SettingsIntent.CloseDebugInfo) },
         )
     }
 }

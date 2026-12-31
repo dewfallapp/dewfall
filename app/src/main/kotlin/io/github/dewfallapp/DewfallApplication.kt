@@ -5,6 +5,7 @@ import androidx.work.Configuration
 import androidx.work.WorkerFactory
 import dagger.hilt.android.HiltAndroidApp
 import io.github.dewfallapp.core.data.cleanup.RightAwayCleanup
+import io.github.dewfallapp.core.data.debuginfo.ErrorRecorder
 import io.github.dewfallapp.core.download.DownloadWorkerFactory
 import io.github.dewfallapp.core.download.DownloadsAfterStop
 import io.github.dewfallapp.core.download.FIRST_WORK_JOB_ID
@@ -12,6 +13,7 @@ import io.github.dewfallapp.core.download.LAST_WORK_JOB_ID
 import io.github.dewfallapp.core.download.LeftoverProgress
 import io.github.dewfallapp.core.download.OvernightSchedule
 import io.github.dewfallapp.core.download.SpaceWaitNotice
+import io.github.dewfallapp.logging.CrashHandler
 import javax.inject.Inject
 
 /**
@@ -20,13 +22,15 @@ import javax.inject.Inject
  * factory, and at the process's start it checks whether the user stopped the app while a download
  * ran, so the downloads pause, schedules the overnight work, keeping a schedule that exists, and
  * starts "Right away" cleanup, which acts only while that choice is set, and starts following the
- * wait for space, whose notification any process start may post or take away. First of all, it
- * takes away a progress notification of the app's own downloads that an ended process left. See ADR
- * 0005, ADR 0010, ADR 0012, docs/architecture.md#the-wait-for-space and
+ * wait for space, whose notification any process start may post or take away. Before those, it
+ * takes away a progress notification of the app's own downloads that an ended process left. First
+ * of all, it sets the handler that records a crash, as ADR 0007's note on #82 says. See ADR 0005,
+ * ADR 0010, ADR 0012, docs/architecture.md#the-wait-for-space and
  * docs/architecture.md#the-progress-notification.
  */
 @HiltAndroidApp
 class DewfallApplication : Application(), Configuration.Provider {
+    @Inject internal lateinit var errorRecorder: ErrorRecorder
     @Inject internal lateinit var workerFactory: DownloadWorkerFactory
     @Inject internal lateinit var downloadsAfterStop: DownloadsAfterStop
     @Inject internal lateinit var overnightSchedule: OvernightSchedule
@@ -39,7 +43,14 @@ class DewfallApplication : Application(), Configuration.Provider {
 
     override fun onCreate() {
         super.onCreate()
-        // First, before anything can start a run of the app's downloads, which could post it.
+        // First, so a crash in the rest of the start is recorded too.
+        Thread.setDefaultUncaughtExceptionHandler(
+            CrashHandler(
+                record = errorRecorder::recordCrash,
+                next = Thread.getDefaultUncaughtExceptionHandler(),
+            ),
+        )
+        // Before anything can start a run of the app's downloads, which could post it.
         leftoverProgress.clear()
         downloadsAfterStop.check()
         overnightSchedule.schedule()

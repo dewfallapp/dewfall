@@ -14,6 +14,7 @@ Dewfall collects no data about you.
 - If you import your data, the app reads the file you pick once, on your device, only when you pick it, and adds what it holds to what the phone has. It keeps no copy of the file and sends it nowhere.
 - During the setup the app shows on its first launch, it asks Android whether it limits Dewfall's battery use, only to show whether overnight downloads can run. It keeps nothing of the answer and sends it nowhere.
 - If you import your channels from a Google Takeout file, the app reads the file you pick once, on your device, and keeps only the channels' IDs and names. It keeps no copy of the file and sends it nowhere.
+- So you can report a problem, Dewfall keeps on your phone its last crash and its last five warnings or errors that differ, each with its time. They hold fixed words, counts, durations, yes or no values, and the names and line numbers of code, never a title, a channel, a link, a search, an ID or an error's message. "Copy debug info" on the Settings screen shows them with Dewfall's version, Android's version and the phone's model, and copies them only when you tap "Copy". They stop showing after 7 days, or when Dewfall is updated, and the app deletes them the next time it starts after that. They are in no backup and not in your data export, and Dewfall sends them nowhere. Once you copy them, they are on Android's clipboard, which the app you use next and your keyboard can read, and which some phones sync to your other devices.
 
 ## The media notification
 

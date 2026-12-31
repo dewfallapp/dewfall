@@ -16,6 +16,10 @@ import io.github.dewfallapp.core.mvi.Reducer
  * "Import data?" dialog, and the rows wait for the user's answer. Every end shows its message once,
  * as an effect, and frees the rows. An export or import that runs outside the screen keeps the rows
  * busy until it no longer runs; the dialog, while it asks, keeps them busy too.
+ *
+ * The "Copy debug info" dialog opens once the info is read. The screen copies the text itself, in
+ * the tap on "Copy", because an effect can run again after the screen stopped, and a second copy
+ * would replace what the user copied since. The effect only shows the message.
  */
 object SettingsReducer : Reducer<SettingsState, SettingsIntent, SettingsEffect> {
     override fun reduce(
@@ -44,12 +48,34 @@ object SettingsReducer : Reducer<SettingsState, SettingsIntent, SettingsEffect> 
             is SettingsIntent.CleanupRead,
             is SettingsIntent.ChooseWatched,
             is SettingsIntent.SetClearUnwatched -> Next(settingsState(state, intent))
-            is SettingsIntent.RetentionRead -> Next(state.copy(retention = intent.retention))
+            is SettingsIntent.RetentionRead,
+            SettingsIntent.OpenRetention,
+            SettingsIntent.CloseRetention,
+            is SettingsIntent.ChooseRetention,
+            SettingsIntent.OpenDebugInfo,
+            is SettingsIntent.DebugInfoRead,
+            SettingsIntent.CloseDebugInfo -> Next(dialogState(state, intent))
+            is SettingsIntent.DebugInfoCopied -> {
+                Next(
+                    state.copy(debugInfo = null),
+                    listOfNotNull(intent.message?.let(SettingsEffect::ShowCopy)),
+                )
+            }
+        }
+
+    /** The subtitle choice's and the debug info's intents that have no effects. */
+    private fun dialogState(state: SettingsState, intent: SettingsIntent): SettingsState =
+        when (intent) {
+            is SettingsIntent.RetentionRead -> state.copy(retention = intent.retention)
             SettingsIntent.OpenRetention -> {
-                Next(if (state.retention == null) state else state.copy(choosingRetention = true))
+                if (state.retention == null) state else state.copy(choosingRetention = true)
             }
             SettingsIntent.CloseRetention,
-            is SettingsIntent.ChooseRetention -> Next(state.copy(choosingRetention = false))
+            is SettingsIntent.ChooseRetention -> state.copy(choosingRetention = false)
+            is SettingsIntent.DebugInfoRead -> state.copy(debugInfo = intent.info)
+            SettingsIntent.CloseDebugInfo -> state.copy(debugInfo = null)
+            // OpenDebugInfo, whose read the ViewModel runs, and what reduce handles elsewhere.
+            else -> state
         }
 
     /** The storage limit's and the cleanup settings' intents, which have no effects. */
@@ -62,8 +88,9 @@ object SettingsReducer : Reducer<SettingsState, SettingsIntent, SettingsEffect> 
             SettingsIntent.CloseLimit,
             is SettingsIntent.ChooseLimit -> state.copy(choosing = false)
             is SettingsIntent.CleanupRead -> state.copy(cleanup = intent.settings)
-            // The "Your data" and subtitle intents, which reduce handles before it comes here, and
-            // the cleanup choices, which change the state only once the setting is read back.
+            // The "Your data", subtitle and debug info intents, which reduce handles before it
+            // comes here, and the cleanup choices, which change the state only once the setting is
+            // read back.
             is SettingsIntent.ChooseWatched,
             is SettingsIntent.SetClearUnwatched,
             is SettingsIntent.ExportTo,
@@ -76,6 +103,10 @@ object SettingsReducer : Reducer<SettingsState, SettingsIntent, SettingsEffect> 
             is SettingsIntent.RetentionRead,
             SettingsIntent.OpenRetention,
             SettingsIntent.CloseRetention,
-            is SettingsIntent.ChooseRetention -> state
+            is SettingsIntent.ChooseRetention,
+            SettingsIntent.OpenDebugInfo,
+            is SettingsIntent.DebugInfoRead,
+            is SettingsIntent.DebugInfoCopied,
+            SettingsIntent.CloseDebugInfo -> state
         }
 }

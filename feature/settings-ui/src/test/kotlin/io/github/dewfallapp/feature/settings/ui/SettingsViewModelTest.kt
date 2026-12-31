@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import io.github.dewfallapp.core.data.cleanup.CleanupSettingsRepository
+import io.github.dewfallapp.core.data.debuginfo.DebugInfoRepository
 import io.github.dewfallapp.core.data.storage.StorageLimitRepository
 import io.github.dewfallapp.core.data.subtitles.SubtitleRetentionRepository
 import io.github.dewfallapp.core.data.userdata.ExportResult
@@ -15,6 +16,7 @@ import io.github.dewfallapp.core.data.userdata.UserDataRepository
 import io.github.dewfallapp.core.data.userdata.UserDataRun
 import io.github.dewfallapp.core.data.userdata.UserDataRuns
 import io.github.dewfallapp.core.model.CleanupSettings
+import io.github.dewfallapp.core.model.DebugInfo
 import io.github.dewfallapp.core.model.StorageLimit
 import io.github.dewfallapp.core.model.SubtitleRetention
 import io.github.dewfallapp.core.model.WatchedCleanup
@@ -146,6 +148,25 @@ private class FakeUserData(
     }
 }
 
+/** Debug info whose API level counts the reads, each held until [gate], when given, completes. */
+private class FakeDebugInfo(private val gate: CompletableDeferred<Unit>? = null) :
+    DebugInfoRepository {
+    var reads = 0
+
+    override suspend fun read(): DebugInfo {
+        reads++
+        gate?.await()
+        return DebugInfo(
+            appVersion = null,
+            androidVersion = "16",
+            apiLevel = reads,
+            phoneModel = "Google Pixel 9",
+            crash = null,
+            errors = emptyList(),
+        )
+    }
+}
+
 /**
  * A SettingsViewModel whose exports and imports run through a real UserDataRuns over [data], in the
  * test's background scope as the app-wide scope.
@@ -155,7 +176,16 @@ private fun TestScope.settingsViewModel(
     cleanup: CleanupSettingsRepository,
     data: UserDataRepository,
     retention: SubtitleRetentionRepository = FakeRetention(),
-) = SettingsViewModel(limits, cleanup, retention, data, UserDataRuns(data, backgroundScope))
+    debugInfo: DebugInfoRepository = FakeDebugInfo(),
+) =
+    SettingsViewModel(
+        limits,
+        cleanup,
+        retention,
+        data,
+        UserDataRuns(data, backgroundScope),
+        debugInfo,
+    )
 
 /**
  * A ViewModel that [store] holds, so the test can clear it as Android does when its activity is
@@ -172,6 +202,7 @@ private fun storedViewModel(store: ViewModelStore, runs: UserDataRuns, data: Fak
                         FakeRetention(),
                         data,
                         runs,
+                        FakeDebugInfo(),
                     )
                 }
             },
@@ -451,9 +482,39 @@ class SettingsViewModelTest {
             FakeRetention(),
             data,
             runs,
+            FakeDebugInfo(),
         )
 
     private fun SettingsViewModel.messages() = pendingEffects.value.map { it.effect }
+
+    @Test
+    fun `each tap reads the debug info anew, and two quick taps read it once`() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        val debugInfo = FakeDebugInfo(gate)
+        val viewModel =
+            settingsViewModel(
+                FakeLimits(StorageLimit.GB_10),
+                FakeCleanupSettings(),
+                FakeUserData(),
+                debugInfo = debugInfo,
+            )
+        assertEquals(0, debugInfo.reads)
+
+        viewModel.dispatch(SettingsIntent.OpenDebugInfo)
+        viewModel.dispatch(SettingsIntent.OpenDebugInfo)
+        assertEquals(null, viewModel.state.value.debugInfo)
+        gate.complete(Unit)
+        runCurrent()
+
+        assertEquals(1, debugInfo.reads)
+        assertEquals(1, viewModel.state.value.debugInfo?.apiLevel)
+
+        viewModel.dispatch(SettingsIntent.CloseDebugInfo)
+        viewModel.dispatch(SettingsIntent.OpenDebugInfo)
+        runCurrent()
+
+        assertEquals(2, viewModel.state.value.debugInfo?.apiLevel)
+    }
 
     @Test
     fun `an export shows how it ended and frees the rows`() = runTest {
