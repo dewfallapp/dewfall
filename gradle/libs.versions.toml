@@ -59,7 +59,7 @@ kotlinxSerialization = "1.13.0"
 # screenshot-validation-api share this version, so Renovate moves them together. Test only, never
 # ships. The maintainer approved it on November 21, 2026, for #45. See
 # docs/testing.md#screenshot-tests.
-screenshot = "0.0.1-alpha17"
+screenshot = "0.0.1-alpha18"
 # NewPipeExtractor's releases are only on JitPack, so settings.gradle.kts adds JitPack for
 # TeamNewPipe's group alone. See docs/architecture.md#build-settings.
 newpipeExtractor = "v0.27.1"
