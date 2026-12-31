@@ -1408,7 +1408,7 @@ ErrorRecorderTest, ShortenLogTextTest, CrashHandlerTest, DebugInfoTextTest, the 
 - **The dialog.** "Cancel", the back gesture and a tap outside close it and copy nothing. Rotate with it open: it stays open with the same text. With a long crash at the largest font, the text scrolls to its last line and both buttons show all the time. Light, dark and dynamic color.
 - **TalkBack.** The row reads as one item that can be activated, and each part of the text as an item of its own.
 
-In a release build, R8 changes the frames' line numbers and can merge classes, so read a trace with that release's mapping file.
+`run-as` works on debug builds only. For a release build, use an emulator image without Google Play, run `adb root`, and read the same files under `/data/data/io.github.dewfallapp/no_backup/`. R8 changes the frames' line numbers and can merge classes there, so read a trace with that build's mapping file, as [Reading a trace from a release build](#reading-a-trace-from-a-release-build) says.
 
 ## Checking the wait for space by hand
 
