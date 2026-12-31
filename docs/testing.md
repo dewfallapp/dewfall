@@ -943,7 +943,7 @@ adb shell am start -n io.github.dewfallapp/io.github.dewfallapp.feature.youtubed
 ./gradlew :app:assembleDebug :app:assembleRelease
 ```
 
-Then count the debug screen's classes and its activity in the release APK, which is unsigned until the release signing key exists (#77). apkanalyzer comes with the Android SDK command-line tools, in $ANDROID_HOME/cmdline-tools/latest/bin.
+Then count the debug screen's classes and its activity in the release APK, which is unsigned until the release workflow signs it (#78). apkanalyzer comes with the Android SDK command-line tools, in $ANDROID_HOME/cmdline-tools/latest/bin.
 
 ```bash
 apkanalyzer dex packages --defined-only app/build/outputs/apk/release/app-release-unsigned.apk | grep -c youtubedebug
