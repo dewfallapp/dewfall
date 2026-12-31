@@ -16,6 +16,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 
 private val PROJECT = LicensedProject("example", "Example", LicenseId.MIT)
@@ -53,7 +54,7 @@ class LicensesViewModelTest {
     }
 
     @Test
-    fun `without an ID it reads the list`() {
+    fun `without an ID it reads the list`() = runTest {
         licenses.gate = CompletableDeferred()
         val viewModel = LicensesViewModel(null, licenses)
         assertEquals(LicensesState.Loading, viewModel.state.value)
@@ -65,7 +66,7 @@ class LicensesViewModelTest {
     }
 
     @Test
-    fun `with an ID it reads that project`() {
+    fun `with an ID it reads that project`() = runTest {
         val viewModel = LicensesViewModel("example", licenses)
 
         assertEquals(LicensesState.Project(LICENSE), viewModel.state.value)
@@ -73,7 +74,7 @@ class LicensesViewModelTest {
     }
 
     @Test
-    fun `a read that fails shows it, and try again reads once more`() {
+    fun `a read that fails shows it, and try again reads once more`() = runTest {
         licenses.fail = true
         val viewModel = LicensesViewModel("example", licenses)
         assertEquals(LicensesState.Failed, viewModel.state.value)
@@ -90,7 +91,7 @@ class LicensesViewModelTest {
     }
 
     @Test
-    fun `try again after a read that worked reads nothing`() {
+    fun `try again after a read that worked reads nothing`() = runTest {
         val viewModel = LicensesViewModel(null, licenses)
 
         viewModel.dispatch(LicensesIntent.TryAgain)
@@ -99,7 +100,7 @@ class LicensesViewModelTest {
     }
 
     @Test
-    fun `a link that no app opens stays pending until the screen showed the message`() {
+    fun `a link that no app opens stays pending until the screen showed the message`() = runTest {
         val viewModel = LicensesViewModel("example", licenses)
 
         viewModel.dispatch(LicensesIntent.LinkNotOpened)
