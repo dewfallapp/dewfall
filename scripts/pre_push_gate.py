@@ -21,6 +21,10 @@ then checks every commit in origin/main..HEAD, not just the last one:
 - each commit that changes a screenshot test folder, src/screenshotTest*,
   passes scan_screenshot_tests.py, on that commit's own files.
 
+When the branch changes or removes a Room schema file that origin/main has, it
+runs check_released_schemas.py's check, which asks GitHub through gh whether a
+public release exists.
+
 Then it checks that nothing is left uncommitted, runs the pull request
 workflow's command, and checks again that the build changed no file. After a
 build that passed, it reads every module's manifest merge reports and fails
@@ -59,6 +63,7 @@ sys.dont_write_bytecode = True
 SCRIPTS = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, SCRIPTS)
 
+import check_released_schemas  # noqa: E402
 import scan_saved_responses  # noqa: E402
 import scan_screenshot_tests  # noqa: E402
 
@@ -489,6 +494,13 @@ def main(arguments, own_tests=True):
         verdict("commit " + commit[:7] + " " + subject, not problems)
         for problem in problems:
             print("    " + problem)
+
+    # Only a branch that touches these files asks GitHub, so the gate needs gh only then.
+    if check_released_schemas.differing_files("origin/main"):
+        result, lines = check_released_schemas.check("origin/main")
+        verdict("released Room schemas", result == check_released_schemas.PASS)
+        for line in lines:
+            print("    " + line)
 
     left = uncommitted()
     verdict("nothing uncommitted", not left, "" if not left else "commit or stash every change")

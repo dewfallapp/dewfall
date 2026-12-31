@@ -18,6 +18,7 @@ from unittest import mock
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 
+import check_released_schemas  # noqa: E402
 import pre_push_gate  # noqa: E402
 
 LOCAL = ("A Maintainer", "maintainer@example.com")
@@ -298,6 +299,43 @@ class GateWithGitTest(unittest.TestCase):
 
         self.assertEqual(0, code)
         self.assertIn("Nothing to push", output)
+
+    def run_gate_on_a_changed_schema(self, answer):
+        """Runs the gate on a branch that changes a schema file, with [answer] as GitHub's."""
+        schema = check_released_schemas.SCHEMAS + "/a.Database/1.json"
+        self.repository.write(schema, "one\n")
+        self.repository.commit("feat: add the database")
+        self.repository.run_git("push", "--quiet", "origin", "work:main")
+        self.repository.write(schema, "two\n")
+        self.repository.commit("feat: change a table")
+        with mock.patch.object(check_released_schemas, "ask_github", return_value=answer):
+            return self.run_gate()
+
+    def test_a_changed_schema_file_passes_before_the_first_public_release(self):
+        code, output = self.run_gate_on_a_changed_schema(
+            '[{"data":{"repository":{"releases":{"pageInfo":{"hasNextPage":false,'
+            '"endCursor":null},"nodes":[]}}}}]'
+        )
+
+        self.assertEqual(3, code)
+        self.assertIn("PASS released Room schemas", output)
+
+    def test_a_changed_schema_file_fails_when_the_check_does(self):
+        code, output = self.run_gate_on_a_changed_schema("not an answer")
+
+        self.assertEqual(1, code)
+        self.assertIn("FAIL released Room schemas", output)
+        self.assertIn("a.Database/1.json", output)
+
+    def test_a_branch_that_leaves_the_schema_files_alone_never_asks_github(self):
+        self.repository.write("docs/notes.md", "Notes\n")
+        self.repository.commit("docs: add notes")
+        with mock.patch.object(check_released_schemas, "ask_github") as ask:
+            code, output = self.run_gate()
+
+        self.assertEqual(3, code)
+        self.assertNotIn("released Room schemas", output)
+        ask.assert_not_called()
 
     def run_gate_with_build(self, report_path):
         """Runs the whole gate, with a build that does nothing, on a commit that ignores build/.
