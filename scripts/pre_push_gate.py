@@ -21,9 +21,10 @@ then checks every commit in origin/main..HEAD, not just the last one:
 - each commit that changes a screenshot test folder, src/screenshotTest*,
   passes scan_screenshot_tests.py, on that commit's own files.
 
-When the branch changes or removes a Room schema file that origin/main has, it
-runs check_released_schemas.py's check, which asks GitHub through gh whether a
-public release exists.
+When the branch changes or removes a Room schema file that origin/main had
+where the branch left it, it runs check_released_schemas.py's check, which asks
+GitHub through gh whether a public release exists. A file that main gained
+later doesn't count as removed (#417).
 
 Then it checks that nothing is left uncommitted, runs the pull request
 workflow's command, and checks again that the build changed no file. After a
@@ -446,6 +447,12 @@ def remote_branch_of(named, branch):
     return None if branch == "HEAD" else "refs/remotes/origin/" + branch
 
 
+def where_the_branch_left_main():
+    """The newest commit that HEAD and origin/main share, or None if they share none."""
+    command = ["git", "merge-base", "origin/main", "HEAD"]
+    return subprocess.run(command, capture_output=True, text=True).stdout.strip() or None
+
+
 def main(arguments, own_tests=True):
     """Runs the gate and returns its exit code. [own_tests] is false only in the gate's tests."""
     build = "--no-build" not in arguments
@@ -495,9 +502,13 @@ def main(arguments, own_tests=True):
         for problem in problems:
             print("    " + problem)
 
-    # Only a branch that touches these files asks GitHub, so the gate needs gh only then.
-    if check_released_schemas.differing_files("origin/main"):
-        result, lines = check_released_schemas.check("origin/main")
+    # Only a branch that touches these files asks GitHub, so the gate needs gh only then. The base
+    # is where the branch left main, so one that is only behind isn't blamed for main's new files.
+    left_main = where_the_branch_left_main()
+    if left_main is None:
+        verdict("released Room schemas", False, "HEAD has no commit in common with origin/main")
+    elif check_released_schemas.differing_files(left_main):
+        result, lines = check_released_schemas.check(left_main)
         verdict("released Room schemas", result == check_released_schemas.PASS)
         for line in lines:
             print("    " + line)

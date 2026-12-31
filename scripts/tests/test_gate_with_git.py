@@ -337,6 +337,59 @@ class GateWithGitTest(unittest.TestCase):
         self.assertNotIn("released Room schemas", output)
         ask.assert_not_called()
 
+    def main_gains_a_schema_file(self):
+        """Commits a schema file on origin/main that the current branch lacks, 2.json."""
+        branch = self.repository.run_git("rev-parse", "--abbrev-ref", "HEAD").strip()
+        self.repository.run_git("checkout", "--quiet", "--detach", "origin/main")
+        self.repository.write(check_released_schemas.SCHEMAS + "/a.Database/2.json", "new\n")
+        self.repository.commit("feat: add a table")
+        self.repository.run_git("push", "--quiet", "origin", "HEAD:main")
+        self.repository.run_git("checkout", "--quiet", branch)
+
+    def test_a_branch_only_behind_a_new_schema_file_isnt_blamed_for_it(self):
+        self.repository.write("docs/notes.md", "Notes\n")
+        self.repository.commit("docs: add notes")
+        self.main_gains_a_schema_file()
+        with mock.patch.object(check_released_schemas, "ask_github") as ask:
+            code, output = self.run_gate()
+
+        self.assertEqual(1, code)
+        self.assertEqual(
+            ["FAIL branch contains origin/main", "FAIL: the gate failed."],
+            [line for line in output.splitlines() if line.startswith("FAIL")],
+        )
+        self.assertNotIn("released Room schemas", output)
+        ask.assert_not_called()
+
+    def test_a_changed_schema_file_fails_on_a_branch_behind_main_too(self):
+        schema = check_released_schemas.SCHEMAS + "/a.Database/1.json"
+        self.repository.write(schema, "one\n")
+        self.repository.commit("feat: add the database")
+        self.repository.run_git("push", "--quiet", "origin", "work:main")
+        released = check_released_schemas.schema_files("HEAD")
+        self.repository.write(schema, "two\n")
+        self.repository.commit("feat: change a table")
+        self.main_gains_a_schema_file()
+        with mock.patch.object(check_released_schemas, "ask_github", return_value="[]"):
+            with mock.patch.object(
+                check_released_schemas, "public_releases", return_value=[("v1.0.0", released)]
+            ):
+                code, output = self.run_gate()
+
+        self.assertEqual(1, code)
+        self.assertIn("FAIL released Room schemas", output)
+        self.assertIn("a.Database/1.json differs from the public release v1.0.0", output)
+        self.assertNotIn("2.json", output)
+
+    def test_a_branch_without_a_common_commit_with_main_fails_with_the_reason(self):
+        self.repository.run_git("checkout", "--quiet", "--orphan", "unrelated")
+        self.repository.commit("docs: start again")
+        code, output = self.run_gate()
+
+        self.assertEqual(1, code)
+        self.assertIn("FAIL released Room schemas", output)
+        self.assertIn("no commit in common with origin/main", output)
+
     def run_gate_with_build(self, report_path):
         """Runs the whole gate, with a build that does nothing, on a commit that ignores build/.
 
