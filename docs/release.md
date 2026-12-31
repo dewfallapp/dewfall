@@ -4,7 +4,7 @@ This file explains how to ship a new version of Dewfall: how versions are number
 
 ## Versioning
 
-TODO
+TODO. When the version tags' pattern is decided, look again at which releases scripts/check_released_schemas.py counts. Today every published release counts, unless its tag starts with "nightly".
 
 ## Signing key
 
@@ -65,7 +65,11 @@ Someone with the key file and its password can sign an app that Android accepts 
 
 ## Release workflow
 
-TODO
+TODO. So far:
+
+- If a nightly APK is ever published as a GitHub release, give it a tag that starts with "nightly". Any other published release freezes the database's schema files.
+- Never delete a public release or its tag. The [check of released schema files](testing.md#database-migration-tests) learns from GitHub which files phones have.
+- The commit of every GitHub release, nightlies included, must hold core/database/schemas/. If one doesn't, GitHub's answer is an error, and the same check says "Can't ask GitHub" on every run, with "Could not resolve file for path". Running it again doesn't help. Ask the maintainer to delete that release if it's a nightly.
 
 ## Build flavors
 
@@ -82,3 +86,4 @@ TODO. So far:
 - Right after building the release APK, copy its mapping file, app/build/outputs/mapping/release/mapping.txt, and keep the copy with that APK. Every release build overwrites the file, and the hand check below makes more of them. Without the release's own mapping file, stack traces from it can't be read in full. See [Reading a trace from a release build](testing.md#reading-a-trace-from-a-release-build).
 - Check the release build by hand, as [testing.md](testing.md#checking-a-release-build-by-hand) says.
 - Test the signed release build on a real phone before the first public release. #146 turned on R8 and checked a release build on emulators only.
+- Right after publishing the first public release, run the Checks job again on every open pull request that changes core/database/schemas/. Its last run was before the release, so it let the change pass.

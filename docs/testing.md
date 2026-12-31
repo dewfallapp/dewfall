@@ -33,7 +33,7 @@ Benchmarks for startup and scrolling run on a real phone before each release.
 
 The project uses four GitHub Actions workflows, plus Renovate's weekly update pull requests, which workflow 1 tests.
 
-1. **Every pull request.** Formatting, lint, unit tests, screenshot tests, a check that the database schema files are committed, and a debug build. Branch protection blocks merging when any of them fail. A second job builds the release APK. Branch protection doesn't enforce it, but it has to pass too.
+1. **Every pull request.** Formatting, lint, unit tests, screenshot tests, checks that the database schema files are committed and that released ones don't change, and a debug build. Branch protection blocks merging when any of them fail. A second job builds the release APK. Branch protection doesn't enforce it, but it has to pass too.
 2. **Every merge to main.** Everything above, plus the emulator tests, and a nightly APK.
 3. **Daily schedule.** The YouTube layer runs against real YouTube and opens an issue when something breaks. It never blocks pull requests. See [The daily YouTube check](#the-daily-youtube-check).
 4. **Version tag.** A signed release build, changelog, checksums, and a GitHub release.
@@ -41,7 +41,7 @@ The project uses four GitHub Actions workflows, plus Renovate's weekly update pu
 
 ### The pull request workflow
 
-Workflow 1 is .github/workflows/pull-request.yml. It runs two jobs, Checks and Release build. Checks runs the all-checks command from [AGENTS.md](../AGENTS.md#commands): formatting, detekt, Android Lint with the Android API check, unit tests, [screenshot tests](#screenshot-tests), and a debug build. After the build, it checks that the Room schemas are committed, and runs scripts/scan_screenshot_tests.py on the screenshot test folders. The [database migration tests](#database-migration-tests) need an emulator, so the emulator tests workflow runs them, also on pull requests that change the database.
+Workflow 1 is .github/workflows/pull-request.yml. It runs two jobs, Checks and Release build. Checks runs the all-checks command from [AGENTS.md](../AGENTS.md#commands): formatting, detekt, Android Lint with the Android API check, unit tests, [screenshot tests](#screenshot-tests), and a debug build. After the build, it checks that the Room schemas are committed, runs scripts/check_released_schemas.py, which keeps [released schema files](#database-migration-tests) from changing, and runs scripts/scan_screenshot_tests.py on the screenshot test folders. The [database migration tests](#database-migration-tests) need an emulator, so the emulator tests workflow runs them, also on pull requests that change the database.
 
 - It also runs on every push to main. Those runs fill the Gradle cache, which pull request runs and the other workflows only read. Workflow 2 runs the emulator tests, as [The emulator tests workflow](#the-emulator-tests-workflow) describes. The nightly APK isn't built yet.
 - It adds `--continue` to the command, so one run reports every failing check.
@@ -1462,6 +1462,7 @@ It fetches origin, then checks every commit in origin/main..HEAD, not just the l
 | Secrets | A commit adds or changes a local.properties, .env, keystore or key file, or a line with a private key, a GitHub token, an AWS access key or a Google API key. |
 | Saved responses | A commit changes core/youtube/src/test/resources/youtube/, and its own copy of the folder fails the scan below. |
 | Screenshot tests | A commit adds or changes a file in a src/screenshotTest* folder, and its own copy of those folders fails scripts/scan_screenshot_tests.py. See [Screenshot tests](#screenshot-tests). |
+| Released Room schemas | The branch changes or removes a file in core/database/schemas/ that origin/main has, and scripts/check_released_schemas.py fails. See [Database migration tests](#database-migration-tests). It runs only for such a branch, and only then the gate needs [gh](https://cli.github.com/), signed in. Without it, the gate fails and prints "Can't ask GitHub for the public releases" and the reason. |
 | Nothing uncommitted | The folder has a change or a file that no commit holds, which the build would check although the push doesn't send it. |
 | The build | The pull request workflow's command, with `--continue` and `-Pandroid.builder.sdkDownload=false`, fails, or changes a file, such as a Room schema. |
 | Manifest merge reports | After a build that passed, a module's manifest merge report or blame file names a path outside the checkout and outside Gradle's user home, or the gate finds no report or no path to check. See [Manifest merge reports](#manifest-merge-reports). |
@@ -1723,7 +1724,16 @@ The first public release is the first GitHub release, including a pre-release, p
 
 **The schema check.** Room writes the schema of each database version to core/database/schemas/, and the files are committed. When the schema changes, Room rewrites the file, even when the version number stays the same, and the build still passes. So the pull request workflow has a step after the build that fails when the build changed or added a file in that folder. Locally, `git status core/database/schemas` shows the same changes after a build.
 
-**From the first public release on.** A committed schema file must never change after that, because phones with the release have databases in that shape. The workflow then needs a second check, which fails when a schema file that's on main changes or disappears. Phase 9 adds it (#134).
+**From the first public release on.** A committed schema file must never change after that, because phones with the release have databases in that shape. scripts/check_released_schemas.py makes sure of it, in the pull request workflow's Checks job and in [the pre-push gate](#the-pre-push-gate) (#134). It asks GitHub for the public releases, and passes until the first one exists. Then it fails when:
+
+- a schema file of a public release is missing, or has other content or another file mode. This compares with the releases themselves, so it also finds a wrong file that is already on main;
+- a schema file that main has, and no release yet, changes or disappears.
+
+A new file always passes. To repair a wrong file, put it back as the release has it, and the check passes.
+
+It counts more releases than the definition above, on purpose. Every published release counts, a pre-release included, unless its tag starts with "nightly". Drafts and tags with no release don't count. No version tag pattern is decided yet, and a release that the check missed would let a change through that can't be repaired on phones. A release too many only blocks a pull request.
+
+When GitHub can't be asked, the check fails if a schema file differs from main, and says why. Run the job again. With no such file it passes, with a warning on the run's page. To run it by hand, use `python3 scripts/check_released_schemas.py origin/main`. It needs [gh](https://cli.github.com/), signed in.
 
 ### What the migration tests check
 
@@ -1736,7 +1746,7 @@ Room's MigrationTestHelper, from androidx.room3:room3-testing, makes a database 
 
 **Why the tests drop `room_master_table`.** Room keeps a hash of the schema in that table. When it is there and no migration runs, Room compares only the hash, never the tables. So the helper's `runMigrationsAndValidate(1)` right after `createDatabase(1)` compares the file's hash with itself and always passes. Without the table, Room compares every table with the code. This was read in Room 3.0.3's source, in `checkIdentity` of RoomConnectionManager.kt, on December 30, 2026.
 
-**What they can't catch.** When the entities change and the version doesn't, the build rewrites the newest schema file, and from the next build on the tests read the new file and pass. The schema check above fails that pull request until the file is committed, and #134's check will refuse the change to a released file.
+**What they can't catch.** When the entities change and the version doesn't, the build rewrites the newest schema file, and from the next build on the tests read the new file and pass. The schema check above fails that pull request until the file is committed, and [the check of released files](#database-migration-tests) refuses the change once a public release exists.
 
 **Where they run.** With the DAO tests, by the same command, `ANDROID_SERIAL=<serial> ./gradlew :core:database:connectedDebugAndroidTest`. [The emulator tests workflow](#the-emulator-tests-workflow) runs both on Android 10 and Android 17, on every push to main and on pull requests that change core/database/. Google doesn't recommend Robolectric for Room tests ([Test and debug your database](https://developer.android.com/training/data-storage/room/testing-db)), and tests on the computer's JVM would need a Kotlin Multiplatform JVM target, which ADR 0006 rules out.
 
