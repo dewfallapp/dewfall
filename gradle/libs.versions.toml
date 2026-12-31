@@ -72,7 +72,7 @@ jsoup = "1.24.1"
 # Coil loads thumbnails and channel avatars from YouTube's image hosts, through :app's ImageLoader,
 # which refuses every other link. Coil's artifacts share this version, so
 # Renovate moves them together. See ADR 0011 and docs/architecture.md#network-access.
-coil = "3.6.3"
+coil = "3.7.0"
 # Small settings, such as whether onboarding ended, in one Preferences DataStore file on the phone.
 # It ships, and sends nothing anywhere. See ADR 0013.
 datastore = "1.3.0"
