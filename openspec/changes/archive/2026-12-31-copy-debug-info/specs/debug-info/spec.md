@@ -73,7 +73,7 @@ A crash SHALL end the app as Android does without the record, also when the reco
 - **THEN** Android ends the app and shows its own dialog, as for any crash
 
 ### Requirement: What the phone keeps goes away by itself
-A kept error or crash SHALL show for at most 7 days, and SHALL NOT show once Dewfall was updated after it. The app SHALL delete each one that no longer shows when its process next starts, and keep the others. The data export SHALL NOT hold them, and Android's backups and phone transfers SHALL leave them out.
+A kept error or crash SHALL show for at most 7 days, and SHALL NOT show once Dewfall was updated after it, or while its time is in the future by the phone's clock. The app SHALL delete each one that no longer shows when its process next starts, and keep the others. The data export SHALL NOT hold them, and Android's backups and phone transfers SHALL leave them out.
 
 #### Scenario: After a week
 - **WHEN** the only kept error is 8 days old, and the user opens the debug info
@@ -86,6 +86,10 @@ A kept error or crash SHALL show for at most 7 days, and SHALL NOT show once Dew
 #### Scenario: After an update
 - **WHEN** the app crashed, and the user then updates Dewfall
 - **THEN** the debug info says "Last crash: none"
+
+#### Scenario: The clock goes back
+- **WHEN** an error is kept, and the phone's clock is then set back to a day before it
+- **THEN** the debug info says "Last errors: none"
 
 ### Requirement: The debug info holds no user data
 The debug info, and what the phone keeps for it, SHALL hold no user data as ADR 0007 defines it, and no error's message. They SHALL hold no serial number and no name that the user gave the phone. The debug info SHALL show a time only as how long ago it was. The app SHALL send none of it anywhere.

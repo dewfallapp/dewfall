@@ -589,7 +589,7 @@ ErrorRecorder keeps what "Copy debug info" on the Settings screen shows (#82). T
 - **The errors.** `last-errors` in noBackupFilesDir holds the last 5 WARN and ERROR lines that differ. A line is kept in memory at once, and a coroutine writes the file off the caller's thread, so logging never waits for the disk. A process that ends in between loses the newest change.
 - **The crash.** DewfallApplication sets CrashHandler right after `super.onCreate()`, where Hilt builds the app. It writes `last-crash` on the crashed thread, then always calls Android's handler. A crash before that, in native code, or an app that doesn't respond isn't recorded.
 - **Long texts.** `shortenLogText` in `:core:logging`, next to the error summary whose lines it reads, brings a text to 8,000 characters by dropping stack frames, never a cause.
-- **The end.** An entry counts for 7 days and until the next update. The recorder's first work in each process deletes the others.
+- **The end.** An entry counts for 7 days and until the next update. One dated in the future, after the clock went back, doesn't count either. The recorder's first work in each process deletes the others.
 - **The screen.** DebugInfoRepository reads the versions, the phone's model and the entries, with their ages. The Settings screen writes them as text in English with the digits 0 to 9, and copies exactly what the dialog showed.
 
 ### What the logger can't cover

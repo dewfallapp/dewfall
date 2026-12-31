@@ -209,6 +209,25 @@ class ErrorRecorderTest {
         }
 
     @Test
+    fun `lines logged before the files were read count as if they came after`() = runTest {
+        val first = logger(recorder())
+        first.error("E1")
+        first.error("E2")
+        runCurrent()
+
+        val next = recorder()
+        val log = logger(next)
+        log.error("E3")
+        log.error("E4")
+        log.error("E5")
+        // The sixth, so it drops E1. E4 again then only takes its own place.
+        log.warn("W1")
+        log.error("E4")
+
+        assertEquals(listOf("E4", "W1", "E5", "E3", "E2"), next.texts())
+    }
+
+    @Test
     fun `an error and a crash show for 7 days, and the next start deletes them`() = runTest {
         val first = recorder()
         logger(first).warn("Old")

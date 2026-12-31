@@ -50,11 +50,18 @@ class ErrorRecorder(
     private val dispatcher: CoroutineDispatcher,
     scope: CoroutineScope,
 ) : LogWriter {
-    /** Guards [kept], for a moment only, so logging never waits for the disk. */
+    /** Guards [kept] and [early], for a moment only, so logging never waits for the disk. */
     private val memory = Any()
 
     /** The kept lines, the oldest first. */
     private var kept: List<KeptLine> = emptyList()
+
+    /**
+     * Every line logged before [load] put an earlier process's lines in [kept], the oldest first,
+     * or null after that. They wait whole, because what makes room for a line depends on the lines
+     * before it.
+     */
+    private var early: MutableList<KeptLine>? = mutableListOf()
 
     /** Guards the files and [loaded]. Only code on [dispatcher] takes it, never a crash. */
     private val disk = Any()
@@ -80,7 +87,7 @@ class ErrorRecorder(
     override fun write(level: LogLevel, tag: String, text: String) {
         if (level < LogLevel.WARN) return
         val line = KeptLine(now(), level, tag, shortenLogText(text, MAX_CHARS))
-        synchronized(memory) { kept = kept.plusLine(line) }
+        synchronized(memory) { early?.add(line) ?: run { kept = kept.plusLine(line) } }
         changes.trySend(Unit)
     }
 
@@ -125,7 +132,9 @@ class ErrorRecorder(
             val stored = readLines(File(folder(), ERRORS_FILE))
             val before = stored.orEmpty().counting(now, updated)
             synchronized(memory) {
-                kept = (before + kept).fold(emptyList()) { all, line -> all.plusLine(line) }
+                val lines = before + early.orEmpty()
+                kept = lines.fold(emptyList()) { all, line -> all.plusLine(line) }
+                early = null
             }
             if (before != stored) save()
             File(folder(), ERRORS_FILE).unfinished().delete()
