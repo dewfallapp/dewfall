@@ -1,0 +1,655 @@
+[
+  {
+    "id": "dewfall",
+    "name": "Dewfall",
+    "license": "GPL-3.0",
+    "copyright": [],
+    "texts": [
+      "GPL-3.0.txt"
+    ],
+    "links": [
+      {
+        "kind": "source",
+        "address": "https://github.com/dewfallapp/dewfall"
+      }
+    ]
+  },
+  {
+    "id": "accompanist",
+    "name": "Accompanist",
+    "license": "Apache-2.0",
+    "copyright": [
+      "Copyright 2021 The Android Open Source Project"
+    ],
+    "texts": [
+      "Apache-2.0.txt"
+    ],
+    "links": [
+      {
+        "kind": "source",
+        "address": "https://github.com/google/accompanist"
+      }
+    ],
+    "covers": [
+      "com.google.accompanist.*"
+    ]
+  },
+  {
+    "id": "androidx",
+    "name": "AndroidX",
+    "license": "Apache-2.0",
+    "copyright": [
+      "Copyright (C) 2009-2026 The Android Open Source Project",
+      "Copyright 2016-2024 JetBrains s.r.o and contributors"
+    ],
+    "texts": [
+      "concurrent-futures-ktx-NOTICE.txt",
+      "Apache-2.0.txt"
+    ],
+    "links": [
+      {
+        "kind": "source",
+        "address": "https://github.com/androidx/androidx"
+      },
+      {
+        "kind": "website",
+        "address": "https://developer.android.com/jetpack/androidx"
+      }
+    ],
+    "covers": [
+      "androidx.*",
+      "org.jetbrains.androidx.*"
+    ]
+  },
+  {
+    "id": "atomicfu",
+    "name": "atomicfu",
+    "license": "Apache-2.0",
+    "copyright": [
+      "Copyright 2016-2025 JetBrains s.r.o."
+    ],
+    "texts": [
+      "Apache-2.0.txt"
+    ],
+    "links": [
+      {
+        "kind": "source",
+        "address": "https://github.com/Kotlin/kotlinx-atomicfu"
+      }
+    ],
+    "covers": [
+      "org.jetbrains.kotlinx:atomicfu",
+      "org.jetbrains.kotlinx:atomicfu-jvm"
+    ],
+    "removed": true
+  },
+  {
+    "id": "coil",
+    "name": "Coil",
+    "license": "Apache-2.0",
+    "copyright": [
+      "Copyright 2026 Coil Contributors",
+      "Copyright (C) 2011 The Android Open Source Project",
+      "Copyright (c) 2022 Square, Inc."
+    ],
+    "texts": [
+      "Apache-2.0.txt"
+    ],
+    "links": [
+      {
+        "kind": "source",
+        "address": "https://github.com/coil-kt/coil"
+      },
+      {
+        "kind": "website",
+        "address": "https://coil-kt.github.io/coil/"
+      }
+    ],
+    "covers": [
+      "io.coil-kt.coil3.*"
+    ]
+  },
+  {
+    "id": "compose",
+    "name": "Jetpack Compose",
+    "license": "Apache-2.0",
+    "copyright": [
+      "Copyright 2018-2026 The Android Open Source Project",
+      "Copyright 2016-2020 JetBrains s.r.o."
+    ],
+    "texts": [
+      "Apache-2.0.txt"
+    ],
+    "links": [
+      {
+        "kind": "source",
+        "address": "https://github.com/androidx/androidx"
+      },
+      {
+        "kind": "website",
+        "address": "https://developer.android.com/compose"
+      }
+    ],
+    "covers": [
+      "androidx.compose.*",
+      "org.jetbrains.compose.*"
+    ]
+  },
+  {
+    "id": "dagger",
+    "name": "Dagger and Hilt",
+    "license": "Apache-2.0",
+    "copyright": [
+      "Copyright (C) 2007-2026 The Dagger Authors."
+    ],
+    "texts": [
+      "Apache-2.0.txt"
+    ],
+    "links": [
+      {
+        "kind": "source",
+        "address": "https://github.com/google/dagger"
+      },
+      {
+        "kind": "website",
+        "address": "https://dagger.dev/"
+      }
+    ],
+    "covers": [
+      "com.google.dagger.*"
+    ]
+  },
+  {
+    "id": "desugar-jdk-libs",
+    "name": "desugar_jdk_libs",
+    "license": "GPL-2.0-with-classpath-exception",
+    "copyright": [
+      "Copyright (c) 1994-2025, Oracle and/or its affiliates. All rights reserved.",
+      "Copyright (C) 2007-2017 The Android Open Source Project",
+      "Copyright (c) 2007-present, Stephen Colebourne & Michael Nascimento Santos"
+    ],
+    "texts": [
+      "GPL-2.0-with-Classpath-exception.txt",
+      "ThreeTen-BSD-3-Clause.txt"
+    ],
+    "links": [
+      {
+        "kind": "source",
+        "address": "https://github.com/google/desugar_jdk_libs",
+        "versionInDewfallsSource": true
+      }
+    ],
+    "covers": [
+      "com.android.tools:desugar_jdk_libs_nio"
+    ]
+  },
+  {
+    "id": "desugar-configuration",
+    "name": "desugar_jdk_libs_configuration",
+    "license": "BSD-3-Clause",
+    "copyright": [
+      "Copyright (c) 2016, the R8 project authors."
+    ],
+    "texts": [
+      "R8-BSD-3-Clause.txt"
+    ],
+    "links": [
+      {
+        "kind": "source",
+        "address": "https://r8.googlesource.com/r8"
+      }
+    ],
+    "covers": [
+      "com.android.tools:desugar_jdk_libs_configuration_nio"
+    ],
+    "removed": true
+  },
+  {
+    "id": "guava",
+    "name": "Guava",
+    "license": "Apache-2.0",
+    "copyright": [
+      "Copyright (C) 2005-2026 The Guava Authors",
+      "Copyright 2011 Google Inc. All Rights Reserved."
+    ],
+    "texts": [
+      "Apache-2.0.txt"
+    ],
+    "links": [
+      {
+        "kind": "source",
+        "address": "https://github.com/google/guava"
+      }
+    ],
+    "covers": [
+      "com.google.guava:failureaccess",
+      "com.google.guava:guava",
+      "com.google.guava:listenablefuture"
+    ]
+  },
+  {
+    "id": "jakarta-inject",
+    "name": "Jakarta Dependency Injection",
+    "license": "Apache-2.0",
+    "copyright": [
+      "Copyright (C) 2009 The JSR-330 Expert Group"
+    ],
+    "texts": [
+      "jakarta-inject-NOTICE.txt",
+      "Apache-2.0.txt"
+    ],
+    "links": [
+      {
+        "kind": "source",
+        "address": "https://github.com/jakartaee/inject"
+      }
+    ],
+    "covers": [
+      "jakarta.inject.*"
+    ]
+  },
+  {
+    "id": "javax-inject",
+    "name": "javax.inject",
+    "license": "Apache-2.0",
+    "copyright": [
+      "Copyright (C) 2009 The JSR-330 Expert Group"
+    ],
+    "texts": [
+      "Apache-2.0.txt"
+    ],
+    "links": [
+      {
+        "kind": "source",
+        "address": "https://github.com/javax-inject/javax-inject"
+      }
+    ],
+    "covers": [
+      "javax.inject.*"
+    ]
+  },
+  {
+    "id": "jetbrains-annotations",
+    "name": "JetBrains annotations",
+    "license": "Apache-2.0",
+    "copyright": [
+      "Copyright 2000-2021 JetBrains s.r.o."
+    ],
+    "texts": [
+      "Apache-2.0.txt"
+    ],
+    "links": [
+      {
+        "kind": "source",
+        "address": "https://github.com/JetBrains/java-annotations"
+      }
+    ],
+    "covers": [
+      "org.jetbrains:annotations"
+    ],
+    "removed": true
+  },
+  {
+    "id": "jsoup",
+    "name": "jsoup",
+    "license": "MIT",
+    "copyright": [
+      "Copyright (c) 2009-2026 Jonathan Hedley <https://jsoup.org/>"
+    ],
+    "texts": [
+      "jsoup-MIT.txt"
+    ],
+    "links": [
+      {
+        "kind": "source",
+        "address": "https://github.com/jhy/jsoup"
+      },
+      {
+        "kind": "website",
+        "address": "https://jsoup.org/"
+      }
+    ],
+    "covers": [
+      "org.jsoup.*"
+    ]
+  },
+  {
+    "id": "jspecify",
+    "name": "JSpecify",
+    "license": "Apache-2.0",
+    "copyright": [
+      "Copyright 2018-2022 The JSpecify Authors."
+    ],
+    "texts": [
+      "Apache-2.0.txt"
+    ],
+    "links": [
+      {
+        "kind": "source",
+        "address": "https://github.com/jspecify/jspecify"
+      }
+    ],
+    "covers": [
+      "org.jspecify.*"
+    ],
+    "removed": true
+  },
+  {
+    "id": "jsr305",
+    "name": "jsr305",
+    "license": "Apache-2.0",
+    "copyright": [],
+    "texts": [
+      "Apache-2.0.txt"
+    ],
+    "links": [
+      {
+        "kind": "source",
+        "address": "https://github.com/findbugsproject/findbugs"
+      }
+    ],
+    "covers": [
+      "com.google.code.findbugs:jsr305"
+    ],
+    "removed": true
+  },
+  {
+    "id": "kotlin",
+    "name": "Kotlin",
+    "license": "Apache-2.0",
+    "copyright": [
+      "Copyright 2010-2026 JetBrains s.r.o. and Kotlin Programming Language contributors.",
+      "Copyright 2007 Google Inc.",
+      "Copyright 2011 The Guava Authors",
+      "Copyright (c) 2007-present, Stephen Colebourne & Michael Nascimento Santos"
+    ],
+    "texts": [
+      "ThreeTen-BSD-3-Clause.txt",
+      "Apache-2.0.txt"
+    ],
+    "links": [
+      {
+        "kind": "source",
+        "address": "https://github.com/JetBrains/kotlin"
+      },
+      {
+        "kind": "website",
+        "address": "https://kotlinlang.org/"
+      }
+    ],
+    "covers": [
+      "org.jetbrains.kotlin.*"
+    ]
+  },
+  {
+    "id": "kotlinx-coroutines",
+    "name": "kotlinx.coroutines",
+    "license": "Apache-2.0",
+    "copyright": [
+      "Copyright 2016-2026 JetBrains s.r.o."
+    ],
+    "texts": [
+      "Apache-2.0.txt"
+    ],
+    "links": [
+      {
+        "kind": "source",
+        "address": "https://github.com/Kotlin/kotlinx.coroutines"
+      }
+    ],
+    "covers": [
+      "org.jetbrains.kotlinx:kotlinx-coroutines-android",
+      "org.jetbrains.kotlinx:kotlinx-coroutines-bom",
+      "org.jetbrains.kotlinx:kotlinx-coroutines-core",
+      "org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm"
+    ]
+  },
+  {
+    "id": "kotlinx-serialization",
+    "name": "kotlinx.serialization",
+    "license": "Apache-2.0",
+    "copyright": [
+      "Copyright 2017-2026 JetBrains s.r.o."
+    ],
+    "texts": [
+      "Apache-2.0.txt"
+    ],
+    "links": [
+      {
+        "kind": "source",
+        "address": "https://github.com/Kotlin/kotlinx.serialization"
+      }
+    ],
+    "covers": [
+      "org.jetbrains.kotlinx:kotlinx-serialization-bom",
+      "org.jetbrains.kotlinx:kotlinx-serialization-core",
+      "org.jetbrains.kotlinx:kotlinx-serialization-core-jvm",
+      "org.jetbrains.kotlinx:kotlinx-serialization-json",
+      "org.jetbrains.kotlinx:kotlinx-serialization-json-jvm"
+    ]
+  },
+  {
+    "id": "manrope",
+    "name": "Manrope",
+    "license": "OFL-1.1",
+    "copyright": [
+      "Copyright 2018 The Manrope Project Authors (https://github.com/googlefonts/manrope)"
+    ],
+    "texts": [
+      "Manrope-OFL.txt"
+    ],
+    "links": [
+      {
+        "kind": "source",
+        "address": "https://github.com/googlefonts/manrope"
+      }
+    ]
+  },
+  {
+    "id": "material-symbols",
+    "name": "Material Symbols",
+    "license": "Apache-2.0",
+    "copyright": [],
+    "texts": [
+      "Apache-2.0.txt"
+    ],
+    "links": [
+      {
+        "kind": "source",
+        "address": "https://github.com/google/material-design-icons"
+      },
+      {
+        "kind": "website",
+        "address": "https://fonts.google.com/icons"
+      }
+    ]
+  },
+  {
+    "id": "media3",
+    "name": "Media3",
+    "license": "Apache-2.0",
+    "copyright": [
+      "Copyright (C) 2014-2026 The Android Open Source Project",
+      "Copyright (C) 2010 Bill Cox, Sonic Library"
+    ],
+    "texts": [
+      "Apache-2.0.txt"
+    ],
+    "links": [
+      {
+        "kind": "source",
+        "address": "https://github.com/androidx/media"
+      },
+      {
+        "kind": "website",
+        "address": "https://developer.android.com/media/media3"
+      }
+    ],
+    "covers": [
+      "androidx.media3.*"
+    ]
+  },
+  {
+    "id": "nanojson",
+    "name": "nanojson",
+    "license": "Apache-2.0",
+    "copyright": [
+      "Copyright 2011 The nanojson Authors"
+    ],
+    "texts": [
+      "Apache-2.0.txt"
+    ],
+    "links": [
+      {
+        "kind": "source",
+        "address": "https://github.com/TeamNewPipe/nanojson"
+      }
+    ],
+    "covers": [
+      "com.github.TeamNewPipe:nanojson"
+    ]
+  },
+  {
+    "id": "newpipe-extractor",
+    "name": "NewPipeExtractor",
+    "license": "GPL-3.0-or-later",
+    "copyright": [
+      "Copyright (C) 2015-2019 Christian Schabesberger <chris.schabesberger@mailbox.org>",
+      "SPDX-FileCopyrightText: 2026 NewPipe e.V. <https://newpipe-ev.de>",
+      "Copyright (C) 2025 FineFindus <FineFindus@proton.me>"
+    ],
+    "texts": [
+      "GPL-3.0.txt"
+    ],
+    "links": [
+      {
+        "kind": "source",
+        "address": "https://github.com/TeamNewPipe/NewPipeExtractor",
+        "versionInDewfallsSource": true
+      }
+    ],
+    "covers": [
+      "com.github.TeamNewPipe:NewPipeExtractor"
+    ]
+  },
+  {
+    "id": "okhttp",
+    "name": "OkHttp",
+    "license": "Apache-2.0",
+    "copyright": [
+      "Copyright (C) 2012-2025 Square, Inc.",
+      "Copyright (C) 2022-2025 Block, Inc.",
+      "Copyright (c) 2026 OkHttp Authors",
+      "Copyright (C) 2010-2012 The Android Open Source Project",
+      "Copyright 2013 Twitter, Inc."
+    ],
+    "texts": [
+      "Apache-2.0.txt"
+    ],
+    "links": [
+      {
+        "kind": "source",
+        "address": "https://github.com/square/okhttp"
+      }
+    ],
+    "covers": [
+      "com.squareup.okhttp3.*"
+    ]
+  },
+  {
+    "id": "okio",
+    "name": "Okio",
+    "license": "Apache-2.0",
+    "copyright": [
+      "Copyright (C) 2014-2025 Square, Inc.",
+      "Copyright (C) 2020 Square, Inc. and others.",
+      "Copyright (c) 2026 Okio Authors"
+    ],
+    "texts": [
+      "Apache-2.0.txt"
+    ],
+    "links": [
+      {
+        "kind": "source",
+        "address": "https://github.com/square/okio"
+      }
+    ],
+    "covers": [
+      "com.squareup.okio.*"
+    ]
+  },
+  {
+    "id": "protobuf",
+    "name": "Protocol Buffers",
+    "license": "BSD-3-Clause",
+    "copyright": [
+      "Copyright 2008 Google Inc.  All rights reserved."
+    ],
+    "texts": [
+      "ProtocolBuffers-BSD-3-Clause.txt"
+    ],
+    "links": [
+      {
+        "kind": "source",
+        "address": "https://github.com/protocolbuffers/protobuf"
+      },
+      {
+        "kind": "website",
+        "address": "https://protobuf.dev/"
+      }
+    ],
+    "covers": [
+      "androidx.datastore:datastore-preferences-external-protobuf",
+      "com.google.protobuf:protobuf-javalite"
+    ]
+  },
+  {
+    "id": "public-suffix-list",
+    "name": "Public Suffix List",
+    "license": "MPL-2.0",
+    "copyright": [],
+    "texts": [
+      "PublicSuffixList-MPL-2.0.txt"
+    ],
+    "links": [
+      {
+        "kind": "source",
+        "address": "https://github.com/publicsuffix/list"
+      },
+      {
+        "kind": "website",
+        "address": "https://publicsuffix.org/"
+      }
+    ],
+    "inside": {
+      "artifact": "com.squareup.okhttp3:okhttp-android",
+      "file": "assets/PublicSuffixDatabase.list"
+    }
+  },
+  {
+    "id": "rhino",
+    "name": "Rhino",
+    "license": "MPL-2.0",
+    "copyright": [
+      "Copyright 2010-2015 the V8 project authors. All rights reserved.",
+      "Copyright 2018-2020 Raffaello Giulietti",
+      "Copyright (c) 1991, 2000, 2001 by Lucent Technologies."
+    ],
+    "texts": [
+      "Rhino-NOTICE.txt",
+      "Rhino-Lucent-NOTICE.txt",
+      "Rhino-MPL-2.0.txt"
+    ],
+    "links": [
+      {
+        "kind": "source",
+        "address": "https://github.com/mozilla/rhino/tree/Rhino1_8_1_Release"
+      }
+    ],
+    "covers": [
+      "org.mozilla:rhino",
+      "org.mozilla:rhino-engine"
+    ],
+    "version": "1.8.1"
+  }
+]

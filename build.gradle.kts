@@ -43,4 +43,17 @@ spotless {
 
 // Modules get detekt from their convention plugins. build-logic is a separate build with no
 // project here, so the root project checks its sources.
-detekt { source.setFrom("build-logic/convention/src/main/kotlin") }
+detekt {
+    source.setFrom(
+        "build-logic/convention/src/main/kotlin",
+        "build-logic/convention/src/test/kotlin",
+    )
+}
+
+// ./gradlew test runs a task of this name in every project of this build, which leaves out
+// build-logic. This adds its tests, those of the license checks.
+tasks.register("test") {
+    group = LifecycleBasePlugin.VERIFICATION_GROUP
+    description = "Runs build-logic's unit tests."
+    dependsOn(gradle.includedBuild("build-logic").task(":convention:test"))
+}
