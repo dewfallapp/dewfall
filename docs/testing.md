@@ -1476,7 +1476,7 @@ It fetches origin, then checks every commit in origin/main..HEAD, not just the l
 | Secrets | A commit adds or changes a local.properties, .env, keystore or key file, or a line with a private key, a GitHub token, an AWS access key or a Google API key. |
 | Saved responses | A commit changes core/youtube/src/test/resources/youtube/, and its own copy of the folder fails the scan below. |
 | Screenshot tests | A commit adds or changes a file in a src/screenshotTest* folder, and its own copy of those folders fails scripts/scan_screenshot_tests.py. See [Screenshot tests](#screenshot-tests). |
-| Released Room schemas | The branch changes or removes a file in core/database/schemas/ that origin/main has, and scripts/check_released_schemas.py fails. See [Database migration tests](#database-migration-tests). It runs only for such a branch, and only then the gate needs [gh](https://cli.github.com/), signed in. Without it, the gate fails and prints "Can't ask GitHub for the public releases" and the reason. |
+| Released Room schemas | The branch changes or removes a file in core/database/schemas/ that origin/main had where the branch left it, and scripts/check_released_schemas.py fails. A file that main gained later doesn't count. See [Database migration tests](#database-migration-tests). It runs only for such a branch, and only then the gate needs [gh](https://cli.github.com/), signed in. Without it, the gate fails and prints "Can't ask GitHub for the public releases" and the reason. |
 | Nothing uncommitted | The folder has a change or a file that no commit holds, which the build would check although the push doesn't send it. |
 | The build | The pull request workflow's command, with `--continue` and `-Pandroid.builder.sdkDownload=false`, fails, or changes a file, such as a Room schema. |
 | Manifest merge reports | After a build that passed, a module's manifest merge report or blame file names a path outside the checkout and outside Gradle's user home, or the gate finds no report or no path to check. See [Manifest merge reports](#manifest-merge-reports). |
@@ -1747,7 +1747,7 @@ A new file always passes. To repair a wrong file, put it back as the release has
 
 It counts more releases than the definition above, on purpose. Every published release counts, a pre-release included, unless its tag starts with "nightly". Drafts and tags with no release don't count. No version tag pattern is decided yet, and a release that the check missed would let a change through that can't be repaired on phones. A release too many only blocks a pull request.
 
-When GitHub can't be asked, the check fails if a schema file differs from main, and says why. Run the job again. With no such file it passes, with a warning on the run's page. To run it by hand, use `python3 scripts/check_released_schemas.py origin/main`. It needs [gh](https://cli.github.com/), signed in.
+When GitHub can't be asked, the check fails if a schema file differs from main, and says why. Run the job again. With no such file it passes, with a warning on the run's page. To run it by hand, use `python3 scripts/check_released_schemas.py origin/main`, on a branch that contains origin/main. On one that is behind, a file that main gained later looks removed. It needs [gh](https://cli.github.com/), signed in.
 
 ### What the migration tests check
 
