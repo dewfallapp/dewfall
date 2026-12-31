@@ -294,6 +294,39 @@ class BackStackTest {
     }
 
     @Test
+    fun `the licenses open once from Settings, a project once from the list, and close in turn`() {
+        val settings = mutableListOf<NavKey>(SettingsKey)
+        settings.openLicenses(SettingsKey)
+        settings.openLicenses(SettingsKey)
+        val list = assertIs<LicensesKey>(settings.last())
+        assertEquals(null, list.id)
+        assertEquals(2, settings.size)
+
+        settings.openLicenses(list, "rhino")
+        settings.openLicenses(list, "okhttp")
+        val project = assertIs<LicensesKey>(settings.last())
+        assertEquals("rhino", project.id)
+        assertEquals(3, settings.size)
+
+        settings.close(project)
+        assertEquals(listOf(SettingsKey, list), settings)
+        settings.close(list)
+        assertEquals(listOf<NavKey>(SettingsKey), settings)
+    }
+
+    @Test
+    fun `a project opened again gets a new entry`() {
+        val list = LicensesKey("list")
+        val settings = mutableListOf<NavKey>(SettingsKey, list)
+        settings.openLicenses(list, "rhino")
+        val first = settings.last()
+        settings.close(first)
+        settings.openLicenses(list, "rhino")
+
+        assertTrue(first != settings.last())
+    }
+
+    @Test
     fun `a card opens its channel page once, only while the inbox is on top`() {
         backStack.openChannel(InboxKey, CHANNEL)
         backStack.openChannel(InboxKey, OTHER_CHANNEL)

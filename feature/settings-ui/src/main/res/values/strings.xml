@@ -73,6 +73,12 @@
     <string name="settings_debug_copy">Copy</string>
     <string name="settings_debug_copied">Debug info copied.</string>
     <string name="settings_debug_copy_failed">Couldn\'t copy. Try again.</string>
+    <!-- The "About" card. See the open-source-licenses spec in openspec/. -->
+    <string name="settings_about">About</string>
+    <string name="settings_licenses_title">Open-source licenses</string>
+    <string name="settings_licenses_text">The fonts, icons and code that Dewfall uses.</string>
+    <!-- What a screen reader says that a tap on the row does. -->
+    <string name="settings_licenses_open">Open the licenses</string>
     <!-- The debug info itself. Developers read it, so it is in English on every phone, with the
          words of the bug report form. -->
     <string name="settings_debug_label" translatable="false">Dewfall debug info</string>

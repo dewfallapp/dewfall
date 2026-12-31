@@ -6,6 +6,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import io.github.dewfallapp.core.designsystem.component.MessageSnackbar
 import io.github.dewfallapp.core.designsystem.theme.DewfallSpacing
 import io.github.dewfallapp.core.designsystem.theme.DewfallTheme
 import io.github.dewfallapp.feature.settings.logic.DataMessage
@@ -45,7 +46,7 @@ internal fun ImportDialogDynamicPreview() {
     ImportPreview(ImportCounts(channels = 42, videos = 310, kept = 5), dynamicColor = true)
 }
 
-/** The longest message, in the screen's own MessageSnackbar. */
+/** The longest message, in the screen's MessageSnackbar. */
 @Composable
 private fun MessagePreview(dynamicColor: Boolean) {
     DewfallTheme(dynamicColor = dynamicColor) {

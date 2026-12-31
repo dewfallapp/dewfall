@@ -17,7 +17,15 @@ dependencies {
     compileOnly(libs.detekt.gradlePlugin)
     compileOnly(libs.ksp.gradlePlugin)
     compileOnly(libs.room3.gradlePlugin)
+
+    // The same test libraries as in the app's plain Kotlin/JVM modules, whose Testing.kt this build
+    // can't apply to itself. The root project's test task runs these tests.
+    testImplementation(platform(libs.junit.bom))
+    testImplementation(libs.kotlin.test.junit5)
+    testRuntimeOnly(libs.junit.platform.launcher)
 }
+
+tasks.test { useJUnitPlatform() }
 
 gradlePlugin {
     plugins {

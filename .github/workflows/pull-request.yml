@@ -198,6 +198,12 @@ jobs:
           fi
           exit "$failed"
 
+      # The app lists the license of everything in the APK. This fails when the list and the APK
+      # differ, or when the APK holds a class that may never ship. See
+      # docs/testing.md#the-license-checks.
+      - name: Check the license list against the APK
+        run: ./gradlew -Pandroid.builder.sdkDownload=false :app:checkReleaseApkLicenses
+
       - name: Upload R8's list of missing classes
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

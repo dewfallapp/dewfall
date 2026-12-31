@@ -123,6 +123,17 @@ class NavKeysTest {
     }
 
     @Test
+    fun `a LicensesKey survives being saved and restored, with and without a project`() {
+        for (id in listOf(null, "rhino")) {
+            val key = LicensesKey(entryId = "6f1c0d4e-0000-4000-8000-000000000008", id = id)
+
+            val saved = Json.encodeToString(LicensesKey.serializer(), key)
+
+            assertEquals(key, Json.decodeFromString(LicensesKey.serializer(), saved))
+        }
+    }
+
+    @Test
     fun `a SearchKey's text holds no start text`() {
         val key = SearchKey(entryId = "6f1c0d4e-0000-4000-8000-000000000005", "sourdough")
 
