@@ -49,7 +49,7 @@ Workflow 1 is .github/workflows/pull-request.yml. It runs two jobs, Checks and R
 - After the Gradle command, a step fails when the build changed or added files in core/database/schemas/. It runs even when the Gradle command failed. See [Database migration tests](#database-migration-tests).
 - When the job fails, it uploads the build/reports/ folder of every project as an artifact called reports, kept for 7 days. The artifact also holds each module's build/intermediates/debug/testDebugScreenshotTestDefaultTestSuite/results/ folder, with the new and diff images of the screenshot tests, which their report names but doesn't hold.
 - It caches Gradle with setup-gradle's basic caching, which is MIT licensed, because the default, enhanced caching, loads a proprietary component ([DISTRIBUTION.md](https://github.com/gradle/actions/blob/v6.4.0/DISTRIBUTION.md)).
-- The Release build job runs `./gradlew :app:assembleRelease` beside Checks. R8 fails that build when a library names a class that Android doesn't have and no rule covers, which a dependency update can bring. Then the job searches the APK for the text of the one debug line and of three info lines, which [ADR 0007](adr/0007-how-the-app-logs.md)'s R8 rule must have removed, and of one warning, which must be there. It looks for text, not calls, because without the rule R8 inlines the calls, and a count of them finds none either way. When it fails, it uploads R8's missing_rules.txt, if R8 wrote one. It only reads the Gradle cache. It can't see what breaks only when the app runs. [Checking a release build by hand](#checking-a-release-build-by-hand) covers that.
+- The Release build job runs `./gradlew :app:assembleRelease` beside Checks. R8 fails that build when a library names a class that Android doesn't have and no rule covers, which a dependency update can bring. Then the job searches the APK for the text of the one debug line and of three info lines, which [ADR 0007](adr/0007-how-the-app-logs.md)'s R8 rule must have removed, and of one warning, which must be there. It looks for text, not calls, because without the rule R8 inlines the calls, and a count of them finds none either way. Last, it runs `checkReleaseApkLicenses` on the APK, as [The license checks](#the-license-checks) says. When it fails, it uploads R8's missing_rules.txt, if R8 wrote one. It only reads the Gradle cache. It can't see what breaks only when the app runs. [Checking a release build by hand](#checking-a-release-build-by-hand) covers that.
 - A repository ruleset named main protects the branch. It requires a pull request, allows only merge commits, and requires the check named Checks to pass on the pull request and again in GitHub's [merge queue](https://docs.github.com/en/pull-requests/how-tos/merge-and-close-pull-requests/merging-a-pull-request-with-a-merge-queue). The queue tests each pull request on the newest main, together with the ones ahead of it, so a branch doesn't need to be up to date with main. Release build and the emulator tests don't run in the queue. They run on the pull request, the emulator tests only for some changes, and both run on main after the merge. The ruleset blocks force pushes and deletion, and nobody can bypass it, maintainers included. The ruleset requires the check by its name, so renaming the job blocks merging until the ruleset is updated.
 - The repository allows only GitHub's own actions and gradle/actions/setup-gradle, and requires every action to be pinned to a full commit SHA. A new action needs the allow list changed in the repository settings first.
 
@@ -230,6 +230,7 @@ In a public repository, GitHub turns off scheduled workflows when the repository
 - **A pull request that Renovate won't rebase.** You can open a pull request early from "Pending Status Checks", under AGENTS.md's security exception, under an early adoption that the coordinating session approved under its delegation note, or for a NewPipeExtractor breakage fix, which often needs the saved responses recorded again. Renovate doesn't rebase it while its `renovate/stability-days` check is pending, so it falls behind main. Renovate's code lets only an unpend request override pending checks, not a rebase request ([branch/index.ts](https://github.com/renovatebot/renovate/blob/44.140.0/lib/workers/repository/update/branch/index.ts#L314-L315)). So tick the pull request's box under "Pending Status Checks" again, the same box that opened it. If the pull request already carries a fix, such as newly recorded saved responses, Renovate may rebuild the branch and drop it, so push the fix again. As of November 20, 2026, nobody has tried this on a pull request that already exists, so if the box does nothing, make the same update as your own commit in a new pull request and merge that one. Then close Renovate's pull request by hand, and put no closing word before its number in the new description. #195 replaced #191, the Gradle 9.9.2 update, this way.
 - **The Gradle wrapper.** Renovate writes the new distributionSha256Sum, then runs the wrapper task to update gradle-wrapper.jar, gradlew and gradlew.bat. If that task fails on Mend's servers, only gradle-wrapper.properties changes. Then run `./gradlew wrapper` on the branch and push any changes it makes.
 - **Review.** Nothing merges on its own. Before merging, check that Checks passed and read the release notes, especially detekt's. For a library that ships in the app, check that the update adds no artifact whose license breaks the rule in AGENTS.md.
+- **Licenses.** Checks or the Release build job fails when an update adds a library that the license list doesn't cover, or changes a license or Rhino's version. The message names the entry to add or change. [When a check stops one of Renovate's pull requests](#when-a-check-stops-one-of-renovates-pull-requests) says what to do.
 - **Lint.** `:lint-rules` compiles against lint-api and tests with lint-tests, at AGP's version plus 23. build-logic derives that version from AGP's, so the catalog has no entry for them, and Renovate's AGP update moves them too. Lint runs the checks on its own Kotlin standard library, so on each AGP update, check that the Kotlin API version that dewfall.lint.rules sets is still no newer than the kotlin-stdlib that the new lint-api POM names. Renovate's AGP pull request says so.
 - **Exceptions.** Renovate's pull requests don't use the pull request template, and their branches start with renovate/.
 
@@ -570,7 +571,7 @@ Record the sets again:
 
 ## Emulator tests
 
-Emulator tests are the [slow tests](#slow-tests). They run the app on an emulator or a phone, and live in app/src/androidTest/. Today there are forty: DebugInfoTest (#82), SearchThenPlayTest (#46), TryAgainOfflineTest (#212), VideoScreenBackgroundTest (#211), FullscreenClearOfBarsTest (#218), ChannelSubscribeTest (#47), ResumeTest (#50), ChannelInitialTest (#213), SearchChannelTest (#222), ListEndAfterVideoTest (#241), InboxFromChannelTest (#49), ChannelsNavigationTest (#115), NavigationBarLargeFontTest (#115), TakeoutImportTest (#51), InboxCheckTest (#52), ImageLoaderTest (#176), DownloadTest (#54), DownloadButtonsTest (#54), WaitingChipTest (#268), DownloadNowTest (#67), DownloadsScreenTest (#55), PlayFromFilesTest (#56), DownloadThenPlayOfflineTest (#58), OnboardingTest (#66), SavedThumbnailTest (#256), ChannelPictureTest (#297), SettingsTest (#63), BatterySettingTest (#296), RightAwayDownloadsTest (#64), ScreenIntentsTest (#310), ExportImportTest (#68), StopArmsCheckTest (#69), WorkerFactoryTest (#69), SubtitleSearchTest (#72), OpenMomentTest (#73), OfflineTextTest (#74), SubtitlesBadgeTest (#376), SaveThenSearchTest (#76), SubtitleQueryTest (#76) and InboxOfflineTest (#336). Onboarding has ended in every test but OnboardingTest, through TestSettingsModule. So the app opens on the inbox, and every test that searches first taps the inbox's search button through `openSearchFromInbox` in OpenSearch.kt, which finds it by its content description, "Search", then the "Choosing a search" sheet's "Search YouTube" row, by its line, because the "No channels yet" button says "Search YouTube" too. `chooseSearchYouTube` and `chooseSearchSubtitles` tap a row of the sheet that another destination's search button opened. ChannelInitialTest, ChannelPictureTest, ScreenIntentsTest, WorkerFactoryTest and SubtitleQueryTest are the ones that start no screen. ChannelInitialTest calls a function of the app in the app's process, on the device's own Android. The database's DAO tests run on an emulator too, from core/database/src/androidTest/, as [Database tests](#database-tests) explains, and so do the download engine's tests of its workers, from core/download/src/androidTest/, as [Download engine tests](#download-engine-tests) explains.
+Emulator tests are the [slow tests](#slow-tests). They run the app on an emulator or a phone, and live in app/src/androidTest/. Today there are forty-one: LicensesTest (#139), DebugInfoTest (#82), SearchThenPlayTest (#46), TryAgainOfflineTest (#212), VideoScreenBackgroundTest (#211), FullscreenClearOfBarsTest (#218), ChannelSubscribeTest (#47), ResumeTest (#50), ChannelInitialTest (#213), SearchChannelTest (#222), ListEndAfterVideoTest (#241), InboxFromChannelTest (#49), ChannelsNavigationTest (#115), NavigationBarLargeFontTest (#115), TakeoutImportTest (#51), InboxCheckTest (#52), ImageLoaderTest (#176), DownloadTest (#54), DownloadButtonsTest (#54), WaitingChipTest (#268), DownloadNowTest (#67), DownloadsScreenTest (#55), PlayFromFilesTest (#56), DownloadThenPlayOfflineTest (#58), OnboardingTest (#66), SavedThumbnailTest (#256), ChannelPictureTest (#297), SettingsTest (#63), BatterySettingTest (#296), RightAwayDownloadsTest (#64), ScreenIntentsTest (#310), ExportImportTest (#68), StopArmsCheckTest (#69), WorkerFactoryTest (#69), SubtitleSearchTest (#72), OpenMomentTest (#73), OfflineTextTest (#74), SubtitlesBadgeTest (#376), SaveThenSearchTest (#76), SubtitleQueryTest (#76) and InboxOfflineTest (#336). Onboarding has ended in every test but OnboardingTest, through TestSettingsModule. So the app opens on the inbox, and every test that searches first taps the inbox's search button through `openSearchFromInbox` in OpenSearch.kt, which finds it by its content description, "Search", then the "Choosing a search" sheet's "Search YouTube" row, by its line, because the "No channels yet" button says "Search YouTube" too. `chooseSearchYouTube` and `chooseSearchSubtitles` tap a row of the sheet that another destination's search button opened. ChannelInitialTest, ChannelPictureTest, ScreenIntentsTest, WorkerFactoryTest and SubtitleQueryTest are the ones that start no screen. ChannelInitialTest calls a function of the app in the app's process, on the device's own Android. The database's DAO tests run on an emulator too, from core/database/src/androidTest/, as [Database tests](#database-tests) explains, and so do the download engine's tests of its workers, from core/download/src/androidTest/, as [Download engine tests](#download-engine-tests) explains.
 
 ### What search then play checks
 
@@ -762,6 +763,14 @@ DebugInfoTest is #82's test. It logs an error through the app's Logger, with the
 - **Cancel.** The clipboard holds what it held before.
 
 It never expects "none", because a run of the app can log a warning of its own. It records its crash through ErrorRecorder and doesn't make the app crash: the tests run in DewfallTestApplication, so DewfallApplication never sets its crash handler. ErrorRecorderTest and CrashHandlerTest cover the parts, and [Checking the debug info by hand](#checking-the-debug-info-by-hand) the whole.
+
+### What licenses checks
+
+LicensesTest is #139's test. It reads the files that the app ships, and Espresso-Intents answers each link, so no browser opens.
+
+- **Rhino and back.** Settings' "Open-source licenses" opens the list, whose Rhino row opens its notices and its license. Lucent's notice, NOTICE.txt and the Mozilla Public License can all be scrolled to, and the back arrow returns to the list, then to Settings.
+- **A link.** "Source code" starts Android's view action with the address of Rhino's shipped version.
+- **No app for a link.** "No app can open this link." shows, and the address stays.
 
 ### What battery setting checks
 
@@ -1424,6 +1433,17 @@ ErrorRecorderTest, ShortenLogTextTest, CrashHandlerTest, DebugInfoTextTest, the 
 
 `run-as` works on debug builds only. For a release build, use an emulator image without Google Play, run `adb root`, and read the same files under `/data/data/io.github.dewfallapp/no_backup/`. R8 changes the frames' line numbers and can merge classes there, so read a trace with that build's mapping file, as [Reading a trace from a release build](#reading-a-trace-from-a-release-build) says.
 
+## Checking the licenses by hand
+
+LicensesReducerTest, LicensesViewModelTest, AssetLicensesRepositoryTest, ShippedLicensesTest, the screenshot tests and LicensesTest cover the screens, and [The license checks](#the-license-checks) the list. A change to the screens gets these checks too, on emulators with Android 10 (API 29) and the newest Android:
+
+- **Offline.** In airplane mode, "Open-source licenses" under "About" opens the list with Dewfall first, and Rhino, Manrope and Dewfall show their whole texts.
+- **A link.** "Source code" opens its address in the browser, and coming back shows the same place.
+- **Back.** The back gesture goes from a project to the list at the same place, and to Settings. With a project open, press Home, run `adb shell am kill io.github.dewfallapp` and open the app from the recent apps: the project shows again.
+- **Layout.** Dark, the largest font size, and on Android 16 or later a tablet-sized window in landscape, because a phone keeps the app upright: every word shows, the last line scrolls above the system's navigation bar and the mini player, and nothing is under the display cutout.
+- **TalkBack.** Each row reads its name and license as one item that can be activated, the titles are headings, and a link reads its kind and address.
+- **A shrunken build.** Both screens in [a release build](#checking-a-release-build-by-hand).
+
 ## Checking the wait for space by hand
 
 The record's DAO tests, SpaceWaitDaoTest, run its SQL on an emulator with the [Database tests](#database-tests). RoomDownloadsRepositoryTest and RoomSpaceWaitRecordTest cover the reads, DataStoreStorageLimitRepositoryTest a higher limit, StorageLimitRunTest the engine's call, SpaceWaitNoticeTest the notification's rules, the inbox's and the Downloads screen's reducer, ViewModel and screenshot tests the banner, the card and the rows, and ScreenIntentsTest the notification's actions, on the JVM and on an emulator. A change to the wait for space, its banner, its notification or its words gets these checks too, on one emulator of Android 14 or later, as [Checking the overnight downloads by hand](#checking-the-overnight-downloads-by-hand) runs them, and the notification on Android 10 too:
@@ -1525,6 +1545,43 @@ It reads every file, with JSON's `\uXXXX` and `\/` escapes undone, then decodes 
 - visitor data that isn't a placeholder, as `visitorData`, as a `visitor_data` key and value, or as a `visitor_data` parameter;
 - a Set-Cookie header, or a Google API key;
 - a parameter of a googlevideo link, a link through YouTube's redirect or a subtitle link that isn't on its list in [Links](#links) and isn't a placeholder, and a googlevideo host other than a masked one, such as rr1---sn-masked.googlevideo.com.
+
+## The license checks
+
+The app shows the license of everything it ships, from core/data/src/main/assets/licenses/licenses.json and the texts next to it. Two tasks fail the build when that list and the build differ. Their rules are in build-logic's `licenses` package, with tests that `./gradlew test` runs.
+
+- **`./gradlew :app:checkReleaseLicenses`** compares the list with the libraries of the release build and the licenses in their POMs. `./gradlew lint` runs it, so Checks and the pre-push gate do too.
+- **`./gradlew :app:checkReleaseApkLicenses`** builds the release APK and looks in it, and in R8's mapping file, for a class, inlined code or a file of each library. Only the workflow's Release build job runs it. The all-checks command and the gate don't, and branch protection doesn't require that job, so run it by hand after a change to dependencies, keep rules or the list. It takes a few minutes. The job doesn't run in the [merge queue](#the-merge-queue) either, so two pull requests that each pass can fail it together. After a merge, look at the Release build job of main's run.
+
+### Adding an entry
+
+The failure prints an entry to paste, with TODOs for what a person has to look up. Take everything from the project itself, at the version that ships.
+
+| Field | What it holds |
+|---|---|
+| `id`, `name` | A short ID of its own, and the project's name |
+| `license` | The SPDX identifier. A new one also needs a value in LicenseId and its name in `:feature:licenses-ui`'s strings, and an address in LicenseRules.kt. Check it against AGENTS.md's license rule first. |
+| `copyright` | The copyright lines from the project's license file, NOTICE or source headers. Lines that differ only in their year become one line with the first and the last year. Empty when the project has none. |
+| `texts` | The files to show, notices before the license, copied unchanged |
+| `links` | https addresses, each a `source` or a `website`. `versionInDewfallsSource` adds "Dewfall's source names the exact version." |
+| `covers` | The artifacts, as `group:artifact`, or `group.*` for a group and those below it. The most exact pattern wins. An artifact whose POM names no license needs its exact name here. |
+| `removed` | true when R8 leaves nothing of the project in the APK. The app then doesn't show it. |
+| `version` | Only for a project whose notices or source link belong to one version, today Rhino |
+| `inside` | For data that comes in another project's artifact, today the Public Suffix List: the artifact and the file |
+
+The checks can't see other people's code inside a library, such as Rhino's Lucent notice. So search each new library, and Rhino when its version changes: look at every file of its artifact that isn't code, such as META-INF/NOTICE, and search its sources jar for "copyright", "licen", "public domain", "derived" and "adapted". Other updates aren't searched again, so new code from others inside them can go unseen.
+
+### When a check stops one of Renovate's pull requests
+
+1. Read the failure in the log of Checks or the Release build job. It names the library, the rule and the entry.
+2. For a new library, check its license against AGENTS.md's rule, search it, and add its entry. For another license, change the entry's `license` and `texts`, or give the artifact an entry of its own. For Rhino, take NOTICE.txt and the notice in DToA.java from the new version's tag, change the source link, then the `version`. For a `removed` mark, add it or take it away, as the message says.
+3. Push the fix to Renovate's branch, as "Fixing a pull request" under [Dependency updates](#dependency-updates) says.
+
+### Four annotations that may never ship
+
+The jsr305 library holds four annotations under CC BY 2.5, a license that AGENTS.md's rule doesn't list: GuardedBy, Immutable, NotThreadSafe and ThreadSafe, in javax.annotation.concurrent. The maintainer allowed the library on December 31, 2026, as long as the released app doesn't contain them. R8 removes them, and `checkReleaseApkLicenses` always fails when one is left, whatever the list says. Then stop the merge or the release and ask the maintainer. Don't change the check or the list.
+
+Debug builds hold them, because R8 doesn't shrink those. So every APK that is published, a nightly too, has to be the release build, after this check passed on it.
 
 ## Screenshot tests
 
